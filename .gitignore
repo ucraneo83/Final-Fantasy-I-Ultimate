@@ -1,0 +1,11 @@
+# ROMs, and everything cut from a ROM, stay out of the repository
+*.nes
+*.gba
+*.sav
+*.bps
+/rom/
+/build/
+/src/bin/
+/src/gba/
+__pycache__/
+*.o
