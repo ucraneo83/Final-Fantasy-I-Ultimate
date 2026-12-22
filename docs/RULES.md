@@ -86,8 +86,8 @@ both on the same dice.
 - Config has the bestiary: 127 monsters (not Chaos: nothing can be saved after him), known
   once defeated, with picture, numbers, weak and strong points and what they leave. The
   pictures are the NES's, found in the formations at build time. Kept in each file.
-- New game: SELECT gives everybody one of the GBA's names (the 25 with up to 4 letters),
-  START goes to the next character.
+- New game: SELECT gives the character at the cursor one of the GBA's names (the 25 with up
+  to 4 letters), START goes to the next one.
 - Order (it was only on SELECT), Config and Save are new.
 - Config: dash with B held or always (B then walks); the battle cursor starts on Attack or
   where each character left it (command, spell, item); battle speed. Kept in the save.
@@ -111,7 +111,7 @@ in mixed formations; the FOG of an enemy adds up.
 
 ## Saves
 Three files. Save in the main menu asks for one, and asks again before replacing another game.
-Inns and tents save to the file in use; a new game without one takes the first empty file, and if
+Inns and tents save to the file in use, inns with the place in the town; a new game without one takes the first empty file, and if
 there is none it is not saved there (the inn says so). A damaged file counts as empty.
 
 - $6400-$6BD2: 3 x 667 bytes: "U4", checksum, the used parts of $6000-$63FF (`lut_Kept`) and

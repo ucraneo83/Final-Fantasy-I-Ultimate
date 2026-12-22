@@ -8,7 +8,7 @@
 
 .export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
 .export U_BeastDrop
-.export U_TurnOrder, U_AutoNames, U_Forget
+.export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
@@ -792,25 +792,22 @@ U_TurnOrder:
     BNE @Turn
     RTS
 
-;;  U_AutoNames: four different names of the GBA's list for the party of the new game
-U_AutoNames:
-    LDA #0
-    STA u_col                   ; character * 16
+;;  U_AutoName: another name of the GBA's list for the character at char_index of the new
+;;  game (one that nobody of the party has)
+U_AutoName:
     LDA btl_rngstate            ; (once: added for every try, it could go round in a circle for ever)
     CLC
     ADC framecounter
     STA btl_rngstate
-  @Char:
+  @Try:
     LDA #NNAMES
     LDX #0
     JSR Roll
     ASL A
     ASL A
     TAX
-    LDY #0                      ; does an earlier one have it?
+    LDY #48
   @Same:
-    CPY u_col
-    BEQ @New
     LDA u_names, X
     CMP ptygen_name, Y
     BNE :+
@@ -822,13 +819,13 @@ U_AutoNames:
     BNE :+
     LDA u_names+3, X
     CMP ptygen_name+3, Y
-    BEQ @Char
+    BEQ @Try
   : TYA
-    CLC
-    ADC #16
+    SEC
+    SBC #16
     TAY
-    JMP @Same
-  @New:
+    BCS @Same
+    LDY char_index
     LDA u_names, X
     STA ptygen_name, Y
     LDA u_names+1, X
@@ -837,12 +834,6 @@ U_AutoNames:
     STA ptygen_name+2, Y
     LDA u_names+3, X
     STA ptygen_name+3, Y
-    TYA
-    CLC
-    ADC #16
-    STA u_col
-    CMP #64
-    BNE @Char
     RTS
 
 ;;  U_Forget: the spell at place X (of ch_spells) is gone; the others of its level move up

@@ -361,7 +361,7 @@ HYPHEN = {"Welcome!": "Welcome", "warrior!": "war-rior!", "resurrect": "resur-re
           "Pleasant": "Pleas-ant", "Anything": "Any-thing", "anything": "any-thing", "services.": "serv-ices.", "interests": "inter-ests"}
 SHOP = [
     "Weapons", " Armor", "W.Magic", "B.Magic", " Clinic", "  Inn", " Items", "Caravan", " G", "[P10]",
-    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\r gil.\rOK?", "Yes\rNo", "[P14]", "How\nmany?", "Not\nsaved:\nno\nempty\nfile.\nSave in\nthe\nmenu.", "[P11]",
+    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\rOK?", "Yes\rNo", "[P14]", "How\nmany?", "Not\nsaved:\nno\nempty\nfile.\nSave in\nthe\nmenu.", "[P11]",
     "", "[P17]", "[P16]", "[P24]", "[P22]", "[P27]", "[P28]", "Welcome\nRest\nhere\nand\nsave?", "[M105]",
     "Hold\nRESET\nwhile\nyou\nturn\nthe\npower\noff.", "Nothing\nto sell.", "", "[M107]", "[M101]", "[P26]", "[M108]", "", "[P20]",
 ]
@@ -388,7 +388,7 @@ MENU = {
     0x36: "Leave this place?\nA: Yes   B: No",
     0x37: "Not saved: all three files\nhave other games. Use Save\nin the menu.",
     0x38: "SELECT: Key Items", 0x39: "SELECT: Items",
-    0x3A: "Forget this spell for good?\nA: Yes   B: No", 0x3B: "SELECT: names  START: next", 0x3C: "SELECT: forget a spell",
+    0x3A: "Forget this spell for good?\nA: Yes   B: No", 0x3B: "SELECT: name  START: next", 0x3C: "SELECT: forget a spell",
     0x3F: "Game saved.",
 }
 BATTLE = {

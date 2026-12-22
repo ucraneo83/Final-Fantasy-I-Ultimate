@@ -25,7 +25,8 @@ numbers and the short words of the interface only.
   spells have numbers of their own (`SpellName`). Descriptions: bank 13.
 
 ## Screens
-- Battle: boxes as wide as their text, on two lines that do not touch; the monsters and
+- Battle: boxes as wide as their text and three lines high, none over another, and nothing in
+  the last line of the screen (29: many emulators and TVs do not show it); the monsters and
   Attack / Magic / Items / Equip / Flee. Items has the items that work in battle and the gear
   that casts a spell, with the spell below. Magic lists only known spells, in two columns.
 - Shops: name, level of a spell and price on one line, below the shopkeeper.

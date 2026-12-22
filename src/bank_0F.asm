@@ -10551,13 +10551,13 @@ EnterBattle:
     JSR BattleBox_vAXY
 
     LDA #25               ; draw the four boxes that will house player stats
-    LDX #21               ; draw them from the bottom up so that top boxes appear to lay over
-    JSR Battle_PlayerBox  ;  top of the bottom boxes
-    LDX #15
+    LDX #22               ; (Ultimate: one line lower each and one line less high, so that
+    JSR Battle_PlayerBox  ;  they do not overlap and all four have their upper edge)
+    LDX #16
     JSR Battle_PlayerBox
-    LDX #9
+    LDX #10
     JSR Battle_PlayerBox
-    LDX #3
+    LDX #4
     JSR Battle_PlayerBox
 
   ;; Draw Attribute Table
@@ -10693,7 +10693,7 @@ SetPPUAddr_XA:
 ;;
 ;;  Battle_PlayerBox  [$F3C6 :: 0x3F3D6]
 ;;
-;;    Draws a box with width=6 and height=7, at coords A,X  (X=Y coord).
+;;    Draws a box with width=6 and height=6, at coords A,X  (X=Y coord).
 ;;  This box is used to house the player name and HP in battle.
 ;;
 ;;  This routine takes care to not change A,X or Y
@@ -10710,8 +10710,7 @@ Battle_PlayerBox:
 
     LDX #6
     STX a:box_wd       ; set width to 6
-    INX
-    STX a:box_ht       ; and height to 7
+    STX a:box_ht       ; and height to 6
 
     JSR Battle_PPUOff  ; turn off the PPU
     JSR DrawBox_L      ; draw the box
@@ -11529,13 +11528,6 @@ DrawCombatBox:
     BCC :+
       LDX #1                    ; the message box takes the whole width
       LDY #$18
-      LDA u_cbedge+1            ; (it covers the lower edge of the second line, also of
-      CMP #13                   ;  a long name, that starts at column 0)
-      BCC @Draw
-      LDA u_cblong
-      BEQ @Draw
-      DEX
-      INY
       BNE @Draw
   : LSR A
     TAX                         ; line 0 or 1
@@ -11583,7 +11575,7 @@ DrawCombatBox:
     LDX u_cbid
     LDA lut_CombatBoxY, X
     STA btl_msgdraw_y
-    LDA #4
+    LDA #3                      ; (the text fills the only line: see DrawBattleString)
     STA btl_msgdraw_height
     LDA #0
     STA btl_msgdraw_hdr
@@ -11591,7 +11583,6 @@ DrawCombatBox:
 
     INC btl_msgdraw_hdr         ; and the text in it
     INC btl_msgdraw_x
-    INC btl_msgdraw_y
     LDA u_cbsrc
     STA btl_msgdraw_srcptr
     LDA u_cbsrc+1
@@ -11600,7 +11591,8 @@ DrawCombatBox:
     JMP DrawBlockBuffer
 
 lut_CombatBoxY:                 ; attacker, attack, defender, damage, message
-  .BYTE 1, 1, 5, 5, 8           ; (the two lines do not touch: their boxes differ in width)
+  .BYTE 1, 1, 4, 4, 7           ; (3 lines each: every box is whole, and the last line of the
+                                ;  screen, that many screens do not show, stays empty)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -11715,8 +11707,10 @@ DrawBattleString:
   @TopLoop:
       LDA btl_stringoutputbuf, X
       BEQ @StartBottomLoop
-      STA ($8A), Y
-      INY
+      CMP #$FF                  ; (blank: what is above the letters stays, like the edge of a box)
+      BEQ :+
+        STA ($8A), Y
+    : INY
       INX                   ; INX *2 because top/bottom tiles are interleaved
       INX
       JMP @TopLoop          ; loop until we hit the null terminator
@@ -11755,11 +11749,11 @@ lua_BattleCommandBoxInfo:
 ;       hdr,  X    Y    W    H
   .BYTE $00, $11, $00, $08, $0A         ; box
 ;       hdr,  X    Y    ptr
-  .BYTE $01, $12, $06, <@txt3, >@txt3   ; text: from the last line up, because each of
-  .BYTE $01, $12, $05, <@txt4, >@txt4   ;  them wipes the line above
-  .BYTE $01, $12, $04, <@txt2, >@txt2
-  .BYTE $01, $12, $03, <@txt1, >@txt1
-  .BYTE $01, $12, $02, <@txt0, >@txt0
+  .BYTE $01, $12, $05, <@txt3, >@txt3   ; text (above the box of a message: "Nothing")
+  .BYTE $01, $12, $04, <@txt4, >@txt4   
+  .BYTE $01, $12, $03, <@txt2, >@txt2
+  .BYTE $01, $12, $02, <@txt1, >@txt1
+  .BYTE $01, $12, $01, <@txt0, >@txt0
   @txt0:  .BYTE $8A, $B7, $B7, $A4, $A6, $AE, $00     ; "Attack"
   @txt1:  .BYTE $96, $A4, $AA, $AC, $A6, $00          ; "Magic"
   @txt2:  .BYTE $92, $B7, $A8, $B0, $B6, $00          ; "Items"

@@ -240,9 +240,9 @@ U_EquipMenu:
     STX eq_char
     FARJSR ClearNT
     BOXAT 1, 1, 30, 5
-    BOXAT 1, 6, 21, 12
-    BOXAT 22, 6, 9, 12
-    BOXAT 1, 18, 30, 12
+    BOXAT 1, 6, 21, 11
+    BOXAT 22, 6, 9, 11
+    BOXAT 1, 17, 30, 12            ; (many screens do not show the last line, 29)
 
     LDX #EqHeadEnd-EqHead-1     ; name, class, level
   : LDA EqHead, X
@@ -360,7 +360,7 @@ U_EquipMenu:
     ASL A
     ASL A
     CLC
-    ADC #19*8
+    ADC #18*8
     STA eq_y
     LDA #$10
     STA eq_x
@@ -658,7 +658,7 @@ DrawListPage:
     SBC eq_top
     STA eq_top
     STA u_idx
-    LDA #19
+    LDA #18
     STA eq_y
     LDA #4
     STA eq_x
@@ -703,7 +703,7 @@ DrawListPage:
     INC u_idx
     INC eq_y
     LDA eq_y
-    CMP #19+LIST_SIZE
+    CMP #18+LIST_SIZE
     BNE @Entry
 
     LDX #3                      ; "1/3" if there is more than one
@@ -733,7 +733,7 @@ DrawListPage:
     STA str_buf+3
     LDA #25
     STA eq_x
-    LDA #16
+    LDA #15
     STA eq_y
     JMP DrawBuf
 

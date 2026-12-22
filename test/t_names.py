@@ -80,8 +80,12 @@ def main():
             box(g, 2, D.tiles(nm))
             box(g, 3, D.tiles("9999DMG" if len(nm) < 15 else "9999DMG"))
             b = buffer(g)
-            check(bytes(D.tiles(nm)) in b[3] and bytes(D.tiles(t)) in b[3], "%s | %s: %s" % (nm, t, b[3].hex()))
-            check(bytes(D.tiles(nm)) in b[7], "%s | 9999DMG" % nm)
+            check(bytes(D.tiles(nm)) in b[2] and bytes(D.tiles(t)) in b[2], "%s | %s: %s" % (nm, t, b[2].hex()))
+            check(bytes(D.tiles(nm)) in b[5], "%s | 9999DMG" % nm)
+            box(g, 4, D.tiles("Defeated!"))
+            b = buffer(g)
+            whole = all(b[y][x] in (0xF7, 0xF8, 0xF9) and b[y + 2][x] in (0xFC, 0xFD, 0xFE) for y in (1, 4, 7) for x in range(2, 9))
+            check(whole and bytes(D.tiles("Defeated!")) in b[8] and not any(b[10]) and not any(b[11]), "%s: every box is whole, nothing in the last lines: %s" % (nm, [r.hex() for r in b]))
     for f, m in ((0x10, 0), (0x10, 1)):
         pass
     # the roster and the commands: all monsters, four at a time
@@ -95,7 +99,11 @@ def main():
         b = buffer(h)
         for i in range(4):
             check(bytes(D.tiles(NAMES["M%02X" % (m + i)])) in b[2 + 2 * i], "roster: " + NAMES["M%02X" % (m + i)])
-        check(bytes(D.tiles("Attack")) in b[3] and bytes(D.tiles("Equip")) in b[6] and bytes(D.tiles("Flee")) in b[7], "commands")
+        check(bytes(D.tiles("Attack")) in b[2] and bytes(D.tiles("Equip")) in b[5] and bytes(D.tiles("Flee")) in b[6], "commands")
+    s = screen(g0)                                   # the four boxes of the party: each has all its edges
+    for c in range(4):
+        y = 4 + 6 * c
+        check(s[y][25:31] == bytes([0xF7, 0xF8, 0xF8, 0xF8, 0xF8, 0xF9]) and s[y + 5][25:31] == bytes([0xFC, 0xFD, 0xFD, 0xFD, 0xFD, 0xFE]), "box of character %d: %s %s" % (c, s[y][25:31].hex(), s[y + 5][25:31].hex()))
     # ---- the bag in the item menu, two orders so that everybody is in both columns
     for skip in (0, 1):
         g = Game(classes="0,3,4,5", level=20, items="heal:%d" % (99 if skip else 1))
