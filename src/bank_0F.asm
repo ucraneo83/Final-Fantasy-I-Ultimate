@@ -5,21 +5,23 @@
 .export GameStart_L
 
 .export DoOverworld, PlaySFX_Error, DrawImageRect, AddGPToParty, DrawComplexString
-.export ClearOAM, DrawPalette, FindEmptyWeaponSlot, CallMusicPlay, UpdateJoy
+.export ClearOAM, DrawPalette, CallMusicPlay, UpdateJoy, ItemName
+.export BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
 .export DrawBox_L, UpdateJoy_L, DrawPalette_L, CallMusicPlay_L, DrawComplexString_L
 
-.export DrawEquipMenuStrings, DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox, ReadjustEquipStats
-.export SortEquipmentList, UnadjustEquipStats, LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
+.export DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
+.export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .export DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
-.export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, DrawBattleMagicBox_L, BattleRNG_L
+.export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
-.export DrawCombatBox_L, DrawBattleItemBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
+.export DrawCombatBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .export BattleCrossPageJump_L, ClearBattleMessageBuffer_L
 
 
 
 .import MinimapDecompress
 .import EnterMinimap
+.import U_NewGame, U_Convert
 .import data_EnemyNames, PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
 .import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
@@ -102,12 +104,6 @@ GameStart:
       BNE :-
       
       
-    LDA #40
-    STA ch_exptonext                ; initialize exptonext.  40 XP to get to level 2
-    STA ch_exptonext + (1<<6)
-    STA ch_exptonext + (2<<6)
-    STA ch_exptonext + (3<<6)
-    
     LDA #$01                        ; start on foot
     STA unsram_vehicle
     
@@ -151,6 +147,7 @@ GameStart:
       STA unsram+$300, X
       INX
       BNE :-
+    FARJSR U_Convert                ; (a save of the original game gets the new format)
     JMP @Begin                      ; Then begin the game
     
     
@@ -158,7 +155,7 @@ GameStart:
     LDA #BANK_PARTYGEN              ; swap in party generation bank
     JSR SwapPRG_L
     JSR NewGamePartyGeneration      ; create a new party
-    JSR NewGame_LoadStartingStats   ;   and set their starting stats
+    FARJSR U_NewGame                ;   and set their starting stats
 
     ; New Game and Continue meet here -- actually start up the game
   @Begin:
@@ -1798,75 +1795,6 @@ EnterOW_PalCyc:
     LDA #$01
     JSR CyclePalettes       ; cycle palettes with code=01 (overworld, reverse cycle)
     JMP EnterOverworldLoop  ; then enter the overworld loop
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  NewGame_LoadStartingStats  [$C76D :: 0x3C77D]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-NewGame_LoadStartingStats:
-    LDA #BANK_STARTINGSTATS ; swap in bank containing starting stats
-    JSR SwapPRG_L
-    
-    LDX #$00                ; load up the starting stats for each character
-    JSR @LoadStats
-    LDX #$40
-    JSR @LoadStats
-    LDX #$80
-    JSR @LoadStats
-    LDX #$C0
-  ; JMP @LoadStats
-    
-
-  @LoadStats:
-    LDA ch_class, X         ; get the class
-    ASL A                   ; $10 bytes of starting data for each class
-    ASL A
-    ASL A
-    ASL A
-    TAY                     ; source index in Y
-    
-    ;; lut_ClassStartingStats table contains $B bytes of data, padded to $10
-    ;;   byte 0 is a redundant and unused class ID byte.
-    ;;   The rest is as outlined below
-    
-    LDA lut_ClassStartingStats+1, Y ; starting HP
-    STA ch_curhp, X
-    STA ch_maxhp, X
-    
-    LDA lut_ClassStartingStats+2, Y ; base stats
-    STA ch_str, X
-    LDA lut_ClassStartingStats+3, Y
-    STA ch_agil, X
-    LDA lut_ClassStartingStats+4, Y
-    STA ch_int, X
-    LDA lut_ClassStartingStats+5, Y
-    STA ch_vit, X
-    LDA lut_ClassStartingStats+6, Y
-    STA ch_luck, X
-    
-    LDA lut_ClassStartingStats+7, Y ; sub stats
-    STA ch_dmg, X
-    LDA lut_ClassStartingStats+8, Y
-    STA ch_hitrate, X
-    LDA lut_ClassStartingStats+9, Y
-    STA ch_evade, X
-    LDA lut_ClassStartingStats+$A, Y
-    STA ch_magdef, X
-    
-    ; Award starting MP if the class ID is >= RM, but < KN
-    LDA ch_class, X
-    CMP #CLS_RM
-    BCC :+
-      CMP #CLS_KN
-      BCS :+
-        LDA #$02                ; start with 2 MP
-        STA ch_curmp, X
-        STA ch_maxmp, X
-  : RTS
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7086,81 +7014,6 @@ lut_NTRowStartHi:
 
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Find Empty Weapon Slot  [$DD34 :: 0x3DD44]
-;;
-;;    Finds the first available weapon slot in the party.
-;;
-;;  OUT:  C = clear if there is an empty slot, set if there are no empty slots
-;;        X = index (from ch_stats) of the available slot (if any available)
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-FindEmptyWeaponSlot:
-    LDY #0             ; Y is our loop counter
-   @Loop:
-     LDX lut_WeaponSlots, Y ; load up the index to the next weapon slot
-     LDA ch_stats, X        ; then get the weapon in that slot
-     BEQ @FoundSlot         ; if zero (empty slot), we found our empty slot
-
-     INY               ; otherwise slot is occupied -- increase loop counter
-     CPY #16           ; and loop until all 16 slots checked
-     BCC @Loop
-
-    RTS                ; if all 16 slots checked, and no empty slot found, return (C is set
-                       ;  here because above BCC would have failed -- so no need for SEC)
-
-  @FoundSlot:
-    CLC                ; CLC to indicate a slot is found
-    RTS                ; and exit
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Find Empty Armor Slot  [$DD46 :: 0x3DD56]
-;;
-;;    Finds first available armor slot.  Identical to above FindEmptyWeaponSlot 
-;;  routine, except it is for armor instead of weapons.  See that routine for comments
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-FindEmptyArmorSlot:
-    LDY #0
-  @Loop:
-      LDX lut_ArmorSlots, Y
-      LDA ch_stats, X
-      BEQ @FoundSlot
-      INY
-      CPY #16
-      BCC @Loop
-
-    RTS
-
-  @FoundSlot:
-    CLC
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  LUTs of Weapon/Armor slots by index  [$DD58 :: 0x3DD68]
-;;
-;;    Used by above routines to find all weapon/armor slots quickly
-;;  with a zero based index
-
-lut_WeaponSlots:
-  .BYTE <ch_weapons+$00, <ch_weapons+$01, <ch_weapons+$02, <ch_weapons+$03
-  .BYTE <ch_weapons+$40, <ch_weapons+$41, <ch_weapons+$42, <ch_weapons+$43
-  .BYTE <ch_weapons+$80, <ch_weapons+$81, <ch_weapons+$82, <ch_weapons+$83
-  .BYTE <ch_weapons+$C0, <ch_weapons+$C1, <ch_weapons+$C2, <ch_weapons+$C3
-
-lut_ArmorSlots:
-  .BYTE <ch_armor+$00, <ch_armor+$01, <ch_armor+$02, <ch_armor+$03
-  .BYTE <ch_armor+$40, <ch_armor+$41, <ch_armor+$42, <ch_armor+$43
-  .BYTE <ch_armor+$80, <ch_armor+$81, <ch_armor+$82, <ch_armor+$83
-  .BYTE <ch_armor+$C0, <ch_armor+$C1, <ch_armor+$C2, <ch_armor+$C3
-
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Open Treasure Chest  [$DD78 :: 0x3DD88]
@@ -7184,102 +7037,37 @@ OpenTreasureChest:
     LDX tileprop+1           ; put chest index in X
     LDA lut_Treasure, X      ; use it to get the contents of the chest
     STA dlg_itemid           ; record that as the item id so it can be printed in the dialogue box
+    CMP #TCITYPE_GPSTART
+    BCS @Gold
 
-    CMP #TCITYPE_WEPSTART    ; see if the ID is >= weapon_ids
-    BCS @NotItem             ; if it is, it's not an item -- branch ahead
+    TAX                      ; items, weapons and armor all have a count in the bag
+    LDA items, X
+    CMP #99
+    BCS @TooFull             ; 99 already: leave the chest closed
+    INC items, X
+    CPX #item_qty_start - items
+    BCC @KeyItem
 
-  ;;
-  ;; Chest contains an item
-  ;;
-
-    TAX                      ; put item ID in X
-    LDA items, X             ; see how many of this item the player has
-    CMP #99                  ; see if they have >= 99
-    BCS :+
-      INC items, X           ; give them one of this item -- but only if they have < 99
-
-:   LDX tileprop+1           ; re-get the chest index
-    LDA game_flags, X        ; set the game flag for this chest to mark it as opened
-    ORA #GMFLG_TCOPEN        ;  note that the chest is opened even if you didn't get the item because you had
-    STA game_flags, X        ;  too many.  That is arguably BUGGED.
-
-    LDA dlg_itemid               ; get the item ID again
-    CMP #item_qty_start - items  ; see if it's a qty item (normal item -- not key item)
-    BCC :+
-      INC dlgsfx                 ; if >= qty_start, this is not a key item.  set dlgsfx to 2 (normal TC jingle)
-:   INC dlgsfx                   ;  otherwise only set it to 1 (key item fanfare)
-
-    LDA #DLGID_TCGET             ; put the treasure chest dialogue ID in A before exiting!
-    RTS
-
-  ;; jumps here if chest doesn't have a normal item
-  @NotItem:                  ; if not a normal item....
-    CMP #TCITYPE_ARMSTART    ; see if item is a weapon by seeing if it's < armor start
-    BCS @NotWeapon           ; if not... jump ahead
-
-  ;; 
-  ;; Chest contains a weapon
-  ;;
-
-    SEC                      ; subtract to convert the item ID to a 1-based weapon index
-    SBC #TCITYPE_WEPSTART-1  ;  don't make it zero based because zero is an empty slot
-    STA tmp                  ; store the equip index in temp RAM
-
-    JSR FindEmptyWeaponSlot  ; Find an available slot to place this weapon in
-    BCS @TooFull             ;  if there are no available slots, jump to 'Too Full' message
-                             ; otherwise, equipment get
-
-  ;;
-  ;; General stuff for all non-normal items
-  ;;
-
-  @EquipmentGet:
-    LDA tmp                  ; get previously tmp'd equipment ID
-    STA ch_stats, X          ; add it to the previously found empty slot
-                             ;  then continue on to mark the chest as open
-
-  @OpenChest:
-    LDX tileprop+1           ; get the ID of this chest
-    LDA game_flags, X        ; flip on the TCOPEN flag to mark this TC as open
+  @Normal:
+    INC dlgsfx               ; 2: the normal jingle
+  @KeyItem:
+    INC dlgsfx               ; 1: the key item fanfare
+    LDX tileprop+1
+    LDA game_flags, X        ; mark this chest as open
     ORA #GMFLG_TCOPEN
     STA game_flags, X
-
-    INC dlgsfx               ; set dlgsfx to 2 to play the TC jingle
-    INC dlgsfx
-
-    LDA #DLGID_TCGET         ; and select "In This chest you found..." text
+    LDA #DLGID_TCGET         ; "In this chest you found..."
     RTS
 
-  @TooFull:                  ; If too full...
-    LDA #DLGID_CANTCARRY     ; select "You can't carry any more" text
+  @TooFull:
+    LDA #DLGID_CANTCARRY     ; "You can't carry any more"
     RTS
-
-  ;; jumps here if chest doesn't have a normal item or a weapon
-  @NotWeapon:
-    CMP #TCITYPE_GPSTART     ; see if item is armor by seeing if it's < gp start
-    BCS @Gold                ; if not... jump ahead
-
-  ;;
-  ;; Chest contains armor
-  ;;
-
-    SEC                      ; subtract to convert the item ID to a 1-based armor index
-    SBC #TCITYPE_ARMSTART-1
-    STA tmp                  ; tmp it for @EquipmentGet
-
-    JSR FindEmptyArmorSlot   ; Find an empty slot to put this armor
-    BCS @TooFull             ; if there isn't one, @TooFull
-    BCC @EquipmentGet        ; otherwise, @EquipmentGet  (always branches)
-
-  ;;
-  ;; jumps here if chest doesn't have normal item / weapon / armor
-  ;; only thing left that can be in a chest is gold
-  ;;
 
   @Gold:
     JSR LoadPrice            ; get the price of the item (the amount of gold in the chest)
     JSR AddGPToParty         ; add that price to the party's GP
-    JMP @OpenChest           ; then mark the chest as open, and exit
+    JMP @Normal
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -10562,469 +10350,6 @@ LoadPrice:
     JMP SwapPRG_L   ; and return
 
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Equip Menu Strings  [$ECDA :: 0x3ECEA]
-;;
-;;    String is placed at str_buf+$10 because first 16 bytes are used for item_box
-;;  (the equipment list)
-;;
-;;    This routine is called when the equip menus change.  If an item is equipped/unequipped
-;;  or dropped, or traded.  As such, the entire string of changed items needs to be redrawn.
-;;  therefore for drawing empty slots, multiple blank tiles (FF) must be drawn to erase the
-;;  item name that was previously drawn.  Blank tiles must also extend past the end of
-;;  shorter equipment names.  So that if you have "Wooden" and trade it with "Cap", you're
-;;  not left with "Capden".
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-DrawEquipMenuStrings:
-    LDA #0                       ; string will be placed at str_buf+$10, and will be 8 bytes long
-    STA str_buf+$19              ; so put the null terminator at the end right-off
-
-    LDA #1
-    STA menustall                ; the PPU is currently on, so set menustall.
-
-    LDA #$1C-1                   ; A=$1C-1  (1C = start of weapon names in the item list)
-    LDX equipoffset
-    CPX #ch_weapons - ch_stats   ; buf if we're not dealing with weapons....
-    BEQ :+
-      LDA #$44-1                 ; A=$44-1  (44 = start of armor names in the item list)
-:   STA draweq_stradd            ; this value will be later added to the weapon/armor ID to get
-                                 ; the proper string ID.  For now, just stuff it in RAM
-                                 ; minus 1 because 0 is an empty slot
-
-    LDA #>(str_buf+$10)          ; set high byte of text pointer
-    STA text_ptr+1               ; low byte is set later (why not here?)
-
-    LDA #$00                     ; Set A to zero.  This is our loop counter
-  @MainLoop:
-    PHA                          ; push the loop counter to the stack
-    TAX                          ; then move it to X
-    ASL A
-    TAY                          ; and move it*2 to Y
-
-    LDA lut_EquipStringPositions, Y     ; use Y to index a positioning LUT
-    STA dest_x                          ;  load up x,y coords for this string
-    LDA lut_EquipStringPositions+1, Y
-    STA dest_y
-
-    LDA #BANK_ITEMS
-    JSR SwapPRG_L                ; swap to the bank containing the item strings
-
-    LDA #$FF                     ; fill first 2 bytes of the string with blank spaces (tile FF)
-    STA str_buf+$10              ; later, these spaces will be replaced with "E-" if the item
-    STA str_buf+$11              ;  is currently equipped.
-
-    LDA item_box, X              ; get the current item ID
-    STA tmp+2                    ; and stick it in temp ram for later
-
-    AND #$7F                     ; remove the equip bit (get just the item ID)
-    BNE @LoadName                ; if nonzero, load up the other name...
-
-      LDA #$FF                   ; otherwise (zero), slot is empty, just fill the string with spaces
-      STA str_buf+$12
-      STA str_buf+$13
-      STA str_buf+$14
-      STA str_buf+$15
-      STA str_buf+$16
-      STA str_buf+$17
-      STA str_buf+$18
-      BNE @NotEquipped           ; then skip ahead (always branches)
-
-  @LoadName:                     ; if the slot is not empty....
-    CLC                          ; add the weapon/armor offset to the equipment ID.
-    ADC draweq_stradd            ;  now A is the proper item ID
-
-    ASL A                        ; double it
-    TAX                          ; and stuff it in X to load up the pointer
-    LDA lut_ItemNamePtrTbl, X    ; fetch the pointer and store it to (tmp)
-    STA tmp
-    LDA lut_ItemNamePtrTbl+1, X
-    STA tmp+1
-
-    LDY #$06                     ; copy 7 characters from the item name (doesn't look for null termination)
-   @LoadNameLoop:
-      LDA (tmp), Y               ; load a character in the string
-      STA str_buf+$12, Y         ; and write it to our string buffer.  +2 because the first 2 bytes are the equip state
-      DEY                        ; (that "E-" if equipped).  Then decrement Y
-      BPL @LoadNameLoop          ; and loop until it wraps (7 iterations)
-
-    LDA tmp+2                    ; get the item ID (to see if it's equipped)
-    BPL @NotEquipped             ; if not equipped... skip ahead.  Otherwise
-
-      LDA #$C7                   ; draw special "E" tile
-      STA str_buf+$10
-      LDA #$C2                   ; and "-" tile.
-      STA str_buf+$11            ; draw them to indicate item is equipped
-
-  @NotEquipped:
-    LDA #<(str_buf+$10)          ; finally load the low byte of our text pointer
-    STA text_ptr                 ;  why this isn't done above with the high byte is beyond me
-    JSR DrawComplexString        ; then draw the complex string
-
-    PLA                          ; pull the main loop counter
-    CLC
-    ADC #$01                     ; increment it by one
-    CMP #16                      ; and loop until it reaches 16 (16 equipment names to draw)
-    BCC @MainLoop
-
-    LDA #BANK_MENUS              ; once all names are drawn
-    STA cur_bank                 ; set cur and ret banks (not necessary?) to the MENUS bank
-    STA ret_bank
-    JSR SwapPRG_L                ; then swap back to that bank
-    RTS                          ; and return
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut for Equip string positions  [$ED72 :: 0x3ED82]
-;;
-;;   X,Y positions for equipment text to be printed in equip menus
-
-lut_EquipStringPositions:
-  .BYTE $0A, $07,       $14, $07        ; character 0
-  .BYTE $0A, $09,       $14, $09
-  
-  .BYTE $0A, $0D,       $14, $0D        ; character 1
-  .BYTE $0A, $0F,       $14, $0F
-  
-  .BYTE $0A, $13,       $14, $13        ; character 2
-  .BYTE $0A, $15,       $14, $15
-  
-  .BYTE $0A, $19,       $14, $19        ; character 3
-  .BYTE $0A, $1B,       $14, $1B
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Unadjust Equipment stats  [$ED92 :: 0x3EDA2]
-;;
-;;    This is called when you enter the weapon or armor menu.  It edits all the characters
-;;  stats to reflect what they would be if they removed all their equipment.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-UnadjustEquipStats:
-    LDA #BANK_EQUIPSTATS    ; Swap to bank containing equipment stats
-    JSR SwapPRG_L
-
-    LDA equipoffset         ; get the equipment offset (weapon or armor offset)
-    STA equipmenu_tmp       ;  and back it up in equipmenu_tmp.  This is our editable source index
-
-  @Loop:
-    LDX equipmenu_tmp       ; get current source index in X  (it's also in A at this point)
-    AND #$C0                ; mask to get the char index in A
-    STA tmp+7               ; and put char index in tmp+7 for future use
-
-    LDA ch_stats, X         ; get 1st piece of equipment
-    BPL :+                  ; high bit set = equipped.  If equipped... 
-      JSR @Adjust           ;   adjust stats for it
-
-:   LDA ch_stats+1, X       ; then do same for 2nd piece
-    BPL :+
-      JSR @Adjust
-
-:   LDA ch_stats+2, X       ; and 3rd
-    BPL :+
-      JSR @Adjust
-
-:   LDA ch_stats+3, X       ; and 4th
-    BPL :+
-      JSR @Adjust
-
-:   JSR UnadjustBBEquipStats  ; do a few adjustments for BB/MAs... or zero absorb
-
-    LDA equipmenu_tmp         ; add $40 to the source index (look at next character)
-    CLC
-    ADC #$40
-    STA equipmenu_tmp
-    BCC @Loop                 ; keep looping until source index wraps (wraps after 4 characters)
-
-    LDA #BANK_MENUS           ; then restore the menu bank, and exit
-    JMP SwapPRG_L
-
-  ;; local subroutine
-  ;;   subtracts a weapon's hit and dmg bonus from the character's stats
-  ;;   or removes an armor's evade penalty from the char's stats
-  ;;   X remains unchanged by the routine (coming in and going out, X=equipmenu_tmp)
-
-  @Adjust:
-    SEC
-    SBC #$01              ; subtract 1 from the equipment ID (they're 1-based, not 0-based... 0 is empty slot)
-
-    ASL A
-    ASL A                 ; then multiply by 4 (A = equip_id*4) -- high bit (equipped) is lost here, no need to mask it out
-
-    LDY equipoffset              ; see if we're dealing with weapons or armor (use Y so not to disrupt A)
-    CPY #ch_weapons - ch_stats
-    BNE @AdjustArmor
-
-    @AdjustWeapons:
-      ASL A               ; multiply by another 2  (A= weapon_id*8) -- there are 8 bytes of stats per weapon
-      STA tmp             ; this is the low byte of our source pointer
-      LDA #0
-      ADC #>lut_Weapons   ; include carry into high byte of source pointer
-      STA tmp+1           ; (tmp) is now a pointer to stats for this weapon
-
-      LDX tmp+7           ; load char index into X
-      LDY #0              ; zero source index Y
-
-      LDA ch_hitrate, X   ; get character's hit rate
-      SEC
-      SBC (tmp), Y        ; subtract the weapon's hit rate bonus
-      STA ch_hitrate, X   ; and write back to character's hit rate
-      INY                 ; inc source index
-
-      LDA ch_dmg, X       ; get char's dmg
-      SEC
-      SBC (tmp), Y        ; subtract weapon's damage bonus
-      STA ch_dmg, X       ; and write back
-
-      LDX equipmenu_tmp   ; restore X to the equipment source index
-      RTS                 ;  before returning
-
-    @AdjustArmor:
-      CLC                 ; (A= armor_id*8)
-      ADC #<lut_Armor     ; add A to desired pointer
-      STA tmp             ;  and store pointer to (tmp)
-      LDA #0
-      ADC #>lut_Armor
-      STA tmp+1           ; (tmp) is now a pointer to stats for this armor
-
-      LDX tmp+7           ; get char index in X
-      LDY #0              ; zero our source index Y
-
-      LDA ch_evade, X     ; get character's evade
-      CLC
-      ADC (tmp), Y        ; add the armor's evade penalty rate (removing the penalty)
-      STA ch_evade, X     ; and write back
-
-      LDX equipmenu_tmp   ; then restore X to equipment source index
-      RTS                 ; and exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Readjust Equipment stats  [$ED92 :: 0x3EDA2]
-;;
-;;    This is called when you EXIT the weapon or armor menu.  It edits all the characters
-;;  stats to reflect the changes made by their equipment.
-;;
-;;    This is very similar in format to above UnadjustEquipmentStats routine
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-ReadjustEquipStats:
-    LDA #BANK_EQUIPSTATS     ; swap to bank containing equipment stats
-    JSR SwapPRG_L
-
-    LDA equipoffset          ; get the equipment offset
-    STA equipmenu_tmp        ; and put it in equipmenu_tmp -- this is our runtime source index
-
-  @Loop:
-    LDX equipmenu_tmp        ; get source index (source index also in A at this point)
-    AND #$C0                 ; mask out high bits so A just contains char index
-    STA tmp+7                ; store char index in tmp+7 for future use
-
-    LDA ch_stats, X          ; get first piece of equipment
-    BPL :+                   ; if equipped....
-      JSR @Adjust            ;   adjust for its stats
-
-:   LDA ch_stats+1, X        ; do the same for all 4 pieces of equipment
-    BPL :+
-      JSR @Adjust
-
-:   LDA ch_stats+2, X
-    BPL :+
-      JSR @Adjust
-
-:   LDA ch_stats+3, X
-    BPL :+
-      JSR @Adjust
-
-:   JSR ReadjustBBEquipStats ; adjust for special BB/MA properties
-
-    LDA equipmenu_tmp        ; add $40 to our source index (move to next char)
-    CLC
-    ADC #$40
-    STA equipmenu_tmp
-
-    BCC @Loop                ; and keep looping until it wraps (4 iterations -- all 4 chars)
-
-    LDA #BANK_MENUS          ; then swap back to MENUS bank
-    JMP SwapPRG_L            ;   and exit
-
-  ;; local subroutine
-  ;;   adds a weapon's hit and dmg bonus to the character's stats
-  ;;   or adds armor stats to char stats
-  ;;   X remains unchanged by the routine (coming in and going out, X=equipmenu_tmp)
-
-  @Adjust:
-    SEC
-    SBC #$01               ; subtract 1 from the equip ID (equipment is 1 based -- 0 is an empty slot)
-    ASL A
-    ASL A                  ; multiply by 4 (this drops the high bit -- no need to mask it out)
-
-    LDY equipoffset             ; see if this is weapon or armor
-    CPY #ch_weapons - ch_stats
-    BNE @AdjustArmor
-
-  @AdjustWeapon:
-    ASL A                  ; multiply by another 2 (A now = weapon_id * 8)
-    STA tmp                ; put in tmp as low byte of our pointer
-    LDA #0
-    ADC #>lut_Weapons      ; add high byte of our pointer (including any appropriate carry)
-    STA tmp+1              ; fill tmp+1 to complete our pointer
-
-    LDX tmp+7              ; get the character index
-    LDY #0                 ; zero Y (our source index)
-
-    LDA ch_hitrate, X      ; get char's hit rate
-    CLC
-    ADC (tmp), Y           ; add to it the weapon's hit bonus
-    STA ch_hitrate, X      ; and write it back
-    INY                    ;   inc source index
-
-    LDA ch_dmg, X          ; get char's damage
-    CLC
-    ADC (tmp), Y           ; add weapon's damage bonus
-    STA ch_dmg, X          ; and write back
-
-    LDX equipmenu_tmp      ; restore X to its original state
-    RTS
-
-  @AdjustArmor:            ; A = armor_id * 4
-    CLC
-    ADC #<lut_Armor        ; add low byte of pointer to our A
-    STA tmp                ; and store it in tmp
-    LDA #0
-    ADC #>lut_Armor        ; then get high byte of pointer (ADC to catch appropriate carry)
-    STA tmp+1              ; (tmp) is now a pointer to this armor's stats
-
-    LDX tmp+7              ; get char index
-    LDY #0                 ; zero source pointer
-
-    LDA ch_evade, X        ; get char's evade
-    SEC
-    SBC (tmp), Y           ; subtract armor evade penalty
-    STA ch_evade, X        ; and write it back
-    INY                    ; inc source index
-
-    LDA ch_absorb, X       ; get absorb
-    CLC
-    ADC (tmp), Y           ; add absorb bonus
-    STA ch_absorb, X       ; and write back
-
-    LDA ch_resist, X       ; get elemental resistence
-    INY                    ;   inc source index
-    ORA ($10), Y           ; combine this armor's elemental resistence
-    STA ch_resist, X       ; and write back
-
-    LDX equipmenu_tmp      ; restore X to original state
-    RTS                    ; and exit
-
-;;;;;;;;;;;;;;;;;;;
-;;
-;;  UnadjustBBEquipStats  [$EEB7 :: 0x3EEC7]
-;;
-;;    This is sort of a continuation of above 'UnadjustEquipStats' routine
-;;
-;;    Here, the dmg stat for BB/MAs is zerod.. or the absorb and elemental resistence
-;;  for all classes is zerod.
-;;
-;;;;;;;;;;;;;;;;;;;
-
-UnadjustBBEquipStats:
-    LDA equipoffset             ; check to see if we're dealing with weapons or armor
-    CMP #ch_weapons - ch_stats  ; if armor, jump ahead
-    BNE @Armor
-
-  @Weapons:             ; for weapons....
-    LDX tmp+7           ; get char index into X
-    LDA ch_class, X     ; get the char's class
-
-    CMP #CLS_BB         ; check if he's a black belt or master
-    BEQ @BlackBelt      ;  if he isn't, just exit
-    CMP #CLS_MA         ; if he is...
-    BNE @Exit
-
-  @BlackBelt:
-    LDA #0              ; zero his damage stat
-    STA ch_dmg, X
-
-  @Exit:
-    RTS
-
-  @Armor:               ; for armor...
-    LDA #0
-    LDX tmp+7           ; get char index
-    STA ch_absorb, X    ; zero absorb
-    STA ch_resist, X    ; and elemental resistence
-    RTS                 ; then exit
-
-
-
-;;;;;;;;;;;;;;;;;;;
-;;
-;;  ReadjustBBEquipStats  [$EEDB :: 0x3EEEB]
-;;
-;;    This is sort of a continuation of above 'ReadjustEquipStats' routine
-;;  This checks BlackBelts to see if they have equipment equipped, and adjusts their
-;;  stats appropriately (since they have special bonuses for being unequipped).
-;;
-;;;;;;;;;;;;;;;;;;;
-
-ReadjustBBEquipStats:
-    LDX tmp+7          ; load up char index into X
-    LDA ch_class, X    ; get this char's class
-
-    CMP #CLS_BB        ; see if he's a black belt or master... if yes, jump ahead
-    BEQ @BlackBelt     ; otherwise, exit
-    CMP #CLS_MA
-    BNE @Exit
-
-  @BlackBelt:
-    LDA equipoffset
-    CMP #ch_weapons - ch_stats   ; see if we're dealing with weapons or armor
-    BNE @Armor
-
-  @Weapons:
-    LDA ch_dmg, X             ; check this BB's damage stat
-    BEQ @NoWeaponEquipped     ; if zero, we know this BB has no weapon equipped
-                              ; we know this because UnadjustBBEquipStats zeros damage for blackbelts.
-                              ; thus the only way it could be nonzero is if it had a weapon bonus added.
-
-  @WeaponEquipped:
-    LDA ch_str, X             ; if a weapon is equipped... get strength stat
-    LSR A                     ;  /2
-    ADC ch_dmg, X             ; and add to damage
-    STA ch_dmg, X
-    RTS                       ; equipped BB's dmg = (str/2 + weapon)
-
-  @NoWeaponEquipped:
-    LDA ch_level, X           ; if unequipped, get current experience level
-    CLC
-    ADC #$01                  ; add 1 (levels are stored 0 based in RAM -- ie '0' is really level 1)
-    ASL A                     ; multiply by 2
-    STA ch_dmg, X             ; and set dmg.  Unequipped BB's dmg = (level*2)
-  @Exit:
-    RTS
-
-  @Armor:                     ; for armor....
-    LDA ch_absorb, X          ; get absorb
-    BNE @Exit                 ; if nonzero he has something equipped (absorb would be 0 otherwise), so just exit
-
-    LDA ch_level, X           ; otherwise, get level + 1
-    CLC
-    ADC #$01
-    STA ch_absorb, X          ; Unequipped BB's absorb=level
-    RTS                       ; and exit
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  DrawItemBox  [$EF18 :: 0x3EF28]
@@ -11186,76 +10511,6 @@ lutItemBoxStrPos:
   .BYTE $04,$14,   $0D,$14,   $16,$14
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Sort Equipment List  [$EFFC :: 0x3F00C]
-;;
-;;    Rearranges an equipment list (weapons/armor) so that gaps in between character
-;;  inventory are removed.  Personally I always hated this "feature".. it prevents you from
-;;  ordering your inventory list the way you want it.  However, it is required for the game
-;;  because the equipment shops are coded poorly and can only sell equipment if the inventory
-;;  list has no gaps (see EquipMenu_BuildSellBox).
-;;
-;;  IN:   equipoffset = offset from ch_stats to the start of the equipment list
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-SortEquipmentList:
-    LDY #$04         ; Y will be our down counter for the loop (loop 4 times, once for each char)
-    LDX equipoffset  ; put the equip offset in X for indexing
-
-   @Loop:
-      JSR @SortOne   ; sort one char's inventory
-
-      TXA            ; move the index to A
-      CLC
-      ADC #$40       ; so we can add $40 (look at next character)
-      AND #$FC       ; snap back to start of this character's inventory
-      TAX            ; then move back to X for indexing
-
-      DEY            ; decrement our loop counter
-      BNE @Loop      ; and keep looping until it expires
-
-    RTS              ; once it does... exit
-
-  @SortOne:
-    LDA ch_stats, X     ; copy all this char's equipment over to temp ram
-    STA tmp
-    LDA ch_stats+1, X
-    STA tmp+1
-    LDA ch_stats+2, X
-    STA tmp+2
-    LDA ch_stats+3, X
-    STA tmp+3
-
-    LDA #0              ; then erase all their equipment
-    STA ch_stats, X
-    STA ch_stats+1, X
-    STA ch_stats+2, X
-    STA ch_stats+3, X
-
-    LDA tmp             ; now step through each temp byte, and place them back into inventory
-    BEQ :+              ;  only if they're nonzero (not blank).  If they're zero, simply skip over them
-      STA ch_stats, X
-      INX
-
-:   LDA tmp+1
-    BEQ :+
-      STA ch_stats, X
-      INX
-
-:   LDA tmp+2
-    BEQ :+
-      STA ch_stats, X
-      INX
-
-:   LDA tmp+3
-    BEQ :+
-      STA ch_stats, X  ; do not INX a 4th time
-
-:   RTS                ; exit once all the gaps are removed
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  DTE table   [$F050 :: 0x3F060]
@@ -11315,9 +10570,7 @@ UndrawNBattleBlocks_L:      JMP UndrawNBattleBlocks
 DrawRosterBox_L:            JMP DrawRosterBox
 DrawCommandBox_L:           JMP DrawCommandBox
 DrawCombatBox_L:            JMP DrawCombatBox
-DrawBattleMagicBox_L:       JMP DrawBattleMagicBox
 BattleWaitForVBlank_L:      JMP BattleWaitForVBlank
-DrawBattleItemBox_L:        JMP DrawBattleItemBox
 DrawDrinkBox_L:             JMP DrawDrinkBox
 BattleRNG_L:                JMP BattleRNG
 BattleScreenShake_L:        JMP BattleScreenShake
@@ -12530,332 +11783,64 @@ ClearUnformattedCombatBoxBuffer:
       BNE :-
       
     RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DrawBattleMagicBox  [$F764 :: 0x3F774]
-;;
-;;    Draws the "Magic box" that appears in the battle menu when the player
-;;  selects the MAGIC option in the battle menu.
-;;
-;;  input:     $6AF8 = The page to draw.  0 will draw L1-4 spell page, 1 will draw L5-8 spell page
-;;    btlcmd_curchar = the character whose spells we're drawing
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-DrawBattleMagicBox:
-    LDY #$05                                ; prep the block for the magic/item box
-    : LDA lut_CombatItemMagicBox-1, Y
-      STA btl_msgdraw_hdr-1, Y
-      DEY
-      BNE :-
-    JSR BattleDraw_AddBlockToBuffer         ; add it to the block buffer
-    
-    JSR ClearUnformattedCombatBoxBuffer     ; clear the unformatted buffer (so we can draw to it)
-    
-    INC btl_msgdraw_hdr     ; inc hdr (should be 1 for text blocks)
-    INC btl_msgdraw_x       ; move down+right 1 tile for text
-    INC btl_msgdraw_y
-    
-    LDA #$00
-    STA $68B5               ; loop counter / row index
-    
-    LDA btlcmd_curchar
-    JSR ShiftLeft6          ; get current character*$40
-    CLC
-    ADC #<ch_magicdata      ; and add with ch_magic dat
-    STA $88                 ; to get a pointer to this character's magic list
-    LDA #$00                ;   and put it in $88,89
-    ADC #>ch_magicdata
-    STA $89
-    
-    LDA $6AF8               ; See if we're drawing the top or bottom page
-    BNE @BottomPage
-    
-  @TopPage:
-    LDA $68B5               ; row index
-    ASL A
-    ASL A                   ; row index * 4 in Y
-    TAY                     ; used as source index to get the magic
-    
-    ASL A
-    ASL A
-    ASL A                   ; row index * $20 in X
-    TAX                     ; used as dest index to the unformatted buffer
-    
-    ; Print the 'L#' text on the left side of the box
-    LDA #$95                        ; 'L'
-    STA btl_unfmtcbtbox_buffer, X
-    LDA $68B5
-    CLC
-    ADC #$81                        ; '1' + row (level)
-    STA btl_unfmtcbtbox_buffer+1, X
-    
-    ; Print the names of the spells
-    JSR BattleMenu_DrawMagicNames
-    
-    ; Print the MP amount
-    LDA #ch_curmp - ch_magicdata    ; since $88,89 points to magic list, and the
-    CLC                             ;  MP is right after that, just change the Y index
-    ADC $68B5                       ;  to access the MP.
-    TAY                             ; Add the row counter to get this level's MP count
-    
-    LDA ($88), Y                    ; get the MP count
-    CLC
-    ADC #$80                        ; + $80 to convert to the tile
-    STA btl_unfmtcbtbox_buffer + 12, X  ; print that tile
-    LDA #$00
-    STA btl_unfmtcbtbox_buffer + 13, X  ; null terminate the string
-    
-    
-    TXA                             ; get the dest index, and add to the pointer
-    CLC                             ;  to the unformatted buffer.
-    ADC #<btl_unfmtcbtbox_buffer    ; set the source pointer
-    STA btl_msgdraw_srcptr
-    LDA #$00
-    ADC #>btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr+1
-    
-    JSR BattleDraw_AddBlockToBuffer ; Add that block to the block buffer
-    
-    INC btl_msgdraw_y               ; then move down 2 rows
-    INC btl_msgdraw_y
-    INC $68B5                       ; inc the row counter
-    LDA $68B5
-    CMP #$04
-    BNE @TopPage                    ; and loop until all 4 rows drawn
-    JMP @Done
-    
-    
-  @BottomPage:                      ; This is identical to @TopPage, only it changes
-    LDA $68B5                       ;  a few constants to print the bottom page instead.
-    ASL A                           ; Comments here will be sparse.
-    ASL A
-    TAY
-    
-    ASL A
-    ASL A
-    ASL A
-    TAX
-    
-    TYA                             ; Add 4*4 to move to L4 spells
-    CLC
-    ADC #4*4
-    TAY
-    
-    LDA #$95                        ; 'L'
-    STA btl_unfmtcbtbox_buffer, X
-    LDA $68B5
-    CLC
-    ADC #$85                        ; '5' + row
-    STA btl_unfmtcbtbox_buffer+1, X
-    JSR BattleMenu_DrawMagicNames
-    
-    LDA #ch_curmp - ch_magicdata + 4
-    CLC
-    ADC $68B5
-    TAY
-    
-    LDA ($88), Y
-    CLC
-    ADC #$80
-    STA btl_unfmtcbtbox_buffer + 12, X
-    LDA #$00
-    STA btl_unfmtcbtbox_buffer + 13, X
-    
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  ItemName  (Ultimate)
+;;
+;;    u_name = the first 8 characters of the name of item A (weapons, armor and
+;;  spells too), filled up with spaces, and a 0. From any bank; X, Y kept.
+
+ItemName:
+    STA u_itemid
     TXA
-    CLC
-    ADC #<btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr
-    LDA #$00
-    ADC #>btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr+1
-    
-    JSR BattleDraw_AddBlockToBuffer
-    
-    INC btl_msgdraw_y
-    INC btl_msgdraw_y
-    INC $68B5
-    LDA $68B5
-    CMP #$04
-    BNE @BottomPage
-
-  @Done:
-    JMP DrawBlockBuffer
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BattleMenu_DrawMagicNames  [$F844 :: 0x3F854]
-;;
-;;  Prints a row of spell names to the unformatted combat box buffer.  The below string is printed:
-;;    __ __ __ xx xx FF xx xx FF xx xx
-;;
-;;  '__' bytes are skipped.  These are filled with the "L# " text in another routine
-;;  'xx xx' bytes are either '0E id' to print the spell name, or '10 04' to print 4 spaces if the slot is empty
-;;
-;;  input:   $88,89 + Y = source pointer + index to the player's spells to print
-;;                    X = dest index to print to in the unformatted buffer
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BattleMenu_DrawMagicNames:
-    LDA #$0E
-    STA btl_unfmtcbtbox_buffer + 3, X   ; set the 3 '0E' control codes to print item names
-    STA btl_unfmtcbtbox_buffer + 6, X
-    STA btl_unfmtcbtbox_buffer + 9, X
-    
-    LDA ($88), Y                        ; check slot 0
-    BNE :+                              ; if it's empty (no spell)
-      LDA #$10
-      STA btl_unfmtcbtbox_buffer + 3, X ; replace 0E code with 10 code to print spaces
-      LDA #$04
-      STA btl_unfmtcbtbox_buffer + 4, X ; 04 to print 4 spaces
-      JMP @Column1
-  : CLC                                 ; otherwise (not empty), onvert from a 1-based magic index
-    ADC #MG_START-1                     ; to a 0-based item index, and put the index after the '0E' code
-    STA btl_unfmtcbtbox_buffer + 4, X
-
-  @Column1:                             ; Then repeat the above process for each of the 3 columns
+    PHA
+    TYA
+    PHA
+    LDA prg_bank
+    PHA
+    LDA #BANK_ITEMS
+    JSR SwapPRG_L
+    LDA #>lut_ItemNamePtrTbl
+    STA far_ptr+1
+    LDA u_itemid
+    ASL A
+    STA far_ptr
+    BCC :+
+      INC far_ptr+1
+  : LDY #0
+    LDA (far_ptr), Y
+    TAX
     INY
-    LDA ($88), Y
-    BNE :+
-      LDA #$10
-      STA btl_unfmtcbtbox_buffer + 6, X
-      LDA #$04
-      STA btl_unfmtcbtbox_buffer + 7, X
-      JMP @Column2
-  : CLC
-    ADC #MG_START-1
-    STA btl_unfmtcbtbox_buffer + 7, X
-    
-  @Column2:
+    LDA (far_ptr), Y
+    STA far_ptr+1
+    STX far_ptr
+    DEY
+  @Copy:
+    LDA (far_ptr), Y
+    BEQ @Fill
+    STA u_name, Y
     INY
-    LDA ($88), Y
-      BNE :+
-      LDA #$10
-      STA btl_unfmtcbtbox_buffer + 9, X
-      LDA #$04
-      STA btl_unfmtcbtbox_buffer + 10, X
-      JMP @Done
-  : CLC
-    ADC #MG_START-1
-    STA btl_unfmtcbtbox_buffer + 10, X
-    
+    CPY #8
+    BNE @Copy
+    BEQ @Done
+  @Fill:
+    LDA #$FF
+    STA u_name, Y
+    INY
+    CPY #8
+    BNE @Fill
   @Done:
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  ShiftLeft routines  [$F897 :: 0x3F8A7]
-;;
-;;  Convenience routines to shift left a few times.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-ShiftLeft6:
-    ASL A
-ShiftLeft5:
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DrawBattleItemBox  [$F89E :: 0x3F8AE]
-;;
-;;    Draws the "Item box" that appears in the battle menu when the player
-;;  selects the ITEM option in the battle menu
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawBattleItemBox:
-    LDY #$05                                ; 5 bytes of block data
-    : LDA lut_CombatItemMagicBox-1, Y       ; copy over the block data for the Item box
-      STA btl_msgdraw_hdr-1, Y
-      DEY
-      BNE :-
-    JSR BattleDraw_AddBlockToBuffer         ; Add the block to the buffer to be drawn
-    JSR ClearUnformattedCombatBoxBuffer     ; Chear the unformatted buffer (we'll be drawing to it shortly)
-    
-    INC btl_msgdraw_hdr     ; hdr=1 for contained text
-    INC btl_msgdraw_x       ; move draw coords right+down 1 tile
-    INC btl_msgdraw_y
-    
-    LDA #$00
-    STA $68B5               ; loop counter and equip slot to print (0-3)
-    
-    LDA btlcmd_curchar
-    JSR ShiftLeft6          ; Get the char stat index in X (00,40,80,C0)
-    TAX                     ;  This will be the source index
-    
-    ; Loop 4 times, once for each row.
-    ; 
-    ; Each row consists of 8 bytes of unformatted data:
-    ;    FF 0E xx FF FF 0E xx 00        where:
-    ; FF    = space
-    ; 0E xx = code to draw item 'xx's name
-    ; 00    = null terminator
-    ;
-    ; Alternatively, instead of '0E xx', it will output '10 07' if the weapon slot is empty
-    ;   which will draw 07 spaces.
-    ; If the armor slot is empty, then it'll null terminate the string with 00 instead of
-    ;   having the 2nd '0E xx'.
-    ;
-    ; Strangely, even though only 8 bytes are used, the game spaces rows $20 bytes apart
-  @MainLoop:
-    LDA $68B5               ; Row number * $20 in Y
-    JSR ShiftLeft5          ; This is the offset in the unformatted buffer to print to
+    LDA #0
+    STA u_name+8
+    PLA
+    JSR SwapPRG_L
+    PLA
     TAY
-    
-    LDA #$0E
-    STA btl_unfmtcbtbox_buffer + 1, Y   ; put in the 0E control codes
-    STA btl_unfmtcbtbox_buffer + 5, Y
-    
-    LDA ch_weapons, X                   ; check the weapon slot
-    BEQ @NoWeapon                       ; if it's not empty...
-      AND #$7F                          ; mask off the 'equipped' bit
-      CLC
-      ADC #TCITYPE_WEPSTART-1           ; convert from 1-based weapon index, to 0-based item index
-      JMP :+
-  @NoWeapon:                            ; if it IS empty
-      LDA #$10
-      STA btl_unfmtcbtbox_buffer + 1, Y ; replace the 0E control code with 10 control code
-      LDA #$07                          ; 7 spaces
-  : STA btl_unfmtcbtbox_buffer + 2, Y
-    
-    LDA ch_armor, X                     ; check armor slot
-    BEQ :+                              ; if zero, jump ahead to print the 0 as a null terminator.
-      AND #$7F                          ; if nonzero, turn off the equipped bit
-      CLC
-      ADC #TCITYPE_ARMSTART-1           ; convert from 1-based armor index to 0-based item index
-  : STA btl_unfmtcbtbox_buffer + 6, Y
-  
-    LDA #$00
-    STA btl_unfmtcbtbox_buffer + 7, Y   ; null terminate the string
-    
-    TYA                                 ; set the source pointer to the unformatted
-    CLC                                 ;  buffer + the offset
-    ADC #<btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr
-    LDA #$00
-    ADC #>btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr+1
-    
-    JSR BattleDraw_AddBlockToBuffer     ; then draw this row
-    
-    INX                                 ; inc source index
-    INC btl_msgdraw_y                   ; move drawing down 2 rows
-    INC btl_msgdraw_y
-    INC $68B5                           ; inc the row counter
-    LDA $68B5
-    CMP #$04                            ; loop until 4 rows are drawn
-    BNE @MainLoop
-    
-    ; Finally, after all rows added, Actually draw the block buffer and exit
-    JMP DrawBlockBuffer
+    PLA
+    TAX
+    RTS
     
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

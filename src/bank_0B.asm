@@ -12,11 +12,13 @@
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
 .import FarJsr
+.import U_LevelUp, U_CheckLevel, U_NextExp
 
 .segment "BANK_0B"
 
 BANK_THIS = $0B
 
+Bank0B_Start:
 ;; Battle Domains  [$8000 :: 0x2C010]
 .INCBIN "bin/0B_8000_battledomains.bin"
 
@@ -58,41 +60,9 @@ data_BattleMessages_Raw:                        ; actual text data
   .BYTE $97, $B2, $B7, $AB, $AC, $B1, $AA, $FF, $AB, $A4, $B3, $B3, $A8, $B1, $B6, $00
   .BYTE $00, $00, $00, $00
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Exp to advance to the next level  [$9000 :: 0x2D010]
-
-lut_ExpToAdvance:
-  .FARADDR     40,    196,    547,   1171,   2146,   3550,   5461,   7957,  11116,  15016
-  .FARADDR  19735,  25351,  31942,  39586,  48361,  58345,  69617,  82253,  96332, 111932
-  .FARADDR 129131, 148008, 168639, 191103, 215479, 241843, 270275, 300851, 333651, 366450
-  .FARADDR 399250, 432049, 464849, 497648, 530448, 563247, 596047, 628846, 661646, 694445
-  .FARADDR 727245, 760044, 792844, 825643, 858443, 891242, 924042, 956841, 989641
-
-; unused byte
-  .BYTE $00
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Level up data!  [$9094 :: 0x2D0A4]
-;;
-;;  Data consists of 2 bytes per level.
-;;  49 levels per class
-;;   6 classes (promoted classes share their unpromoted data)
-;;
-;;  Byte 0:  bit 5:  set if level up is "strong" (extra 20-24 HP bonus)
-;;           bit 4:  set for guaranteed Str increase
-;;           bit 3:  set for guaranteed Agil increase
-;;           bit 2:  set for guaranteed Int increase
-;;           bit 1:  set for guaranteed Vit increase
-;;           bit 0:  set for guaranteed Luck increase
-;;
-;;  Byte 1:  MP up.  Each bit corresponds to a level of spell.
-;;            Ex:  bit 0 means you'll get a level 1 charge
-;;                 bit 7 means you'll get a level 8 charge
-
-data_LevelUpData_Raw:
-  .INCBIN "bin/0B_9094_levelupdata.bin"
+  ; (the enemy names below have their own addresses inside: they stay at $94E0. The
+  ;  tables of the original's EXP and level-ups were here.)
+  .res $92E0-$8000-(*-Bank0B_Start), 0
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Fiend TSA data  [$92E0 :: 0x2D2F0]
@@ -115,6 +85,7 @@ data_ChaosTSA:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Enemy names [$94E0 :: 0x2D4F0]
+.assert * = $94E0, error, "the enemy names have moved"
 data_EnemyNames:
   .INCBIN "bin/0B_94E0_enemynames.bin"
 
@@ -139,52 +110,6 @@ eobtext_Npts:
   .BYTE $0F, $32, $00                       ; "##pts." where ## is value at $687C
 eobtext_PartyPerished:
   .BYTE $04, $0F, $3E, $0F, $3C, $00        ; "<Name> party perished", where <Name> is the party leader's name
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  LvlUp_AdjustBBSubStats  [$9966 :: 0x2D976]
-;;
-;;  Adjusts post level up substats for Black Belts / Masters
-;;
-;;  input:  lvlup_chstats should be prepped
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-LvlUp_AdjustBBSubStats:
-    LDY #ch_class - ch_stats        ; check to make sure this is a BB/Master
-    LDA (lvlup_chstats), Y
-    CMP #CLS_BB
-    BEQ :+
-    CMP #CLS_MA
-    BEQ :+                          ; if yes, jump ahead, otherwise just exit
-  @Exit:
-    RTS
-
-  : LDY #ch_weapons - ch_stats      ; see if they have any weapon equipped.
-    LDA (lvlup_chstats), Y          ; check all 4 weapon slots, if any of them have an
-    BMI @Exit                       ; equipped weapon, exit
-    INY
-    LDA (lvlup_chstats), Y
-    BMI @Exit
-    INY
-    LDA (lvlup_chstats), Y
-    BMI @Exit
-    INY
-    LDA (lvlup_chstats), Y
-    BMI @Exit
-    
-    LDY #ch_level - ch_stats        ; reaches here if no weapon equipped.  Get the level
-    LDA (lvlup_chstats), Y          ;  Add 1 to make it 1-based
-    CLC
-    ADC #$01
-    LDY #ch_absorb - ch_stats       ; Absorb = Level -- BUGGED:  This is the infamous BB Armor Bug
-    STA (lvlup_chstats), Y          ;   This should only happen if the character has no ARMOR equipped.
-                                    ;   Weapons shouldn't matter.  This cannot be easily fixed here,
-                                    ;   as you'd pretty much have to write a new routine.
-    ASL A
-    LDY #ch_dmg - ch_stats          ; Damage = 2*Level
-    STA (lvlup_chstats), Y
-    RTS
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -216,8 +141,6 @@ SubtractOneFromVal:
 data_MaxRewardPlusOne:
   .FARADDR 1000000          ; 'FARADDR' stores a 3-byte value  (even though this isn't an addr)
   
-data_MaxHPPlusOne:          ; 99A6
-  .WORD 1000                ; max HP + 1
   
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -375,7 +298,6 @@ ConvertOBStatsToIB:
     JSR ConvertOBAilmentToIB        ; convert it to in-battle ailment
     JSR WriteAilment_PrepMagicPtr   ; write it back and prep btlptr to point this character's magic data
     
-    INC ch_level, X                 ; Convert their level to be 1-based rather than 0-based
     
     ; Here, it loops through all the spells to convert them from their retarted out-of-battle format to
     ;  the much more sensible in-battle format.  See the description of ch_spells in variables.inc for
@@ -457,7 +379,6 @@ ConvertIBStatsToOB:
     LDA ch_ailments, X              ; get IB ailment for this character
     JSR ConvertIBAilmentToOB        ; convert it back to OB
     JSR WriteAilment_PrepMagicPtr   ; write it back, and prep btlptr to point to magic data
-    DEC ch_level, X                 ; convert level back to 0-based
     
     ; Then we have to convert the character's magic from IB format back to the really, really
     ;  stupid OB format (see variables.inc for explanation)
@@ -695,106 +616,51 @@ EndOfBattleWrapUp:
     JSR LvlUp_AwardAndUpdateExp
     LDA #$03
     JMP LvlUp_AwardAndUpdateExp
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  LvlUp_AwardAndUpdateExp  [$9B7F :: 0x2DB8F]
+;;  LvlUp_AwardAndUpdateExp  (Ultimate)
 ;;
-;;  input:  A = character index whose XP to update
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;    Gives character A (0-3) the EXP of the battle, and as many levels as it is
+;;  worth. 'ch_exptonext' is updated as well.
 
 LvlUp_AwardAndUpdateExp:
-    JSR LvlUp_AwardExp          ; award exp to this player
-    
-    ; Now that XP is updated, update the 'ch_exptonext' stat
-    JSR LvlUp_GetCharExp        ; get the Xp pointer
-    JSR LvlUp_GetExpToAdvance   ; and Xp to advance pointer
-    
-    LDY #ch_level - ch_stats    ; see if they're at level 50
-    LDA (lvlup_chstats), Y
-    CMP #50 - 1                 ; (-1 because it's 0 based)
-    BNE :+
-      LDA #$00                  ; if at level 50, just set "0" for exptonext
-      PHA               ; push low
-      PHA               ; push high
-      JMP @UpdateToAdvance
-    
-  : LDX #$03                    ; if not level 50, subtract curexp from exptoadvance
-    LDY #$00                    ;  and push the result (low byte first)
-    SEC                         ; loop 3 times (3 bytes of data)
-  @FindDifLoop:
-      LDA (lvlup_exptoadv), Y
-      SBC (lvlup_curexp), Y
-      PHA
-      INY
-      DEX
-      BNE @FindDifLoop
-    PLA                         ; drop the highest byte (only 2 bytes stored in exptonext)
-    
-  @UpdateToAdvance:
-    LDY #ch_exptonext - ch_stats + 1
-    PLA                         ; pull high byte
-    STA ($86), Y                ; write it
-    DEY
-    PLA                         ; pull low byte
-    STA ($86), Y                ; write it
-    
-    RTS             ; Done!
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  LvlUp_AwardExp  [$9BB0 :: 0x2DBC0]
-;;
-;;  input:  A = ID of character to reward
-;;
-;;  Gives Exp to a single party member, and levels them up (once) if necessary
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-LvlUp_AwardExp:
-    ORA #$80                        ; set this char as the 'attacker'
-    STA btl_attacker                ;  (this is used to print their name when they level up)
-    
+    ORA #$80                    ; set this char as the 'attacker'
+    STA btl_attacker            ;  (this is used to print their name when they level up)
     ASL A
     TAY
-    
     LDA lut_CharStatsPtrTable, Y    ; get their stat pointer
     STA lvlup_chstats
     LDA lut_CharStatsPtrTable+1, Y
     STA lvlup_chstats+1
-    
-    LDA lut_CharMagicPtrTable, Y    ; and magic pointer
-    STA lvlup_chmagic
-    LDA lut_CharMagicPtrTable+1, Y
-    STA lvlup_chmagic+1
-    
-    LDY #ch_ailments - ch_stats     ; check their ailments
-    LDA ($86), Y
+
+    LDY #ch_ailments - ch_stats     ; the dead and the stoned get nothing
+    LDA (lvlup_chstats), Y
     AND #$03
-    BEQ :+                          ; no ailments = reward
-      CMP #$03
-      BEQ :+                        ; poison = reward
-      RTS                           ; anything else (stone or dead) = exit without getting a reward
-      
+    BEQ :+
+      CMP #$03                      ; (3 = poison)
+      BNE @Done
+
   : LDA eob_exp_reward              ; move the exp reward back into battlereward
     STA battlereward
     LDA eob_exp_reward+1
     STA battlereward+1
-    
+    LDA #0
+    STA battlereward+2
     JSR LvlUp_GetCharExp            ; get this char's exp pointer
     JSR GiveRewardToParty           ; add the exp reward to it
-    
-        ; <-- "jump here" point  (see end of LvlUp_LevelUp for explanation of this note)
-    
-    JSR LvlUp_GetExpToAdvance       ; Get exp to advance
-    LDY #3 - 1                      ; compare 3 bytes (lvlup_curexp to lvlup_exptoadv)
-    JSR MultiByteCmp
-    
-    BCS LvlUp_LevelUp               ; if curexp >= exptoadvance, LEVEL UP
-    
-  LvlUp_AwardExp_RTS:
-    RTS                             ; otherwise, exit
+
+  @NextLevel:
+    LDA btl_attacker
+    AND #$03
+    JSR Shift6TAX
+    FARJSR U_CheckLevel
+    BCC @Done
+      JSR LvlUp_LevelUp
+      JMP @NextLevel
+  @Done:
+    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -818,276 +684,27 @@ LvlUp_GetCharExp:
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  LvlUp_GetExpToAdvance  [$9C01 :: 0x2DC11]
-;;
-;;  input:   lvlup_chstats
-;;  output:  lvlup_exptoadv = points to 3-byte value containing total Exp required to advance
-;;
-;;    Gives nonsense if character is at level 50
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-LvlUp_GetExpToAdvance:
-    LDY #ch_level - ch_stats    ; get their level
-    LDA (lvlup_chstats), Y
-    ASL A
-    CLC
-    ADC (lvlup_chstats), Y                ; A = level*3
-    
-    ADC #<lut_ExpToAdvance      ; Add to address of exp LUT
-    STA lvlup_exptoadv
-    
-    LDA #$00
-    ADC #>lut_ExpToAdvance
-    STA lvlup_exptoadv+1
-    
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
 ;;  LvlUp_LevelUp  [$9C14 :: 0x2DC24]
 ;;
 ;;  input:   lvlup_curexp, lvlup_chmagic, and lvlup_chstats
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-LvlUp_LevelUp:
-    LDY #ch_level - ch_stats        ; check to see if they're are the max level
-    LDA (lvlup_chstats), Y          ; level 50 is max (-1 because OB level is stored 0-based
-    CMP #50 - 1                     ;   so it'd actually be stored as 49)
-    BEQ LvlUp_AwardExp_RTS          ; if at max level, branch to a nearby RTS
+LvlUp_LevelUp:                  ; X = character index
+         @statupbuffer = u_gains    ; 5 bytes indicating which stats have been increased
+    FARJSR U_LevelUp
 
-    
-            @levindex = $6BAD       ; local, stores the index to level up stats
-            @lvlupptr = $82         ; local, pointer to level up data
-            @classid  = $688E       ; local, stores class ID
-            
-    STA @levindex                   ; record old level
-    
-    CLC                             ; add 1
+    LDA ch_level, X             ; the new level and the new max HP, to be printed
+    CLC
     ADC #1
-    STA (lvlup_chstats), Y          ; change actual player stat
-    STA eobtext_print_level         ; and write to the print space in RAM so it can be drawn later
-                                    ;  (note that this will need to be INC'd later since it is 0-based now
-                                    ;   and we'd want to print it as 1-based)
-    
-    LDY #ch_class - ch_stats
-    LDA (lvlup_chstats), Y
-    ASL A
-    TAY                             ; put 2* class ID in Y (to use as index)
-    
-    ASL @levindex                   ; double level index (2 bytes of data per level per class)
-    
-    LDA lut_LevelUpDataPtrs, Y      ; calc the pointer to the level up data for this level for
-    CLC                             ;   this class.
-    ADC @levindex
-    STA @lvlupptr
-    LDA lut_LevelUpDataPtrs+1, Y
-    ADC #$00
-    STA @lvlupptr+1                 ; @lvlupptr now points to the 2-byte level up data to use
-    
-    LDA #$00
-    STA eobtext_print_level+1       ; clear high-byte of print level
-    INC eobtext_print_level         ; convert print level to 1-based (it is now OK to print)
-    
-    LDX #$00
-    LDA (lvlup_chstats, X)          ; get the first byte of chstats (happens to be class ID)
-    STA @classid                    ; store class ID 
-    TAX                             ; and throw it in X to use as index
-    
-    ;;---- start assigning bonuses
-    LDY #ch_hitrate - ch_stats      ; assign Hit Rate bonus
-    LDA (lvlup_chstats), Y
-    CLC
-    ADC lut_LvlUpHitRateBonus, X
-    JSR CapAAt200                   ; cap hit rate at 200
-    STA (lvlup_chstats), Y
-    
-    LDY #ch_magdef - ch_stats       ; assign Magic Defense bonus
-    LDA (lvlup_chstats), Y
-    CLC
-    ADC lut_LvlUpMagDefBonus, X
-    JSR CapAAt200                   ; cap at 200
-    STA (lvlup_chstats), Y
-    
-    ;;---- increase spell charges!
-    LDA @classid
-    BEQ @SkipMPGain                 ; skip MP increase for Fighters (class 0)
-    CMP #CLS_TH                     ; and thieves.  This is necessary because
-    BEQ @SkipMPGain                 ; Knights/Ninjas get magic, and they share the same data.
-    
-    LDY #$01
-    LDA (@lvlupptr), Y              ; get leveldata[1] byte (MP gains)
-    LDY #ch_maxmp - ch_magicdata    ; set Y to index map MP
-  @MagicUpLoop:
-      LSR A                         ; shift out low bit
-      BCC :+                        ; if set...
-        PHA
-        LDA (lvlup_chmagic), Y        ; increase max MP for this level by 1
-        CLC
-        ADC #$01
-        STA (lvlup_chmagic), Y
-        PLA
-    : INY                               ; INY to look at next spell level
-      CPY #ch_maxmp - ch_magicdata + 8  ; loop for all 8 bits (and all 8 spell levels)
-      BNE @MagicUpLoop
-    
-    ;;---- Cap spell charges at a maximum
-    LDA @classid            ; check the class
-    CMP #CLS_KN
-    BEQ :+
-    CMP #CLS_NJ
-    BEQ :+                  ; Knights/Ninjas cap at 4 MP
-        LDA #9+1            ;  all other classes cap at 9 MP
-        BNE :++
-  : LDA #4+1                ;(KN/NJ jumps here)
-  
-    ;  At this point, A = max_charges+1
-  : LDY #ch_maxmp - ch_magicdata            ; similar loop as above
-  @MagicCapLoop:
-      CMP (lvlup_chmagic), Y                ; see if MP max is == one beyond max
-      BNE :+                                ; if it is...
-        PHA
-        LDA (lvlup_chmagic), Y              ; ... decrease it by one to cap it
-        SEC
-        SBC #$01
-        STA (lvlup_chmagic), Y
-        PLA
-    : INY                                   ; repeat for all 8 spell levels
-      CPY #ch_maxmp - ch_magicdata + 8
-      BNE @MagicCapLoop
-  
-  @SkipMPGain:      ; jumps here for fighters/thieves (prevent them from getting MP)
-    
-    ;;---- Record stat byte
-                @statbyte = $688E   ; local, the stat gains byte from the level up data
-    LDY #$00
-    LDA (@lvlupptr), Y              ; get leveldata[0] byte (other stat gains)
-    STA @statbyte                   ; record it!
-    
-    ;;---- HP gain
-    LDY #ch_vit - ch_stats  ; Base HP gain depends on vitality
-    LDA (lvlup_chstats), Y
-    LSR A
-    LSR A
-    CLC
-    ADC #$01                ; Vit/4 + 1
-    PHA                     ;  (push it for later)
-    
-    LDA @statbyte           ; check the stat byte
-    AND #$20                ; see if the "strong" bit is set
-    BEQ :+                  ; if this is a strong level....
-      LDA #20               ;   get an additional HP bonus of rand[20,25]
-      LDX #25
-      JSR RandAX
-      JMP :++
-  : LDA #$00                ; for non-strong levels, no extra bonus
-  
-  : STA $68B3               ; store strong bonus in scratch ram
-    PLA                     ; pull base HP gain
-    CLC
-    ADC $68B3               ; add with strong bonus
-    STA battlereward        ; record HP bonus as battle reward
-    LDA #$00
-    STA battlereward+1      ; (zero high byte of battle reward)
-    STA battlereward+2
-    
-    LDA lvlup_chstats       ; set $80 to point to character's Max HP
-    CLC
-    ADC #ch_maxhp - ch_stats
-    STA $80
-    LDA lvlup_chstats+1
-    ADC #$00
-    STA $81
-    
-    JSR GiveHpBonusToChar   ; Finally, apply the HP bonus!
-    
-    ;;---- other stat gains (str/vit/etc)
-                @loopctr = $6856
-                @statidx = $6858
-                @statupbuffer = $6AAC       ; 5 bytes indicating which stats have been incrased
-                
-    ASL @statbyte               ; drop the high 3 bits of the stat byte, other bits
-    ASL @statbyte               ;   will be shifted out the high end
-    ASL @statbyte
-    
-    LDA #$00                    ; zero our loop counter
-    STA @loopctr
-    LDA #ch_str - ch_stats      ; and initialize our stat index 
-    STA @statidx
-    
-    ; Loop 5 times, possibly increasing each of the base stats
-  @StatUpLoop:
-      ASL @statbyte             ; shift out the high bit of the stat byte
-      BCC @StatUpRandomChance   ; if clear, stat has a random chance of increase
+    STA eobtext_print_level
+    LDA #0
+    STA eobtext_print_level+1
+    LDA ch_maxhp, X
+    STA eobtext_print_hp
+    LDA ch_maxhp+1, X
+    STA eobtext_print_hp+1
 
-    @IncreaseStat:              ; if set, stat has a guaranteed increase
-      LDA #$01                  ;   increase by 1
-      BNE @ApplyStatBonus       ;   (always branch)
-    
-    @StatUpRandomChance:        ; stat byte was clear
-      JSR BattleRNG_L           ; get a random number
-      AND #$03
-      BEQ @IncreaseStat         ; 25% chance of increase
-      LDA #$00                  ; otherwise, no increase (or rather, increase by 0)
-    
-    @ApplyStatBonus:
-      LDY @loopctr              ; record stat increase in this statup buffer
-      STA @statupbuffer, Y      ;   so that this can be reported back to the user later
-      
-      LDY @statidx
-      CLC
-      ADC (lvlup_chstats), Y    ; add bonus to stat
-      CMP #100
-      BEQ :+                    ; but only apply it if < 100
-        STA (lvlup_chstats), Y
-        
-    : INC @statidx              ; move to next stat
-    
-      INC @loopctr              ; and loop until all 5 stats processed
-      LDA @loopctr
-      CMP #$05
-      BNE @StatUpLoop
-    
-    ; The above is slightly BUGGED -- if the stat was maxed out, it will not be increased, but
-    ;  @statupbuffer will be set indicating it was, so misinformation will be reported to the player
-    ;  when statupbuffer is printed below.
-    
-    ;;---- substat changes  (damage/absorb/etc)
-    ;  So much of this below code is fishy.  There are ALL SORTS of edge cases where a stat might
-    ; not be properly increased, or it might increase when it shouldn't.  It would be so much smarter
-    ; to just recalculate substats from scratch -- rather than try to adjust them on-the-fly like this.
-    ; This is undoubtedly BUGGED for edge cases, but I'm not going to point them all out.
-    
-    LDY #ch_str - ch_stats      ; damage goes up 1 pt for each 2pts of strength
-    LDA @statupbuffer+0         ; so check to see if strength has gone up
-    BEQ :+                      ; if yes...
-      LDA (lvlup_chstats), Y
-      LSR A
-      BCS :+                    ; ...see if it went up to an even number
-      LDY #ch_dmg - ch_stats    ;    if yes, add 1 to damage stat
-      LDA (lvlup_chstats), Y    ;    capping at 200
-      CLC
-      ADC #$01
-      CMP #201
-      BEQ :+
-        STA (lvlup_chstats), Y
-      
-  : LDY #ch_evade - ch_stats    ; evade goes up 1 if agility went up
-    LDA @statupbuffer+1
-    BEQ :+                      ; did agility go up?
-      LDA (lvlup_chstats), Y
-      CLC
-      ADC #$01
-      CMP #201                  ; cap at 200
-      BEQ :+
-        STA (lvlup_chstats), Y
-    
-  : JSR LvlUp_AdjustBBSubStats  ; adjust dmg and absorb for BB/Masters
-  
-  
-    ;;---- Display the actual ... display to indicate to the user that they levelled up
-    
     LDA #$00                    ; draw 4 EOB Boxes:
     STA eobbox_slotid           ;   Level Up | <Name> L##
     LDA #$05                    ;   HP Max   | ### pts.
@@ -1178,47 +795,6 @@ Draw4EobBoxes:
       CMP #$04                  ; keep looping until all 4 slots drawn
       BNE @Loop
     RTS
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut - Hit rate bonus for each class (assigned at level up)  [$9DDC :: 0x2DDEC]
-
-lut_LvlUpHitRateBonus:
-  .BYTE  3,  2,  3,  2,  1,  1,   3,  2,  3,  2,  1,  1
-  ;     FT  TH  BB  RM  WM  BM   KN  NJ  MA  RW  WW  BW
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut - Mag Def bonus for each class (assigned at level up)  [$9DE8 :: 0x2DDF8]
-;;
-;;    This is arguably BUGGED -- since MA gets penalized, and fighters get more magdef than
-;;  fighters, which doesn't make any sense.  It's almost as if these should be inverted
-;;  to be 5-their_value.
-  
-lut_LvlUpMagDefBonus:
-  .BYTE  3,  2,  4,  2,  2,  2,   3,  2,  1,  2,  2,  2
-  ;     FT  TH  BB  RM  WM  BM   KN  NJ  MA  RW  WW  BW
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  [$9DF4 :: 0x2DE04]
-;;    Lut - pointer table to level up data for each class
-;;  see data_LevelUpData_Raw for explanation of data format
-  
-lut_LevelUpDataPtrs:
-  .WORD data_LevelUpData_Raw + (49*2 * 0)      ; Fighter
-  .WORD data_LevelUpData_Raw + (49*2 * 1)      ; Thief
-  .WORD data_LevelUpData_Raw + (49*2 * 2)      ; BlBelt
-  .WORD data_LevelUpData_Raw + (49*2 * 3)      ; RM
-  .WORD data_LevelUpData_Raw + (49*2 * 4)      ; WM
-  .WORD data_LevelUpData_Raw + (49*2 * 5)      ; BM
-  .WORD data_LevelUpData_Raw + (49*2 * 0)      ;  Promoted classes share data with their
-  .WORD data_LevelUpData_Raw + (49*2 * 1)      ;  non-promoted counterparts
-  .WORD data_LevelUpData_Raw + (49*2 * 2)
-  .WORD data_LevelUpData_Raw + (49*2 * 3)
-  .WORD data_LevelUpData_Raw + (49*2 * 4)
-  .WORD data_LevelUpData_Raw + (49*2 * 5)
   
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1231,31 +807,6 @@ lut_CharStatsPtrTable:
   .WORD ch_stats + $40
   .WORD ch_stats + $80
   .WORD ch_stats + $C0
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  [$9E14 :: 0x2DE24]
-;;    Lut - pointer table to the beginning of each character's magic data in RAM
-  
-lut_CharMagicPtrTable:
-  .WORD ch_magicdata
-  .WORD ch_magicdata + $40
-  .WORD ch_magicdata + $80
-  .WORD ch_magicdata + $C0
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  CapAAt200  [$9E1C :: 0x2DE2C]
-;;
-;;    Sets A to 200 if it is over 200
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-CapAAt200:
-    CMP #201
-    BCC :+
-      LDA #200
-  : RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -1292,50 +843,6 @@ GiveRewardToParty:
     JMP SubtractOneFromVal
     
   @Exit:
-    RTS
-    
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  GiveHpBonusToChar  [$9E44 :: 0x2DE54]
-;;
-;;  input:        $80,81 = destination pointer.  Points to stat to be increased (max HP)
-;;          battlereward = 3-byte reward (must not be > $7FFF or this will overwrite character strength!)
-;;
-;;    This routine is basically a copy of GiveRewardToParty.  The only differences are:
-;;  - It uses a different cap (1000 instead of 1000000)
-;;  - It records the result to eobtext_print_hp so it can be displayed to the user
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-GiveHpBonusToChar:
-    JSR AddBattleRewardToVal    ; add reward (which is the HP bonus)
-    
-    LDA #<data_MaxHPPlusOne     ; copy HP cap to $82,83
-    STA $82
-    LDA #>data_MaxHPPlusOne
-    STA $83
-    
-    LDY #2 - 1                  ; compare 2 byte value (char max HP to HP cap)
-    JSR MultiByteCmp
-    BCC @Done                   ; if max HP < cap, jump ahead to @Done
-    
-    LDY #$00                    ; copy the cap over to the max HP
-    : LDA ($82), Y
-      STA ($80), Y
-      INY
-      CPY #$02
-      BNE :-
-      
-    JSR SubtractOneFromVal      ; then subtract 1, because the cap is retardedly 1 over the maximum
- 
-  @Done:
-    LDY #$00                    ; finally, copy the new max HP to eobtext_print_hp so
-    LDA ($80), Y                ;   it can be printed to the user!
-    STA eobtext_print_hp
-    INY
-    LDA ($80), Y
-    STA eobtext_print_hp+1
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2581,8 +2088,7 @@ PrepareEnemyFormation_Mix:
     LSR A
     LSR A
     LSR A
-    LSR A                       ; extract bit 6 of palette assignment
-    AND #$01                    ;   BUGGED - this should be bit 5!  There is 1 too many LSRs
+    AND #$01                ; extract bit 5 of palette assignment
     STA btl_tmppltassign
     LDA btlform_engfx           ; get graphic
     AND #$30
@@ -3636,6 +3142,7 @@ GetEnemyStatPtr:
 ;;
 ;;
 
+.align $100                 ; (only the high byte of these addresses is used)
 data_EpilogueCHR:
   .INCBIN "bin/0B_A800_endingbridge_chrnt.bin"
   

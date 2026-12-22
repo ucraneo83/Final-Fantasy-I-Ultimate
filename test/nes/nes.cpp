@@ -26,6 +26,7 @@ struct Nes {
   u8 rd[0x10000], wr[0x10000]; bool watch; u16 wrpc[0x10000]; u8 wrbank[0x10000];
   Trap traps[256]; int ntraps; Hit hits[65536]; u32 nhits; u8 trapmap[0x10000];
   u16 stop; int stopbank; bool stopon, stopped;
+  const u16 *dice; int ndice, dpos, dbank; u16 dpc;
   u16 ring[256]; u8 ringp;
 
   int bank8() { return mapper == 4 ? (mm3[6] >> 1) & (prgsize / 0x4000 - 1) : mm1[3] & 15; }
@@ -154,6 +155,8 @@ struct Nes {
     if (nmi) { nmi = false; push(pc >> 8); push(pc); push((p & 0xEF) | 0x20); p |= 4; pc = w16(0xFFFA); cyc += 7; }
     if (trapmap[pc]) for (int i = 0; i < ntraps; i++) if (traps[i].pc == pc && (traps[i].bank < 0 || pc >= 0xC000 || traps[i].bank == bank8())) {
       traps[i].hits++; if (nhits < 65536) hits[nhits++] = {(u32)i, frame, a, x, y, p, s}; }
+    if (dice && pc == dpc && dbank == bank8()) {   // the game's Roll: a number below XA comes from the test
+      u32 n = a | x << 8, v = n ? dice[dpos++ % ndice] % n : 0; a = v; x = v >> 8; y = 0; pc = pull(); pc |= pull() << 8; pc++; }
     if (stopon && pc == stop && (stopbank < 0 || pc >= 0xC000 || stopbank == bank8())) { stopped = true; return; }
     ring[ringp++] = pc;
     u8 op = rdb(pc++); u16 ad = 0; int m = op & 0x1F; static const u8 C[256] = {
@@ -236,8 +239,11 @@ void nes_stop(Nes *m, int pc, int bank) { m->stopon = pc >= 0; m->stop = pc; m->
 int nes_call(Nes *m, u16 pc, u8 a, u8 x, u8 y, u8 p, u64 cycles) {
   m->a = a; m->x = x; m->y = y; m->p = p; m->push(0x40); m->push(0x1F); u8 s = m->s + 2; (void)s;  // returns to $4020
   m->pc = pc; m->nmi = false; m->stopon = true; m->stop = 0x4020; m->stopbank = -1; m->jam = false;
-  int r = nes_run(m, cycles); m->stopon = false; return r; }
+  u8 o = m->r2000; m->r2000 &= 0x7F;   // (the frame wait that was going on must not end inside of it)
+  int r = nes_run(m, cycles); m->stopon = false; m->r2000 = o; return r; }
 int nes_trap(Nes *m, u16 pc, int bank) { m->traps[m->ntraps] = {pc, bank, 0}; m->trapmap[pc] = 1; return m->ntraps++; }
+void nes_dice(Nes *m, int pc, int bank, const u16 *d, int n) { m->dice = n ? d : 0; m->ndice = n; m->dpos = 0; m->dpc = pc; m->dbank = bank; }
+int nes_dpos(Nes *m) { return m->dpos; }
 void nes_untrap(Nes *m) { m->ntraps = 0; m->nhits = 0; memset(m->trapmap, 0, sizeof m->trapmap); }
 void nes_watch(Nes *m, int on) { m->watch = on; if (on) { memset(m->rd, 0, 0x10000); memset(m->wr, 0, 0x10000); } }
 void nes_render(Nes *m, int on) { m->render = on; }
