@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 11 (2026-12-22), `ff1-ult.nes` CRC32 `316EEC58`. When something looks wrong, a
+Build 12 (2026-12-22), `ff1-ult.nes` CRC32 `40043635`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -31,6 +31,7 @@ screenshot and the save file (`.sav`) are enough.
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
 | Config, play time, Order, battle cursor | done |
 | Main menu: gil (0, 108, 999999) and orbs in the middle of their boxes, also after the item menu | 27 checks |
+| Shops: name and gil (0, 108, 999999) in the middle of their boxes, all 8 kinds, also after buying | 91 checks |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 

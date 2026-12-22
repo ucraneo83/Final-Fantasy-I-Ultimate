@@ -4927,6 +4927,7 @@ DrawShop:
 
     LDA #$01
     JSR DrawShopBox              ; draw shop box ID=1  (the title box)
+    DEC dest_y                   ; Ultimate: the box has one line inside, the text goes on it
 
     LDA shop_type                ; get the shop type
     JSR DrawShopString           ; and draw that string (the shop title string)
@@ -4981,6 +4982,7 @@ LoadShopInventory:
 DrawShopGoldBox:
     LDA #$04
     JSR DrawShopBox            ; Draw shop box #4  (the gold box)
+    DEC dest_y                 ; Ultimate: the box has one line inside, the text goes on it
     JSR PrintGold              ; print current gold to format buffer
     JSR DrawShopComplexString  ; draw formatted string
 
@@ -6151,9 +6153,9 @@ lut_BIT:
 
 
 lut_ShopBox_X:    .BYTE $00,$0B,$09,$02,$15
-lut_ShopBox_Y:    .BYTE $04,$02,$11,$11,$02
+lut_ShopBox_Y:    .BYTE $04,$03,$11,$11,$03    ; Ultimate: title and gold box have one line inside
 lut_ShopBox_Wd:   .BYTE $0A,$09,$16,$07,$0A
-lut_ShopBox_Ht:   .BYTE $0C,$04,$0C,$0A,$04
+lut_ShopBox_Ht:   .BYTE $0C,$03,$0C,$0A,$03
 
 
 
