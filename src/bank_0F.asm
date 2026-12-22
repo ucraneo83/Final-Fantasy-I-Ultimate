@@ -22,7 +22,7 @@
 
 
 .import lut_SpellPrices, U_Chest
-.import U_SocEnter, U_SocMap, U_SocDress, U_SocTileset, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocBossCHR
+.import U_SocEnter, U_SocMap, U_SocDress, U_SocTileset, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocBossCHR, U_SocTravel, U_SocBoard, U_SocAfter
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
@@ -2190,6 +2190,27 @@ StandardMapLoop:
       JMP @VictoryLoop
 
 :   JSR ReenterStandardMap  ; if this was just a normal battle, reenter the map
+    BIT cur_map
+    BPL :+
+      FARJSR U_SocAfter     ; Soul of Chaos: one of them comes back
+      BCC :+
+        PHA
+        LDA #0
+        STA dlgsfx
+        STA dlg_nextf
+        STA dlgflg_reentermap
+        LDA #1
+        STA dlg_hi
+        TYA
+        PHA
+        JSR DrawSMSprites
+        PLA
+        STA btlformation
+        LDX #TP_BATTLEMARKER
+        STX tileprop
+        PLA
+        JSR SMDialogue
+  :
     JMP StandardMapLoop     ; and resume the loop
 
 
@@ -2299,7 +2320,7 @@ SM_ExitTeleport:
 ProcessSMInput:  
     LDA joy_a              ; see if user pressed the A button
     BNE :+
-      JMP @CheckStart      ; if not, skip ahead to check Start button.  Otherwise...
+      JMP SMCheckStart     ; if not, skip ahead to check Start button.  Otherwise...
   :
 
  ;;
@@ -2319,6 +2340,11 @@ ProcessSMInput:
       LDA facing               ; use the direction the player is facing
       JSR GetSMTargetCoords    ;  as the direction to get SM target coords
 
+      JSR OnWorld              ; Soul of Chaos: a floor with an airship
+      BNE :+
+        FARJSR U_SocBoard
+        BCS @Boarded
+  :
       JSR CanTalkToMapObject   ; see if there's a map object at those target coords
       STX talkobj              ; store the index to that object (if any) in talkobj
       PHP                      ; back up the C flag (whether or not there was an object to talk to)
@@ -2349,6 +2375,11 @@ ProcessSMInput:
         JSR TalkToObject    ; then talk to this object.
         JMP @DialogueBox
 
+      @Boarded:
+        LDA #0
+        STA tileprop
+        JSR SocMusic
+        JMP SMNoDialogue
 
       @TalkToTile:          ; if there was no object to talk to....
         JSR TalkToSMTile    ; ... talk to the SM tile instead (open TC or just get misc text)
@@ -2359,10 +2390,11 @@ ProcessSMInput:
      ;; text ID we need to draw
 
     @DialogueBox:
+SMDialogue:                     ; (Soul of Chaos comes here too)
       CMP #0
       BNE :+
         LDX dlg_hi
-        BEQ @NothingToSay     ; dialogue 0: no box
+        BEQ SMNoDialogue      ; dialogue 0: no box
     : JSR DrawDialogueBox     ; draw the dialogue box and containing text
 
       JSR WaitForVBlank_L       ; wait a frame
@@ -2375,7 +2407,7 @@ ProcessSMInput:
 
       JSR ShowDialogueBox       ; actually show the dialogue box.  This routine exits once the box closes
 
-    @NothingToSay:
+SMNoDialogue:
       LDA dlgflg_reentermap     ; check the reenter map flag
       BEQ :+
         JMP ReenterStandardMap  ; ... and reenter map if set
@@ -2388,7 +2420,7 @@ ProcessSMInput:
 
   ;; if A button wasn't pressed, it jumps here to check for Start
 
-@CheckStart:
+SMCheckStart:
     LDA joy_start      ; check to see if Start pressed
     BEQ @CheckSelect   ; if not... jump ahead to check select.  Otherwise....
 
@@ -2458,8 +2490,26 @@ ProcessSMInput:
 
 CanPlayerMoveSM:
     JSR GetSMTargetCoords      ; get target coords (coords which player is attempting to move to)
+    JSR OnWorld                ; Soul of Chaos: by ship and airship
+    BNE @OnFoot
+      LDA soc_vnext
+      CMP #8
+      BEQ :+
+        JSR IsObjectInPath
+        BCS @CantMove
+    : FARJSR U_SocTravel
+      CMP #1
+      BCC @CantMove
+      BNE @Properties
+        LDA #0
+        STA tileprop
+        STA tileprop+1
+        CLC
+        RTS
+  @OnFoot:
     JSR IsObjectInPath         ; see if a map object is in their path
     BCS @CantMove              ; if yes... path is blocked -- can't move
+  @Properties:
 
     JSR GetSMTileProperties        ; otherwise, get the properties of the tile they're moving to
     LDA tileprop
@@ -3769,6 +3819,10 @@ PrepStandardMap:
     LDA @lut_TilesetMusicTrack, X ; use it to get the music track tied to this tileset
     STA music_track               ; play it
     STA dlgmusic_backup           ; and record it so it can be restarted later by the dialogue box
+    JSR OnWorld
+    BNE :+
+      JSR SocMusic                ; (Soul of Chaos: by ship, ...)
+  :
 
     LDA #DOWN
     STA facing              ; start the player facing downward
@@ -4034,6 +4088,7 @@ StartMapMove:
     BCS @Dash            ; if in a SM, keep that speed
 
     LDA vehicle          ; otherwise (OW), get current vehicle
+  @Vehicle:
     CMP #$02
     BCC @Exit            ; if vehicle is < 2 (on foot), speed remains 1
 
@@ -4042,6 +4097,11 @@ StartMapMove:
     RTS
 
   @Dash:                 ; Ultimate: B held doubles the speed, in towns and dungeons
+    JSR OnWorld          ; (Soul of Chaos: a ship and an airship have their own)
+    BNE :+
+      LDA soc_veh
+      BNE @Vehicle
+  :
     LDA cfg_flags        ; (or without it: Config)
     LSR A
     LDA joy
@@ -4330,9 +4390,10 @@ LoadOWMapRow:
     BPL :--
     RTS
 
-lut_SocCaveX: .byte 134         ; Earthgift Shrine
-lut_SocCaveY: .byte 141
-SOC_CAVES = 1
+.export lut_SocCaveX, lut_SocCaveY
+lut_SocCaveX: .byte 134, 95     ; Earthgift Shrine, Hellfire Chasm
+lut_SocCaveY: .byte 141, 60
+SOC_CAVES = 2
 SOC_TELE = 30                   ; the teleport number of these caves
 
 
@@ -5231,7 +5292,7 @@ DlgNextPage:
 
 PrepDialogueBoxAttr:
     LDX #$0E               ; Loop from $E to 1
-    LDA #$FF               ; and set attributes to use palette set 3
+    JSR SocBoxAttr               ; and set attributes to use palette set 3
   @Loop:
       STA draw_buf_attr, X
       DEX
@@ -5427,6 +5488,12 @@ lut_2xNTRowStartHi:    .BYTE  $20,$20,$20,$20,$21,$21,$21,$21,$22,$22,$22,$22,$2
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ShowDialogueBox:
+    SEC
+    JSR SocBoxPalette      ; Soul of Chaos: outdoors the map needs all four palettes
+    JSR @Show
+    CLC
+    JMP SocBoxPalette
+  @Show:
     LDA #3
     STA tmp+2              ; reset the 3-step counter for WaitScanline
 
@@ -8487,9 +8554,134 @@ ConvertOWToSprite:
 
 
 DrawSMSprites:
+    JSR OnWorld                   ; Soul of Chaos: a floor with ship and airship
+    BEQ DrawWorldSprites
     LDY #1
     JSR DrawPlayerMapmanSprite    ; draw the player mapman sprite (on foot -- no ship/airship/etc)
     JMP UpdateAndDrawMapObjects   ; then update and draw all map objects, and exit!
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  DrawWorldSprites (Ultimate): the floors of Soul of Chaos that are a world.  The vehicles
+;;  have the pictures of the first 6 map objects
+
+DrawWorldSprites:
+    LDA move_speed
+    BNE :+
+      LDX soc_vnext
+      CPX soc_veh
+      BEQ :+
+        STX soc_veh
+        JSR SocMusic
+  : LDY soc_veh
+    BNE :+
+      INY
+  : JSR DrawPlayerMapmanSprite
+    LDA soc_veh
+    CMP #4
+    BEQ :+
+      LDX soc_shipx
+      LDY soc_shipy
+      LDA #$20
+      JSR @Draw
+  : LDA soc_veh
+    CMP #8
+    BEQ :+
+      LDX soc_airx
+      LDY soc_airy
+      LDA #$38
+      JSR @Draw
+  : JMP UpdateAndDrawMapObjects
+  @Draw:                          ; vehicle A at X, Y
+    CPX #$FF
+    BEQ @Exit
+    STA tmp+2
+    TXA
+    SEC
+    SBC sm_scroll_x
+    AND #$3F
+    CLC
+    ADC ow_scroll_x
+    TAX
+    TYA
+    SEC
+    SBC sm_scroll_y
+    AND #$3F
+    CLC
+    ADC ow_scroll_y
+    TAY
+    JSR ConvertOWToSprite
+    BCS @Exit
+    LDA #0
+    STA tmp
+    JMP Draw2x2Vehicle_Set
+  @Exit:
+    RTS
+
+;;  SocBoxPalette: outdoors the map needs all four palettes, so the text box shares one: in the desert
+;;  the last, else the first (black, green, grey, white), whose grey turns blue.
+;;  C set = for the box, clear = as it was
+
+SocBoxPalette:
+    BIT cur_map
+    BPL @Exit
+    LDX soc_set
+    LDY @Which, X
+    BEQ @Exit
+    LDA soc_r
+    LDX soc_r+1
+    BCC :+
+      LDA cur_pal, Y            ; (nothing else needs soc_r while the box is there)
+      STA soc_r
+      LDA cur_pal+1, Y
+      STA soc_r+1
+      LDA #$01
+      LDX #$30
+  : STA cur_pal, Y
+    TXA
+    STA cur_pal+1, Y
+    JSR WaitForVBlank_L
+    LDA #>oam
+    STA $4014
+    JSR DrawMapPalette
+    JSR SetSMScroll
+    JMP CallMusicPlay_NoSwap
+  @Exit:
+    RTS
+  @Which: .byte 0, 2, 14, 0, 0, 2
+
+SocBoxAttr:                     ; the attribute of the box.  X kept
+    BIT cur_map
+    BPL :+
+    LDA soc_set
+    CMP #1
+    BEQ :++
+    CMP #SET_WORLD
+    BEQ :++
+  : LDA #$FF
+    RTS
+  : LDA #0
+    RTS
+
+;;  Z set on a floor of Soul of Chaos that is a world.  Changes A only
+OnWorld:
+    LDA cur_map
+    BPL :+
+    LDA soc_set
+    CMP #SET_WORLD
+    RTS
+  : LDA #1
+    RTS
+
+;;  the music of the vehicle
+SocMusic:
+    LDX soc_veh
+    LDA @Track, X
+    STA music_track
+    STA dlgmusic_backup
+    RTS
+  @Track: .byte $44, 0, $44, 0, $45, 0, 0, 0, $46
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8687,18 +8879,8 @@ MapObjectMove:
        @Exit:
          RTS
 
-:   LDA inroom               ; check to see if the player is in a room
-    AND #1                   ;  specifically, normal rooms (but not locked rooms)
-    BEQ @NotInRoom           ; if player is in a room....
-      LDA mapobj_flgs, X     ; ... check this object's inroom flag
-      BPL @Exit              ; if player in room and object out of room, do not update object
-                             ; not sure what the point of this is -- however it WILL prevent you from
-                             ; being able to shove an object out of the way if they're blocking the
-                             ; exit door from the outside (this happened to be before)
-                             ; while I wouldn't say this is BUGGED -- I would recommend removing it
-                             ; for a general improvement hack
-
-  @NotInRoom:
+:                            ; Ultimate: people outside no longer stand still while the party is in a room
+                             ;  (one who stood at the door locked the party in)
     LDA mapobj_movectr, X    ; check the object's movement down counter
     BEQ @TakeStep            ; if it's zero (expired), have the object take another step
       SEC
@@ -9630,25 +9812,21 @@ LoadTilesetAndMenuCHR:
     STA tmp+1
     BIT cur_map       ; Soul of Chaos: outdoors it has its own
     BPL :+
-      LDA soc_set
+      LDX soc_set
+      LDY @SocCHR, X
       BEQ :+
         LDA #<.BANK(soc_chr)
         JSR SwapPRG_L
         LDA #<soc_chr
         STA tmp
-        LDA soc_set
-        ASL A
-        ASL A
-        ASL A                   ; (2 KB each, from set 1 on)
-        ADC #>soc_chr - 8
-        STA tmp+1
+        STY tmp+1
   : LDA #0            ; dest address = $0000
     LDX #8            ; 8 rows to load
     JSR CHRLoadToA
     LDA #0
     STA tmp
-
-          ;  no JMP or RTS -- seamlessly runs into LoadMenuCHR
+    BEQ LoadMenuCHR
+  @SocCHR: .byte 0, >soc_chr, >soc_chr+8, 0, 0, >soc_chr+16     ; by set: 2 KB each
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9750,7 +9928,13 @@ LoadMapObjCHR:
     CMP #15*3        ; loop until 15 objects have been loaded
     BCC @ObjLoop
 
-    RTS              ; then exit
+    JSR OnWorld      ; Soul of Chaos: ship, canoe and airship in the place of the first 6
+    BNE :+
+      LDA #0
+      STA tmp
+      LDA $2002
+      JMP LoadOWObjectCHR
+  : RTS              ; then exit
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

@@ -15,6 +15,10 @@ import struct
 import sys
 import unicodedata
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soc
+import soc_monsters
+
 G_MSG = 0x211770          # u32 pointers, by message number
 G_ITEM = 0x19E818         # 12 bytes: name, name, description
 G_KEY = 0x19E65C          # the same: Lute (item 01) first
@@ -76,7 +80,9 @@ EXTRA = [
     ("SAGE_CRESCENT", [0x256]), ("SAGE_DRAGON", [0x253]), ("SAGE_TAIL", [0x255]),
     ("SHRINE_SHUT", [0x280]), ("SHRINE_OPEN", [0x281]), ("SHRINE_SEAL", [0x3FB]), ("SHRINE_BOSS1", [0x288]), ("SHRINE_BOSS2", [0x289]),
     ("SHRINE_BOSS3", [0x28A]), ("SHRINE_BOSS4", [0x28B]),
-]
+    ("HELL_SHUT", [0x282]), ("HELL_OPEN", [0x283]), ("HELL_SEAL", [0x3FC]), ("HELL_BOSS1", [0x28C]), ("HELL_AGAIN", [0x28D]),
+    ("HELL_BOSS2", [0x28E]), ("HELL_BOSS3", [0x28F]), ("HELL_BOSS4", [0x290]), ("HELL_BAT", [0x4C]), ("HELL_THULE", [0x299]),
+] + [("HELL_FOLK%d" % (k + 1), [m]) for k, m in enumerate(soc.CHASM_MSG)]
 # talk data of map objects that say something else than on the NES: (object, byte, dialogue)
 TALKDATA = [(0x74, 1, 0x9D)]
 
@@ -323,7 +329,7 @@ def names(rom, put):
         assert len(spell[i]) <= 8, n
     for i in range(12):
         item[0xF0 + i] = s(G_CLASS + 4 * i)
-    attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26)]
+    attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26 + soc_monsters.NEW_ATTACKS)]
     monster = [s(G_MONSTER + 4 * i) for i in range(195)]
     assert (item[1], item[ITEM], item[ITEM + 15], item[WEP + 38], item[ARM + 64], spell[4], spell[63], item[0xFB]) == \
         ("Lute", "Potion", "Sleeping Bag", "Excalibur", "Protect Ring", "Fire", "Kill", "Black Wizard"), item
@@ -607,7 +613,7 @@ PLACES = [58, 98, 7, 106, 47, 71, 17, 112, 56, 6, 88, 77, 31, 1, 41, 66, 85, 85,
 
 def menus(rom, put):
     st = Strings(rom)
-    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES] + ["Earthgift Shrine"], 21, 1)
+    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES] + [d["name"] for d in soc.DUNGEONS], 21, 1)
     st.add("shoptext", SHOP, 7, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
     d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops

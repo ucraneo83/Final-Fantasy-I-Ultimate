@@ -73,6 +73,7 @@ lut_MagicBattleMessages:
   
   .BYTE $00, $00, $00, $00,  $00, $00, $16, $15,    $00, $1F, $00, $00,  $00, $00, $4D, $00     ; enemy attacks
   .BYTE $00, $00, $15, $00,  $00, $00, $00, $00,    $00, $00
+  .BYTE $00, $00, $00                                                                           ; (new ones)
 
   .BYTE 1, 1, 1, 79, 79, 79, 80, 80, 0, 81, 82, 10, 2, 83       ; the items: Potion ... Speed Drink
 

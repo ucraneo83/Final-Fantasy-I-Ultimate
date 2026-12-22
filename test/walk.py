@@ -49,13 +49,25 @@ def way(g, goal, beside=False):
     return None, None
 
 
+longest = [0]                               # seconds that somebody stood in the way
+
+
 def walk(g, goal, beside=False, quiet=True):
     """goes there. False = no way.  quiet = no battles on the way"""
     m = g.r(g.sym["cur_map"])
-    for _ in range(60):
+    for _ in range(400):
         if quiet:
             g.w(g.sym["battlerate"], 0)
         path, last = way(g, goal, beside)
+        waited = 0                          # (somebody may stand in the way, and walks on)
+        while path is None and len(objects(g)) > 6 and waited < 90:
+            g.wait(30)
+            waited += 1
+            if waited % 6 == 0:             # (in a dead end he cannot leave while one stands there)
+                for d in ("left", "up", "right", "down")[waited // 6 % 4:][:1] * 3:
+                    g.press(d, hold=4), g.wait(20)
+            path, last = way(g, goal, beside)
+        longest[0] = max(longest[0], waited / 2)
         if path is None:
             return False
         for i, d in enumerate(path):

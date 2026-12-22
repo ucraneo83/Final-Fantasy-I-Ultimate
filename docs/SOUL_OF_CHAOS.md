@@ -1,7 +1,7 @@
 # Soul of Chaos
 
-The four extra dungeons of Dawn of Souls. **Earthgift Shrine is in (build 7).** The others are measured
-only: see the end.
+The four extra dungeons of Dawn of Souls. **Earthgift Shrine (build 7) and Hellfire Chasm (build 8) are
+in.** The others are measured only: see the end.
 
 ## Earthgift Shrine
 - The cave at the foot of the mountains west of Cornelia (134, 141), where the GBA has it. The gate is
@@ -17,7 +17,32 @@ only: see the end.
 - One change: the desert has 100 x 100 squares on the GBA and 64 x 64 here. The oasis, the palms (as
   they stand together), the chests and the stairs are where they were, closer together.
 
+## Hellfire Chasm
+- The cave on the peninsula in the north (95, 60); it opens when Marilith is defeated. 10 floors: B5 and B10 are
+  always the same, the other eight come in another order in each visit. 2, 2, 3, 3, -, 3, 4, 4, 5 chests.
+- B5: Scarmiglione (after his defeat he speaks and fights again) or Cagnazzo. The crater behind them goes to the
+  closed room with the stairs to B6 and the way out. B10: Barbariccia or Rubicante, and a chest.
+- Three new attacks: Thunder, Scorch, Ray (numbers 26-28 of the enemy attacks).
+- The maze has 32 people on the GBA, the ruins 32 bats. The NES can have 15 on a map: which ones follows from the visit.
+- One floor (GBA map 149) is one of three worlds: 149, 210, 211 (table 0x214CA0). Theirs are 115 x 90, 120 x 100 and
+  110 x 90 squares, the NES's maps 64 x 64: see "thin" below. Canoe, ship and docks work as on the world map. An airship
+  stands in the desert if the party has the levistone or had it; without it the second world, which can only be left by
+  air, does not come.
+- **Guess:** where the ship is at first. Nothing in the GBA's data was found; here it is at the first place of the open
+  sea that the party comes to. (Thule's island in the second world can only be reached by ship, so it must be there
+  from the beginning.)
+
 ## How it is made
+- Maps larger than 64 x 64: `thin` in `tools/soc.py` takes out winding lines of squares where walls, sea or corridors
+  are longer than needed. No path opens or closes, corridors of two squares stay two squares wide, and the
+  starts, stairs and chests stay. The build stops if a start cannot reach the stairs and every chest place.
+- The worlds are drawn with the NES's world map tiles; which square is what is learnt by laying the two games' world
+  maps over each other (the GBA's lies 7 squares up and left). `U_SocTravel`, `U_SocBoard`: the vehicles; `soc_veh`,
+  `soc_shipx`... are kept in the save (3 of the 5 bytes with a sum of their own, so files of build 7 load).
+- The layout of a formation (nine small, four large, 2 + 6) follows from the sizes of the NES's pictures, not from the
+  GBA's kind: there a wolf is a large one.
+- The text box shares a palette with the map outdoors (`SocBoxPalette`).
+- Each dungeon has its own list of formations (`lut_DunForms`), its bosses first: a formation number is one byte.
 - `tools/soc.py`: the walls and paths of the GBA's maps, drawn with the NES's cave tiles by the rules
   of its own caves, or with its world map's tiles. `tools/soc_monsters.py`: numbers, attack lists, formations;
   colours for the monsters that are recoloured ones of the base game (from what the GBA recolours),
@@ -58,7 +83,7 @@ NES game uses now it does not.
 
 ### What needs work, apart from space
 - 25 floors are larger than 64 x 64 (the biggest 177 x 45 and 106 x 94). The NES keeps a
-  whole map in 4 KB of RAM. Way out: read them row by row as the overworld does.
+  whole map in 4 KB of RAM. Those of Hellfire Chasm could be made smaller without losing anything (`thin`).
 - Item numbers are one byte and all 256 are used. The gold amounts of chests (68 numbers)
   have to become something else. The save has room for the new counts.
 - Formation numbers, and names beyond 128 monsters, need a second page.
