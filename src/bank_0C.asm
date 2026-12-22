@@ -1495,7 +1495,21 @@ PrepAndGetBattleMainCommand:
       STA btlcurs_positions-1, Y
       DEY
       BNE :-
-    JMP MenuSelection_2x4
+    LDX btlcmd_curchar              ; Ultimate: on the command used last, if Config says so
+    LDA cfg_flags
+    AND #2
+    BEQ :+
+      LDA mem_cmd, X
+      AND #3
+  : JSR MenuSelection_At
+    CMP #$02
+    BEQ :+
+      LDX btlcmd_curchar
+      PHA
+      TYA
+      STA mem_cmd, X
+      PLA
+  : RTS
 
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1872,8 +1886,16 @@ BattleTarget_Up:
 ;;  OUT:  A = 1 if A was pressed, 2 for B;  u_cur = the entry
 
 MenuSelection_List:
-    LDA #0                  ; u_cur = the entry the cursor is on, in all of the list
-    STA u_cur
+    JSR ListMemory          ; u_cur = the entry the cursor is on, in all of the list
+    LDA cfg_flags
+    AND #2
+    BEQ :+
+      LDA mem_list, Y
+      CMP u_count
+      BCC :+
+        LDA #0
+  : STA u_cur
+    JSR ListPage
     STA u_page
   @DrawPage:
     FARJSR U_DrawBattleList
@@ -1952,14 +1974,8 @@ MenuSelection_List:
     TAX
   @Move:
     STX u_cur
-    TXA
-    LSR A
-    LSR A
-    LDY u_pgmask
-    CPY #4
-    BCC :+
-      LSR A
-  : CMP u_page
+    JSR ListPage
+    CMP u_page
     BNE @NewPage
   @Again:
       JMP @MainLoop
@@ -1971,10 +1987,30 @@ MenuSelection_List:
 
   @ButtonPressed:
     PHA
+    JSR ListMemory
+    LDA u_cur
+    STA mem_list, Y
     JSR BattleClearVariableSprite   ; erase the cursor sprite
     JSR BattleFrame
     PLA
     RTS
+
+ListPage:                   ; A = the page that has entry u_cur
+    LDA u_cur
+    LSR A
+    LSR A
+    LDY u_pgmask
+    CPY #4
+    BCC :+
+      LSR A
+  : RTS
+
+ListMemory:                 ; Y = which byte of mem_list belongs to this list
+    LDY btlcmd_curchar
+    BIT u_kind
+    BMI :+
+      LDY #4
+  : RTS
 
 
 ;;  X = character index (00,40,80,C0) of character A (0-3)
@@ -2008,8 +2044,10 @@ CharIndexToX:
 
 MenuSelection_2x4:
     LDA #$00
-    STA btlcurs_x
+MenuSelection_At:                   ; start on row A
     STA btlcurs_y
+    LDA #$00
+    STA btlcurs_x
     
   @MainLoop:
     LDA btl_drawflagsA      ; flip on the flag to draw the cursor

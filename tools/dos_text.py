@@ -370,7 +370,7 @@ HYPHEN = {"Welcome!": "Welcome", "warrior!": "war-rior!", "resurrect": "resur-re
           "Pleasant": "Pleas-ant", "Anything": "Any-thing", "anything": "any-thing", "services.": "serv-ices.", "interests": "inter-ests"}
 SHOP = [
     "Weapons", " Armor", "W.Magic", "B.Magic", " Clinic", "  Inn", " Items", "Caravan", " G", "[P10]",
-    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\r gil.\rOK?", "Yes\rNo", "[P14]", "", "", "[P11]",
+    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\r gil.\rOK?", "Yes\rNo", "[P14]", "How\nmany?", "", "[P11]",
     "", "[P17]", "[P16]", "[P24]", "[P22]", "[P27]", "[P28]", "Welcome\nRest\nhere\nand\nsave?", "[M105]",
     "Hold\nRESET\nwhile\nyou\nturn\nthe\npower\noff.", "Nothing\nto sell.", "", "[M107]", "[M101]", "[P26]", "[M108]", "", "[P20]",
 ]
@@ -392,7 +392,8 @@ MENU = {
     0x29: "<10><00>",
     0x2B: "Cast it on whom?", 0x2C: "Cast it on the whole party?\nA: Yes   B: No", 0x2D: "Cast it on whom?", 0x2E: "Cast it on whom?",
     0x2F: "[S26]", 0x30: "Cast it on whom?", 0x31: "[S29]", 0x32: "Not enough MP.", 0x33: "It has no effect here.",
-    0x3F: "Saving...",
+    0x34: "\n\nSave here?\nA: Yes   B: No",
+    0x3F: "Game saved.",
 }
 BATTLE = {
     1: "HP restored!", 2: "Defense up!", 3: "Evasion up!", 4: "Asleep", 5: "Evasion down!", 6: "Sight recovered",
@@ -595,8 +596,16 @@ def intro(rom, st):
     st.add("intro", ["\n" * top + "\n".join(" " * ((30 - len(r)) // 2) + r if r else "" for r in rows)], 30, 26)
 
 
+G_PLACE = 0x21F284          # u32 pointer, 32 bytes per map
+# the GBA map that has the name of each NES map; the last one is the world map
+PLACES = [58, 98, 7, 106, 47, 71, 17, 112, 56, 6, 88, 77, 31, 1, 41, 66, 85, 85, 83, 87, 97, 55, 89, 80,
+          57, 78, 79, 90, 91, 2, 3, 4, 5, 42, 43, 45, 46, 67, 69, 84, 81, 82, 23, 24, 25, 28,
+          30, 92, 93, 94, 95, 96, 32, 33, 34, 35, 36, 37, 38, 39, 40, 0]
+
+
 def menus(rom, put):
     st = Strings(rom)
+    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES], 21, 1)
     st.add("shoptext", SHOP, 7, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
     st.add("btltext", [BATTLE[i] for i in range(1, 79)], 22, 1)

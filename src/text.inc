@@ -16,3 +16,5 @@
 .charmap $21, $C4               ; !
 .charmap $3F, $C5               ; ?
 .charmap $25, $E0               ; %
+.charmap $3A, $C6               ; :
+.charmap $2B, $CD               ; +

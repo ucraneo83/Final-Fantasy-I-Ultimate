@@ -22,6 +22,7 @@ G_START = 0x1E1354     # 16 bytes per class
 G_ENEMY = 0x223F4C     # 32 bytes per monster
 G_WEAPON = 0x19F33C    # 28 bytes, 1-based
 G_ARMOR = 0x19FA58     # 28 bytes, 1-based
+G_ITEM = 0x19F08C      # 16 bytes: effect, power, buying and selling price
 G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, items
 
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
@@ -132,6 +133,29 @@ def main():
     for i in range(16):
         a, s = prg[N_ARMOR + 4 * i:N_ARMOR + 4 * i + 4], gba[G_ARMOR + 28 * (i + 1):G_ARMOR + 28 * (i + 2)]
         assert (a[0], a[1], a[2]) == (s[5], s[4], element(s[8] | s[9] << 8)), ("armor", i)
+
+    # prices: the NES table of 256 words, with the GBA's prices of items, gear and spells
+    price = bytearray(prg[0x37C00:0x37E00])
+
+    def setp(nes_id, o):
+        v, sell = struct.unpack_from("<II", gba, o)
+        if nes_id < 0xB0 and sell != v // 2:     # two bracelets, that no shop has, sell for 1
+            assert sell == 1
+            v = 2
+        assert 0 < v < 65536, (nes_id, v)
+        price[2 * nes_id:2 * nes_id + 2] = v.to_bytes(2, "little")
+
+    for nes_id, k in ((0x16, 15), (0x17, 16), (0x18, 17), (0x19, 0), (0x1A, 10), (0x1B, 11)):
+        setp(nes_id, G_ITEM + 16 * k + 8)
+    armor = list(range(16)) + list(range(27, 36)) + list(range(41, 48)) + list(range(57, 65))
+    for i in range(40):
+        setp(0x1C + i, G_WEAPON + 28 * (i + 1) + 20)
+        setp(0x44 + i, G_ARMOR + 28 * (armor[i] + 1) + 20)
+    for i in range(64):
+        k = (i // 8) * 4 + i % 4 + (32 if i & 4 else 0)
+        setp(0xB0 + i, G_SPELL + 16 * (k + 1) + 12)
+    assert price[2 * 0x19] == 40 and price[2 * 0xB0] == 50
+    put("prices.bin", price)
 
 
 main()

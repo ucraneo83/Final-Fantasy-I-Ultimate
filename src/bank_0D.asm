@@ -1286,7 +1286,7 @@ MiniGame_ProcessInput:
 ;;  Another little _L jump table  [$B000 :: 0x37010]
 ;;
 
-MusicPlay_L:    JMP MusicPlay
+MusicPlay_L:    JMP PlayTimeAndMusic
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3000,7 +3000,9 @@ lut_CreditsText:
 
 
  ; $BB8E -- unknown/unused?  very, very strange.  More space for credit text?
-  .INCBIN "bin/0D_BB8E_unknown.bin"
+  .INCBIN "bin/0D_BB8E_unknown.bin", 0, $72
+  .assert * = lut_ItemPrices, error, "the prices have moved"
+  .INCBIN "gba/prices.bin"                  ; prices of Dawn of Souls
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3242,4 +3244,31 @@ lut_BridgeBGPal:
 lut_EndingBGPal:
   .BYTE $0F,$00,$01,$30,  $0F,$32,$21,$30,  $0F,$2C,$2A,$1A,  $0F,$00,$0F,$30
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  FF1 Ultimate: the time played (the music is played once per frame)
 
+PlayTimeAndMusic:
+    INC play_time
+    LDA play_time
+    CMP #60
+    BCC @Play
+      LDA #0
+      STA play_time
+      INC play_time+1
+      LDA play_time+1
+      CMP #60
+      BCC @Play
+        LDA #0
+        STA play_time+1
+        INC play_time+2
+        LDA play_time+2
+        CMP #60
+        BCC @Play
+          LDA #0
+          STA play_time+2
+          LDA play_time+3
+          CMP #99
+          BCS @Play
+            INC play_time+3
+  @Play:
+    JMP MusicPlay

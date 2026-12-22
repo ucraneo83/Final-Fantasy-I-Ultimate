@@ -19,8 +19,8 @@
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
 .import FarJsr
-.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage
-.export ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_SaveInfo, SMBack
+.export ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
 
@@ -3647,13 +3647,13 @@ EnterTitleScreen:
     STA cur_bank     ;  and ret bank (to return to) to this bank
     STA ret_bank     ;  see DrawComplexString for why this is needed
 
-    LDA #11          ; first box is at 11,10  with dims 10x4
+    LDA #11          ; first box is at 11,10  with dims 11x4
     STA box_x        ;  and contains "Continue" text
     LDA #10
     STA box_y
     LDA #4
     STA box_ht
-    LDA #10
+    LDA #11
     STA box_wd
       JSR DrawBox
     LDA #<lut_TitleText_Continue
@@ -4181,12 +4181,6 @@ EnterShop_Magic:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-  EquipShop_Cancel:
-    LDA #$25
-    JSR DrawShopDialogueBox     ; "Too bad... something else?" dialogue
-    JMP EquipShop_Loop          ; jump ahead to loop
-
-
 EnterShop_Equip:
     LDA #$09
     JSR DrawShopDialogueBox     ; "Welcome" dialogue
@@ -4212,47 +4206,20 @@ EnterShop_Equip:
     LDA #$0D
     JSR DrawShopDialogueBox     ; "what would you like" dialogue
 
+  @BuyMore:
     JSR ShopSelectBuyItem       ; have the player select something
     BCS EquipShop_Loop          ; if they pressed B, return to loop
+    JSR ShopAmount              ; and how many (Ultimate)
+    PHA
+    JSR LoadShopInventory       ; (the strings overwrite it)
+    PLA
+    TAX
+    LDA @Answers, X             ; "What else?", "Too bad...", "You can't afford it", "You can't carry more"
+    JSR DrawShopDialogueBox
+    JMP @BuyMore
+  @Answers: .byte $13, $25, $10, $0C
 
-    JSR DrawShopBuyItemConfirm  ; otherwise.. draw price confirmation text
-    JSR ShopLoop_YesNo          ; and have them confirm it
-    BCS EquipShop_Cancel        ; if they press B, cancel purchase
-    LDA cursor
-    BNE EquipShop_Cancel        ; if they select "No", cancel purchase
-
-    JSR Shop_CanAfford          ; check to see if they can afford it
-    BCC @CanAfford              ; if they can, jump ahead... otherwise...
-
-      LDA #$10
-      JSR DrawShopDialogueBox   ; "You can't afford it" dialogue
-      JMP EquipShop_Loop        ; keep looping
-
-  @CanAfford:
-    LDX shop_curitem                ; everything goes to the bag
-    LDA items, X
-    CMP #99
-    BCC @FinalizePurchase
-      LDA #$0C
-      JSR DrawShopDialogueBox       ; "You can't carry anymore"
-      JMP EquipShop_Loop
-
-  @FinalizePurchase:
-    INC items, X
-    JSR ShopPayPrice                ; subtract the GP
-    LDA #$13
-    JSR DrawShopDialogueBox      ; "Thank you, what else?" dialogue
-    JMP EquipShop_Loop           ; jump back to loop
-
-
-  ;; Selling
-
-  @_Loop:   JMP EquipShop_Loop   ; these two are here so that these labels
-  @_Cancel: JMP EquipShop_Cancel ;  can be branched to.  The main labels
-                                 ;  might be too far for a branch (can only branch
-                                 ;  back 128 bytes).  I'm not sure that's
-                                 ;  necessary though.... don't think the routine
-                                 ;  is that big
+  @_Loop:   JMP EquipShop_Loop
 
   @Sell:
     LDA #0
@@ -4284,23 +4251,28 @@ EnterShop_Equip:
       JMP @SellPage
 
   @Selected:
-    JSR DrawShopSellItemConfirm     ; draw the sell confirmation dialogue
-    JSR ShopLoop_YesNo              ; give them the yes/no option
-    BCS @_Cancel                    ; if they pressed B, canecl
-    LDA cursor
-    BNE @_Cancel                    ; if they selected "No", cancel
-
-    LDX shop_curitem
-    DEC items, X
-    LDA shop_curprice               ; copy 3 bytes of sale price to tmp
-    STA tmp
-    LDA shop_curprice+1
-    STA tmp+1
-    LDA #0
-    STA tmp+2
-    JSR AddGPToParty                ; give that money to the party
-    JSR DrawShopGoldBox             ; redraw the gold box to reflect changes
+    JSR ShopAmount                  ; how many (Ultimate)
     JMP @SellPage                   ; and show what is left
+
+;;  the line of the list at the cursor: ask how many, buy or sell (u_idx = 1) them.
+;;  A = 0 done, 1 no, 2 not enough gil, 3 no room
+ShopAmount:
+    LDX cursor
+    LDA item_box, X
+    STA sh_item
+    LDA #$11
+    JSR DrawShopDialogueBox         ; "How many?"
+    LDA sh_item
+    JSR LoadPrice
+    LDX tmp
+    LDY tmp+1
+    STX sh_price
+    STY sh_price+1
+    FARJSR U_ShopAmount
+    PHA
+    JSR DrawShopGoldBox
+    PLA
+    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -4313,71 +4285,10 @@ EnterShop_Equip:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-  ItemShop_Exit:
-    RTS
-
-  ItemShop_CancelBuy:           ; jumped to for cancelled purchases
-    LDA #$25
-    JSR DrawShopDialogueBox     ; "too bad, something else?" dialogue
-    JMP ItemShop_Loop           ; return to loop
-
 EnterShop_Caravan:
-    BNE EnterShop_Item          ; this always branches.. but even if it didn't....
-                                ;  EnterShop_Item is the next instruction.  Pretty silly.
+EnterShop_Item:                     ; (Ultimate: the same as the other shops)
+    JMP EnterShop_Equip
 
-
-EnterShop_Item:
-    LDA #$09
-    JSR DrawShopDialogueBox     ; draw the "welcome" dialogue
-
-  ItemShop_Loop:
-    JSR ShopLoop_BuyExit        ; give them the option to buy or exit
-    BCS ItemShop_Exit           ; if they pressed B, exit
-    LDA cursor
-    BNE ItemShop_Exit           ; otherwise if they selected 'exit', then exit
-
-    LDA #$0D
-    JSR DrawShopDialogueBox     ; "what would you like" dialogue
-    JSR ShopSelectBuyItem       ; let them choose an item from the shop inventory
-    BCS ItemShop_Loop           ; if they pressed B, restart the loop
-
-    JSR DrawShopBuyItemConfirm  ; confirm price dialogue
-    JSR ShopLoop_YesNo          ; give them the yes/no option
-    BCS ItemShop_CancelBuy      ; if they pressed B, cancel the purchase
-    LDA cursor
-    BNE ItemShop_CancelBuy      ; if they selected "No", cancel the purchase
-
-    JSR Shop_CanAfford          ; check to ensure they can afford this item
-    BCC @CheckForSpace          ; if they can, jump ahead to check to see if they have room for this item
-      LDA #$10
-      JSR DrawShopDialogueBox   ; if they can't, "you can't afford it" dialogue
-      JMP ItemShop_Loop         ; and return to loop
-
-  @CheckForSpace:
-    LDX shop_curitem            ; get the item ID in X
-    LDA items, X                ; use it to get the qty of this item that the player has
-    CMP #99                     ; do they have less than 99 of this item?
-    BCC @CompletePurchase       ; if yes, jump ahead to complete the purchase.  Otherwise...
-      LDA #$0C
-      JSR DrawShopDialogueBox   ; "you have too many" dialogue
-      JMP ItemShop_Loop         ; return to loop
-
-  @CompletePurchase:
-    INC items, X                ; add one of this item to their inventory
-    JSR ShopPayPrice            ; subtract the price from your gold amount
-    LDA #$13
-    JSR DrawShopDialogueBox     ; "Thank you, anything else?" dialogue
-    JMP ItemShop_Loop           ; and continue loop
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  ShopPayPrice  [$A4CD :: 0x3A4DD]
-;;
-;;    Subtracts the current shop price from the player's gold total
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ShopPayPrice:
     LDA gold
@@ -4989,6 +4900,12 @@ ShopSellPage:
       LDX #TCITYPE_ARMSTART
       LDA #TCITYPE_GPSTART
       STA u_cur
+      LDA shop_type
+      CMP #$06
+      BCC @Loop
+        LDX #item_tent-items           ; the item shops: tents and potions
+        LDA #TCITYPE_WEPSTART
+        STA u_cur
   @Loop:
     LDA items, X
     BEQ :+
@@ -5640,26 +5557,6 @@ DrawInnClinicConfirm:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
-DrawShopSellItemConfirm:
-    LDX cursor
-    LDA item_box, X             ; the item being sold
-    STA shop_curitem
-    PHA                      ; push it (stupid)
-    LDA #$0E
-    JSR DrawShopDialogueBox  ; draw " Gold OK?" dialogue -- all the text except the actual price
-    PLA                      ; pull the previously pushed item ID (would make more sense to just LDA it here)
-
-    JSR LoadPrice            ; load the price of this item
-    LSR tmp+1                ; then divide that price by 2 to get the sale price
-    ROR tmp
-
-    LDA tmp
-    STA shop_curprice
-    LDA tmp+1
-    STA shop_curprice+1      ; copy the price to shop_curprice
-
-    JSR PrintNumber_5Digit    ; print the sale price as 5 digits
-    JMP DrawShopComplexString ; then draw it, and exit
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5805,6 +5702,79 @@ MagicShop_ComeBack:
     .byte "Come", 5, "back at", 5, "level", 5, "  ", 0
 MagicShop_ComeBackEnd:
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  Save in menu  (Ultimate)
+;;
+;;    Save from the main menu, anywhere. Inside of a map the save also gets the
+;;  place there, and the maps on the way back to the overworld.
+
+SaveInMenu:
+    LDA #$34
+    JSR DrawItemDescBox         ; "Save here?"
+    FARJSR U_SaveInfo           ; the place and the time played
+    JSR ClearOAM
+    JSR MenuWaitForBtn
+    LDA joy
+    AND #$80
+    BEQ @Exit
+    JSR PlaySFX_MenuSel
+
+    LDA mapflags
+    LSR A
+    BCC @Write                  ; on the overworld: nothing more to write down
+      LDA cur_map
+      STA sm_map
+      LDA sm_scroll_x
+      STA sm_x
+      LDA sm_scroll_y
+      STA sm_y
+      LDA inroom
+      STA sm_inroom
+      LDA ow_tile
+      STA sm_owtile
+      LDY #0                    ; walk through the stack from its bottom: after the way to
+      LDX #$FB                  ;  the overworld 7 bytes for each map
+    @Level:
+      LDA a:$0100-6, X
+      CMP #<(SMBack-1)
+      BNE @LevelsDone
+      LDA a:$0100-5, X
+      CMP #>(SMBack-1)
+      BNE @LevelsDone
+        LDA $0100, X
+        STA sm_lx, Y
+        LDA a:$0100-1, X
+        STA sm_ly, Y
+        LDA a:$0100-2, X
+        STA sm_lroom, Y
+        LDA a:$0100-3, X
+        STA sm_lmap, Y
+        INY
+        TXA
+        SEC
+        SBC #7
+        TAX
+        CPY #SM_MAXLEVELS
+        BNE @Level
+    @LevelsDone:
+      STY sm_levels
+      LDA #SM_MARK
+      STA sm_mark
+  @Write:
+    LDA #$3F
+    JSR DrawItemDescBox         ; "Game saved."
+    JSR SaveGame
+    LDA #0
+    STA sm_mark                 ; (only the save has it)
+    JSR MenuWaitForBtn_SFX
+  @Exit:
+    LDA #0
+    STA joy_a
+    STA joy_b
+    RTS
+
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5815,6 +5785,9 @@ MagicShop_ComeBackEnd:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 SaveGame:
+    LDX respondrate        ; Ultimate: the battle speed too
+    INX
+    STX cfg_speed
     LDX #0            ; zero X for upcoming loop
 
     LDA ow_scroll_x           ; copy over OW information
@@ -6186,7 +6159,7 @@ ResumeMainMenu:
     STA joy
     STA joy_prevdir
 
-    LDA #4                      ; set cursor max to 4 (4 options on the main menu)
+    LDA #7                      ; 7 options on the main menu
     STA cursor_max
                                     ; flow seamlessly into MainMenuLoop
 
@@ -6256,25 +6229,39 @@ MainMenuLoop:
 
   @NotMagic:
     CMP #$02
-    BNE @Status                 ; if cursor = 2... they selected 'Equip'
+    BNE @NotEquip               ; if cursor = 2... they selected 'Equip'
 
-    @Equip:
       JSR MainMenuSubTarget     ; select a sub target
       BCS @EscapeSubTarget
       FARJSR U_EquipMenu
       JMP ResumeMainMenu        ; then resume main menu
 
-  @Status:                      ; otherwise (cursor=4)... they selected 'Status'
-    JSR MainMenuSubTarget       ; select a sub target
-    BCS @EscapeSubTarget        ;  if they escaped the sub target selection, then escape it
-    JSR EnterStatusMenu         ; otherwise, enter Status menu
-    JMP ResumeMainMenu          ; then resume (redraw) main menu
+  @NotEquip:
+    CMP #$03
+    BNE @NotStatus
+      JSR MainMenuSubTarget     ; select a sub target
+      BCS @EscapeSubTarget      ;  if they escaped the sub target selection, then escape it
+      JSR EnterStatusMenu       ; otherwise, enter Status menu
+      JMP ResumeMainMenu        ; then resume (redraw) main menu
+
+  @NotStatus:                   ; (Ultimate: as in Dawn of Souls)
+    CMP #$05
+    BCS @NotOrder
+      JSR EnterLineupMenu
+      JMP EnterMainMenu         ; (it has its own graphics and music)
+  @NotOrder:
+    BNE @Save
+      FARJSR U_Config
+      JMP ResumeMainMenu
+  @Save:
+      JSR SaveInMenu
+      JMP ResumeMainMenu
 
 @EscapeSubTarget:             ; if they escaped the sub target menu...
     LDA #0
     STA cursor                ; reset the cursor to zero
-    LDA #4
-    STA cursor_max              ; and reset cursor_max to 4 (4 main menu options)
+    LDA #7
+    STA cursor_max              ; and reset cursor_max (main menu options)
     JMP MainMenuLoop          ; then return to main menu loop
 
 
@@ -8109,7 +8096,7 @@ lut_MainMenuSubCursor:
   .BYTE $48,$80,      $98,$80
 
 lut_MainMenuCursor_Y:           ; Y coord only... X coord is hardcoded
-  .BYTE   $90,$A0,$B0,$C0,$D0
+  .BYTE   $78,$88,$98,$A8,$B8,$C8,$D8
 
 
 
@@ -8330,14 +8317,13 @@ LoadMainItemBoxDims:
 DrawMainMenuOptionBox:
     LDA #6
     JSR DrawMainItemBox    ; Draw Main/Item Box ID=$06  (the option box)
-    INC dest_y             ;  draw the containing text one line lower than usual (so the cursor will fit in the box)
     LDA #<@Options
     STA text_ptr
     LDA #>@Options
     STA text_ptr+1
     JMP DrawMenuComplexString
   @Options:
-    .byte "Items", 1, "Magic", 1, "Equip", 1, "Status", 0
+    .byte "Items", 1, "Magic", 1, "Equip", 1, "Status", 1, "Order", 1, "Config", 1, "Save", 0
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8674,13 +8660,13 @@ DrawMagicMenuMainBox:
 ;;  Item menu boxes are also used for the magic menu.
 
 lut_MainItemBoxes:
-    .BYTE   $02,$02,$08,$08    ; main menu - box holding the orbs
+    .BYTE   $02,$02,$08,$07    ; main menu - box holding the orbs
     .BYTE   $0B,$01,$0A,$0E    ; main menu - Character 0's stat box
     .BYTE   $15,$01,$0A,$0E    ; main menu - Character 1's stat box
     .BYTE   $0B,$0F,$0A,$0E    ; main menu - Character 2's stat box
     .BYTE   $15,$0F,$0A,$0E    ; main menu - Character 3's stat box
-    .BYTE   $01,$0A,$0A,$05    ; main menu - GP box
-    .BYTE   $02,$0F,$08,$0E    ; main menu - option box (containing further menu options)
+    .BYTE   $01,$09,$0A,$04    ; main menu - GP box
+    .BYTE   $02,$0D,$08,$10    ; main menu - option box (containing further menu options)
     .BYTE   $01,$01,$08,$04    ; item menu - "ITEM" title box
     .BYTE   $01,$16,$1E,$07    ; item menu - Description box at the bottom
     .BYTE   $01,$03,$1E,$13    ; item menu - the main box containing item list (but isn't used for
