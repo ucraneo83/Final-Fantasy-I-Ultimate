@@ -5935,7 +5935,8 @@ MagicShop_ComeBackEnd:
 ;;  MarkPlace  (Ultimate)
 ;;
 ;;    The place inside of a map, and the maps on the way back to the overworld, for the save
-;;  (menu and inn). Only the save has it: SaveGame wipes the mark afterwards.
+;;  in the menu. An inn does as in the original: after loading one stands outside of the town.
+;;  Only the save has it: SaveGame wipes the mark afterwards.
 
 MarkPlace:
     LDA mapflags
@@ -5995,6 +5996,7 @@ SaveInMenu:
     BCC :+
       RTS
   :
+    JSR MarkPlace
     JSR SaveGame
     FARJSR U_FileSaved          ; show it as it is now
     JSR MenuWaitForBtn_SFX
@@ -6024,7 +6026,6 @@ SaveGame:
     LDA vehicle
     STA unsram_vehicle
 
-    JSR MarkPlace          ; Ultimate: the inn too keeps the place in the town
     FARJSR U_SaveCurrent   ; to the file in use, or the first empty one
     LDA #0
     STA sm_mark

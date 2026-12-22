@@ -1,16 +1,20 @@
-FINAL FANTASY I ULTIMATE (NES)            build 9, 2026-12-22
-ff1-ult.nes   CRC32 D3F9FE4C   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 10, 2026-12-22
+ff1-ult.nes   CRC32 496C2A26   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 5 to 8 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 9 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 10
+  Inn          after Load Game you are outside of the town, as in the original game. Save in
+               the main menu still keeps the exact place
 
 NEW IN BUILD 9: ONLY THE NORMAL GAME
   Left out     the extra dungeons of builds 7 and 8 (Earthgift Shrine, Hellfire Chasm), with
@@ -26,7 +30,6 @@ NEW IN BUILD 9: ONLY THE NORMAL GAME
 NEW IN BUILD 6 (what came up while playing)
   Battle       every box is whole, also the names of the party, and nothing is in the last
                line of the screen, which many emulators and TVs hide. Equip menu too
-  Inn          after Load Game you are at the door of the inn, in the town
   Inn, clinic  "30 gil" in one line
   New game     SELECT names only the character at the cursor
 
@@ -85,10 +88,11 @@ NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
+  10 2026-12-22  496C2A26  inns save as in the original: outside of the town
   9  2026-12-22  D3F9FE4C  without the extra dungeons; rooms, long names in battle
   8  2026-12-22  F719C4A4  (Hellfire Chasm; left out again)
   7  2026-12-22  BE6AF4E7  (Earthgift Shrine; left out again)
-  6  2026-12-22  CECB1DBB  whole boxes in battle, inns keep the place, prices, names
+  6  2026-12-22  CECB1DBB  whole boxes in battle, prices, names
   5  2026-12-22  11A0039F  three files, bestiary, key items, forget a spell, turn order
   4  2026-12-22  588DEA0C  items, shop comparison, chests, drops, Equip in battle
   3  2026-12-22  E9D30B81  save anywhere, Order, Config, best gear, shops, GBA prices
