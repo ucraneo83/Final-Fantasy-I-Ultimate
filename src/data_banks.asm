@@ -17,4 +17,8 @@
 .segment "BANK_08"
     .INCBIN "bin/bank_08.dat"
 .segment "BANK_0A"
-    .INCBIN "bin/bank_0A.dat"
+    .INCBIN "gba/names.bin"         ; names of Dawn of Souls (tools/dos_text.py)
+
+    lut_IntroStoryText:                     ; a complex string
+      .include "gba/intro.inc"
+.export lut_IntroStoryText

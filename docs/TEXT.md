@@ -1,0 +1,35 @@
+# Names and script of Dawn of Souls
+
+`tools/dos_text.py` reads every name and text from the user's GBA ROM at build time and
+writes them in the form the NES uses (`src/gba/`, ignored). The repository holds message
+numbers and the short words of the interface only.
+
+## Dialogue
+- The GBA kept the numbers of the NES dialogue ($01-$FF). Event scenes have their own
+  numbers; `DIALOGUE` in the tool says which ones make up an NES dialogue, `EXTRA` adds
+  texts the NES did not have.
+- 281 texts, 393 pages of 8 x 24 letters, 20 KB in banks 11 and 12 (even and odd numbers;
+  pair codes that can hold pairs again). The code is in `src/ult_dialogue.asm`.
+- An arrow at the lower right means there is another page: A turns it. Walking closes the
+  box only on the last page. While a page turns, each frame draws one line and splits the
+  screen on the same scanline as the others (`DLG_BURN`; checked by `test/t_dialogue.py`).
+- New, with the conditions of the GBA scripts: the King's long talk on the first visit
+  (event flag of object 1), the hints of the dancer and of the sage in Cornelia, Marilith
+  and Tiamat naming the Fiends already beaten, Watts and Smyth.
+- Pressing A in front of nothing opens no box ("Nothing here." is not in the GBA).
+- One text has no GBA message (the spring in Gaia, $F7): the NES text stays.
+
+## Names (bank 0A)
+- Up to 15 letters, no icons. "Full-Life" is "FullLife": the magic menus have 8 letters.
+- Tent, Cabin, House are Sleeping Bag, Tent, Cottage; they still restore what they do on
+  the NES.
+
+## Screens
+- Battle: boxes as wide as their text, on two lines that do not touch; the monsters and
+  Attack / Magic / Items / Flee. Items has the potions (DRINK is gone) and the gear that
+  casts a spell, with the spell below. Magic lists only known spells, in two columns.
+- Shops: name, level of a spell and price on one line, below the shopkeeper.
+- Items: two columns and pages. Equip: one column, left and right turn pages.
+- Status: HP and MP too. Party creation, title, intro, bridge scene (6 pages) and ending
+  (20 pages) have the texts of the GBA; the credits are the NES's.
+- The letters are the NES's plus : " * ( ) & + ; and a dash; the "g" is redrawn.

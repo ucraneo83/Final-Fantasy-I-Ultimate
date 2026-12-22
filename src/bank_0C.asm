@@ -8,7 +8,7 @@
 
 .import CallMusicPlay_L
 .import SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L, BattleWaitForVBlank_L
-.import DrawCombatBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
+.import DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .import BattleCrossPageJump_L, WaitForVBlank_L, ClearBattleMessageBuffer_L
 .import BattleOver_ProcessResult_L
 
@@ -16,7 +16,7 @@ BANK_THIS = $0C
 
 .import FarJsr
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
-.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleItems, U_DrawBattleMagic
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleList, U_BattleMagicList
 
 .segment "BANK_0C"
 
@@ -625,17 +625,7 @@ CancelBattleAction:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Battle_MainMenu_APressed:
-    LDA btlcurs_x               ; check which column they're in
-    AND #$01
-    BEQ :+                      ; if in the right column (RUN)
-      LDA btlcmd_curchar
-      ORA #$80                  ; get character index, put in Y
-      TAY
-      LDA #$20
-      JMP SetCharacterBattleCommand     ; command '20 ?? TT' for running, where 'TT' is character running and ?? is unused.
-    
-    ; Otherwise, A was pressed in the left column
-  : LDA btlcurs_y               ; use the selected row to index the sub menu jump table
+    LDA btlcurs_y               ; use the selected row to index the sub menu jump table
     AND #$03
     ASL A
     TAY
@@ -649,14 +639,14 @@ Battle_MainMenu_APressed:
 ;;
 ;;  lut_BattleSubMenu  [$94DE :: 0x314EE]
 ;;
-;;    Jump table for battle submenus.  Called when the player selects one of the FIGHT/MAGIC/DRINK/ITEM
+;;    Jump table for battle submenus.  Called when the player selects one of the Attack/Magic/Items/Flee
 ;;  options on the main battle screen.
 
 lut_BattleSubMenu:
   .WORD BattleSubMenu_Fight
   .WORD BattleSubMenu_Magic
-  .WORD BattleSubMenu_Drink
   .WORD BattleSubMenu_Item
+  .WORD BattleSubMenu_Run
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -683,8 +673,12 @@ BattleSubMenu_Fight:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BattleSubMenu_Magic:
-    LDA btlcmd_curchar              ; <- This is never used
-    JSR MenuSelection_Magic
+    FARJSR U_BattleMagicList
+    LDA u_count
+    BNE :+
+      JSR DoNothingMessageBox       ; no spells
+      JMP CancelBattleAction
+  : JSR MenuSelection_List
     
     PHA                             ; backup A/B button press
     LDA #$01
@@ -696,47 +690,19 @@ BattleSubMenu_Magic:
       JMP CancelBattleAction        ;   then cancel this action
       
   : LDA btlcmd_curchar
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A                           ; put usable char index in 68B3,4  (00,40,80,C0)
-    STA $68B3                       ;  68B3 will eventually be index to the player's magic list
-    STA $68B4                       ;  68B4 will eventually be index to the player's MP
-    
-    LDA $6AF8                       ; this was the "magic page".  So this will be 1 if the user selected a L5-8 spell, and 0 if L1-4 spell
-    AND #$01
-    ASL A
-    ASL A
-    PHA                             ; push Page*4
-    ASL A
-    ASL A
+    JSR CharIndexToX
+    TXA
+    LDX u_cur
     CLC
-    ADC $68B3
-    STA $68B3                       ; 68B3 = CharIndex + Page*4*4.  (4 spells per level * 4 levels per page)
-    
-    PLA                             ; pull Page*4
-    CLC
-    ADC $68B4
-    STA $68B4                       ; 68B4 = CharIndex + Page*4.  (4 levels per page)
-    
-    LDA btlcurs_y                   ; get Y position of their selection
-    ASL A
-    ASL A                           ; *4 (4 spells per level)
-    CLC
-    ADC btlcurs_x                   ; + X position
-    CLC
-    ADC $68B3                       ; add to 68B3.  index is now complete:  Index from start of char's spell list, to their chosen spell.
-    
-    TAY                             ; put that index in Y, and use it to get the chosen spell
+    ADC u_list, X                   ; (the place of the spell in the character's list)
+    TAY
     LDA ch_spells, Y
-    BNE :+                          ; if they selected an empty slot, do the @NothingBox -- otherwise skip over it
-    
+    BNE :+                          ; (always: the list has no empty places)
+
   @NothingBox:
       JSR DoNothingMessageBox       ; Show the nothing box
       JMP BattleSubMenu_Magic       ; and redo the magic selection submenu from the beginning
-      
+
   : SEC
     SBC #1                  ; 0-based
     STA $6B7D
@@ -829,114 +795,78 @@ BattleSubMenu_Magic:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  BattleSubMenu_Drink  [$95F5 :: 0x31605]
-;;
-;;  Called when the player selects 'DRINK'
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  BattleSubMenu_Run   (Ultimate)
 
-BattleSubMenu_Drink:
-    LDA btl_potion_heal         ; see if there are any Heal/Pure potions remaining
-    ORA btl_potion_pure
-    BNE :+                      ; if there are no potions...
-      JSR DoNothingMessageBox   ; show the 'Nothing' box
-      JMP CancelBattleAction    ; then cancel
-    
-  : JSR DrawDrinkBox_L          ; otherwise (have at least 1 potion), draw the drink box
-  
-    JSR MenuSelection_Drink     ; get menu selection from the player  
-    PHA                         ; backup the A/B button press
-    LDA #$01
-    JSR UndrawNBattleBlocks_L   ; undraw the drink menu
-    PLA
-    CMP #$02
-    BNE :+                      ; was B pressed to get out of the drink menu?
-      JMP CancelBattleAction    ;   if yes, cancel the action
-      
-  : LDA btlcurs_y               ; see if they selected Heal or Pure potion
-    AND #$01
-    STA $6B7D                   ; stick it in temp mem (0=Heal, 1=Pure)
-    BNE @PureSelected           ; see which they selected?  If heal....
-      LDA btl_potion_heal       ;   ... make sure they have at least 1 heal potion
-      BNE @HealOK               ; if they don't
-      JSR DoNothingMessageBox   ;   show the "nothing" box and cancel
-      JMP CancelBattleAction
-    
-  @PureSelected:                ; if pure selected, make sure they have a Pure potion
-    LDA btl_potion_pure
-    BNE :+                      ; if none, show "nothing" and cancel
-      JSR DoNothingMessageBox
-      JMP CancelBattleAction
-      
-  : LDA #$01
-    STA $6856                   ; store menu selection for pure potion in temp mem $6856
-    JMP @GetTarget              ;  (this means both 6856 AND 6B7D both contain the item being used -- why both?)
-  @HealOK:
-    LDA #$00                    ; for heal potion
-    STA $6856
-
-  @GetTarget:
-    LDA btlcmd_curchar          ; get input for SelectPlayerTarget
-    JSR SelectPlayerTarget      ; and call it!
-    CMP #$02
-    BNE :+                      ; if they pressed B...
-      JMP BattleSubMenu_Drink   ; ... return to the Drink sub menu
-      
-  : LDY btlcmd_curchar
-    LDA #$02
-    STA btl_charcmdconsumetype, Y   ; store 02 as the consumable type (to indicate DRINK)
-    LDA $6856
-    STA btl_charcmdconsumeid, Y     ; store menu selection as consumed ID -- to indicate which potion  (00/01 for Heal/Pure potion)
-    
-    LDX $6856               ; get menu selection
-    DEC btl_potion_heal, X  ; remove the item from the qty
-    
-    LDA btlcurs_y           ; get target
-    AND #$03
-    ORA #$80                ; OR with 80 to indicate it's a player target
-    TAY                     ; put in Y (for SetCharacterBattleCommand)
-    
-    LDA $6B7D               ; get the menu selection
-    CLC
-    ADC #$40                ; + $40.
-    TAX                     ; X=40 for heal / 41 for pure
-    LDA #$08
-    JMP SetCharacterBattleCommand
+BattleSubMenu_Run:
+    LDA btlcmd_curchar
+    ORA #$80                    ; get character index, put in Y
+    TAY
+    LDA #$20
+    JMP SetCharacterBattleCommand     ; command '20 ?? TT' for running, where 'TT' is character running and ?? is unused.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  BattleSubMenu_Item  [$9679 :: 0x31689]
+;;  BattleSubMenu_Item   (Ultimate)
 ;;
-;;  Called when the player selects 'ITEM'
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;    Potions, and the gear that casts spells (the character's own and the bag's)
 
 BattleSubMenu_Item:
-    FARJSR U_BattleItems    ; the gear that casts spells: the character's own and the bag's
+    FARJSR U_BattleItems
     LDA u_count
     BNE :+
       JSR DoNothingMessageBox   ; none: show the "nothing" box
       JMP CancelBattleAction    ; and cancel this battle action
 
-  : JSR MenuSelection_Item  ; draw the list and select an item
-    PHA                     ; backup A/B state
+  : JSR MenuSelection_List      ; draw the list and select an item
+    PHA                         ; backup A/B state
     LDA #$01
     JSR UndrawNBattleBlocks_L   ; undraw the item box
     PLA
     CMP #$02
-    BNE :+                  ; if B pressed
+    BNE :+                      ; if B pressed
       JMP CancelBattleAction    ; cancel action
 
   : LDX u_cur
     LDA u_list, X
     LDY btlcmd_curchar
-    STA btl_charcmditem, Y  ; record it in command buffer as item being used
-    FARJSR U_ItemSpell      ; the spell it casts
+    CMP #TCITYPE_WEPSTART
+    BCC @Potion
+
+    STA btl_charcmditem, Y      ; record it in command buffer as item being used
+    FARJSR U_ItemSpell          ; the spell it casts
     TAX
-    DEX                     ; DEX to make it 0-based
-    LDY btlcmd_curchar      ; Y=cur char -- default to targetting yourself
+    DEX                         ; DEX to make it 0-based
+    LDY btlcmd_curchar          ; Y=cur char -- default to targetting yourself
     LDA #$10
     JMP SetCharacterBattleCommand
+
+  @Potion:
+    SEC
+    SBC #item_heal-items        ; 0 = Potion, 1 = Antidote
+    STA $6856
+    LDA btlcmd_curchar
+    JSR SelectPlayerTarget
+    CMP #$02
+    BEQ BattleSubMenu_Item      ; B: back to the list
+
+    LDY btlcmd_curchar
+    LDA #$02
+    STA btl_charcmdconsumetype, Y   ; 02 = potion
+    LDX $6856
+    TXA
+    STA btl_charcmdconsumeid, Y
+    DEC btl_potion_heal, X      ; one less for the characters that follow
+    LDA btlcurs_y               ; get target
+    AND #$03
+    ORA #$80                    ; OR with 80 to indicate it's a player target
+    TAY                         ; put in Y (for SetCharacterBattleCommand)
+    TXA
+    CLC
+    ADC #$40                    ; X=40 for Potion / 41 for Antidote
+    TAX
+    LDA #$08
+    JMP SetCharacterBattleCommand
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1931,28 +1861,29 @@ BattleTarget_Up:
     BEQ BattleTarget_Up     ; if it is, keep moving up
     STA btlcmd_target       ; otherwise, if it's not empty, record the target
     RTS                     ;   and exit
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MenuSelection_Item  [$9BF8 :: 0x31C08]
-;;
-;;    Just calls MenuSelection_2x4 with the Item menu cursor positions.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-MenuSelection_Item:
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  MenuSelection_List   (Ultimate)
+;;
+;;    Choose from u_list (u_count entries).  u_kind says what it is; u_pgmask+1
+;;  entries are on a page: 4 items, or 8 spells in two columns.
+;;
+;;  OUT:  A = 1 if A was pressed, 2 for B;  u_cur = the entry
+
+MenuSelection_List:
     LDA #0                  ; u_cur = the entry the cursor is on, in all of the list
     STA u_cur
     STA u_page
   @DrawPage:
-    FARJSR U_DrawBattleItems
+    FARJSR U_DrawBattleList
 
   @MainLoop:
     LDA btl_drawflagsA      ; flip on the flag to draw the cursor
     ORA #$10
     STA btl_drawflagsA
     LDA u_cur
-    AND #$07
+    AND u_pgmask
     ASL A
     TAY
     LDA lut_ItemCursorPos, Y
@@ -2004,9 +1935,15 @@ MenuSelection_Item:
     CLC
     ADC #4
     CMP u_count
-    BCS @MainLoop
-    TAX
-    BCC @Move
+    BCC :+
+      TXA                   ; nothing there: the last entry, if that is on another page
+      ORA u_pgmask
+      CMP u_count
+      BCS @Again
+      LDA u_count
+      SBC #0                ; (C is clear: - 1)
+  : TAX
+    JMP @Move
   @Left:
     TXA
     SEC
@@ -2018,8 +1955,11 @@ MenuSelection_Item:
     TXA
     LSR A
     LSR A
-    LSR A
-    CMP u_page
+    LDY u_pgmask
+    CPY #4
+    BCC :+
+      LSR A
+  : CMP u_page
     BNE @NewPage
   @Again:
       JMP @MainLoop
@@ -2045,171 +1985,6 @@ CharIndexToX:
     TAX
     RTS
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MenuSelection_Drink  [$9C06 :: 0x31C16]
-;;
-;;    Just calls MenuSelection_2x4 with the Drink menu cursor positions.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MenuSelection_Drink:
-    LDY #$10
-    : LDA lut_DrinkCursorPos-1, Y   ; copy over the cursor positions for
-      STA btlcurs_positions-1, Y    ;  the drink menu
-      DEY
-      BNE :-
-    JMP MenuSelection_2x4           ; and do the logic
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MenuSelection_Magic  [$9C14 :: 0x31C24]
-;;
-;;    Same idea as MenuSelection_2x4, but rewritten as it is more complex than
-;;  a basic 2x4 menu.  See MenuSelection_2x4 for input/output and other details.
-;;
-;;  additional output:   $6AF8 = magic page
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MenuSelection_Magic:
-    STA $6AF9                   ; ??? This is never used
-    
-    LDA #$00
-    STA $6AF8                   ; set page number to 0 (draw top page of magic box)
-    
-    FARJSR U_DrawBattleMagic    ; draw it!
-    JMP @MenuSelection          ; pointless jump, as this code immediately follws
-    
-@MenuSelection:
-    LDA #$00
-    STA btlcurs_x
-    STA btlcurs_y
-    
-  @MainLoop:
-    LDA btl_drawflagsA
-    ORA #$10
-    STA btl_drawflagsA
-    
-    LDA btlcurs_y
-    AND #$03
-    ASL A
-    STA $68B4
-    LDA btlcurs_x
-    ASL A
-    ASL A
-    ASL A
-    CLC
-    ADC $68B4           ; Y*2 + X*8 -- putting the cursor positions in COL-major order instead of row major
-    TAY
-    
-    LDA lut_MagicCursorPos, Y
-    STA btlcursspr_x
-    LDA lut_MagicCursorPos+1, Y
-    STA btlcursspr_y
-    
-    JSR UpdateSprites_BattleFrame   ; Do a frame to update the cursor
-    JSR DoFrame_WithInput           ; And another frame to get input
-    
-    CMP btlinput_prevstate          ; See if there was any change in input
-    BNE @InputChanged               ; if yes, jump ahead to process it
-      JSR UpdateInputDelayCounter   ; if no, update input delay to see if we should ignore input or not
-      BEQ @MainLoop                 ; if we're to ignore it, just loop
-      LDA #$03
-      STA inputdelaycounter         ; otherwise, reset the counter and proceed to process it
-      JMP :+
-  @InputChanged:
-      LDA #$05                      ; if input changed, reset the counter to a higher value
-      STA inputdelaycounter         ;   then process the input
-      
-  : LDA btl_input                   ; set prev state
-    STA btlinput_prevstate
-    
-    LDA btl_input
-    AND #$03                        ; see if A/B were pressed
-    BEQ :+                          ; if yes....
-      PHA                           ; push A/B state
-      
-      LDA btlcurs_y                 ; clip X,Y cursor positions
-      AND #$03
-      STA btlcurs_y
-      LDA btlcurs_x
-      AND #$03
-      STA btlcurs_x
-      
-      JSR BattleClearVariableSprite ; hide the cursor sprite
-      JSR BattleFrame               ; do a frame to hide it from view
-      
-      LDY btlcurs_y                 ; put Y cursor pos in Y (why?  haha)
-      PLA                           ; restore A/B state
-      RTS
-    
-    ; jumps here if A/B were not pressed
-  : JSR @CheckDPad
-    JMP @MainLoop
-    
-  @CheckDPad:
-    LDA btl_input
-    AND #$F0
-    CMP #$80
-    BEQ @Cursor_Right
-    CMP #$40
-    BEQ @Cursor_Left
-    CMP #$20
-    BEQ @Cursor_Down
-    CMP #$10
-    BEQ @Cursor_Up
-    RTS
-    
-  @Cursor_Down:
-    LDA btlcurs_y
-    AND #$03
-    CMP #$03                    ; see if it's at the bottom of the page
-    BNE @NormalMove_Down        ; if not, do a normal move
-    LDA $6AF8                   ; otherwise, check the page
-    BEQ :+
-      RTS                       ; page 1 = do nothing
-  : INC $6AF8                   ; page 0 = inc to page 1
-    LDA #$01
-    JSR UndrawNBattleBlocks_L   ; undraw the page 0 magic box
-    FARJSR U_DrawBattleMagic    ; draw the page 1 magic box
-  @NormalMove_Down:
-    INC btlcurs_y
-    RTS
-
-  @Cursor_Up:
-    LDA btlcurs_y
-    AND #$03                    ; top row of page?
-    BNE @NormalMove_Up          ; no?  then normal move
-    LDA $6AF8                   ; yes?  check page
-    CMP #$01
-    BEQ :+
-      RTS                       ; page 0?  exit
-  : DEC $6AF8                   ; page 1?  move to page 0, and redraw it
-    LDA #$01
-    JSR UndrawNBattleBlocks_L
-    FARJSR U_DrawBattleMagic
-  @NormalMove_Up:
-    DEC btlcurs_y
-    RTS
-    
-  @Cursor_Left:
-    LDA btlcurs_x
-    BNE :+                  ; are we in the left column?  If yes..
-      LDA #$03              ; change to 3, so we'll DEC it to 2 (right column)
-      STA btlcurs_x
-  : DEC btlcurs_x
-    RTS
-
-  @Cursor_Right:
-    LDA btlcurs_x
-    CMP #$02
-    BNE :+              ; if in right column
-      LDA #<-1           ; change to -1 (so we INC to zero)
-      STA btlcurs_x
-  : INC btlcurs_x
-    RTS
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -2739,14 +2514,14 @@ lut_CharMagicData:
 
 lut_MainCombatBoxCursorPos:
 ;         X    Y
-  .BYTE $60, $9E    ; FIGHT
-  .BYTE $60, $AE    ; MAGIC
-  .BYTE $60, $BE    ; DRINK
-  .BYTE $60, $CE    ; ITEM
-  .BYTE $90, $9E    ; RUN (repeated 4 times to pad to 2x4 menu)
-  .BYTE $90, $9E
-  .BYTE $90, $9E
-  .BYTE $90, $9E
+  .BYTE $80, $9E    ; Attack
+  .BYTE $80, $AE    ; Magic
+  .BYTE $80, $BE    ; Items
+  .BYTE $80, $CE    ; Flee
+  .BYTE $80, $9E    ; (the same again: the 2x4 menu has two columns)
+  .BYTE $80, $AE
+  .BYTE $80, $BE
+  .BYTE $80, $CE
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -2801,66 +2576,21 @@ lut_TargetMixCursorPos:
   .BYTE $50, $30
   .BYTE $50, $50
   .BYTE $50, $70
-  
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut_MagicCursorPos  [$9FBF :: 0x31FCF]
-;;
-;;    Pixel positions for the MAGIC submenu.  It doesn't use 2x4 menu because
-;;  it has more entries and also because it has to be able to switch pages.
-;;  Also, these cursor positions are in COL-major order instead of row-major.
-;;  This makes more sense here since there's 4 rows but only 3 cols, and it's
-;;  easier to multiply by 4 than it is to multiply by 3
-
-lut_MagicCursorPos:
-  .BYTE $18, $9E
-  .BYTE $18, $AE
-  .BYTE $18, $BE
-  .BYTE $18, $CE
-  .BYTE $40, $9E
-  .BYTE $40, $AE
-  .BYTE $40, $BE
-  .BYTE $40, $CE
-  .BYTE $68, $9E
-  .BYTE $68, $AE
-  .BYTE $68, $BE
-  .BYTE $68, $CE
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  lut_ItemCursorPos  [$9FD7 :: 0x31FE7]
-;;
-;;    Pixel positions for the DRINK submenu.  It uses the 2x4 menu and
-;;  actually uses all 8 slots!
+;;    Pixel positions for the lists of items (first column) and spells (both)
+
 lut_ItemCursorPos:
-  .BYTE $08, $A6
-  .BYTE $08, $B6
-  .BYTE $08, $C6
-  .BYTE $08, $D6
-  .BYTE $60, $A6
-  .BYTE $60, $B6
-  .BYTE $60, $C6
-  .BYTE $60, $D6
+  .BYTE $08, $9E
+  .BYTE $08, $AE
+  .BYTE $08, $BE
+  .BYTE $08, $CE
+  .BYTE $60, $9E
+  .BYTE $60, $AE
+  .BYTE $60, $BE
+  .BYTE $60, $CE
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut_DrinkCursorPos  [$9FE7 :: 0x31FF7]
-;;
-;;    Pixel positions for the DRINK submenu.  It uses the 2x4 menu but only
-;;  has 2 entries (Heal and Pure potions), so those 2 entries are mirrored
-;;  several times
-
-lut_DrinkCursorPos:
-  .BYTE $18, $A6        ; Heal
-  .BYTE $18, $B6        ; Pure
-  .BYTE $18, $A6        ; Heal mirror
-  .BYTE $18, $B6        ; Pure mirror
-  .BYTE $18, $A6        ; etc
-  .BYTE $18, $B6
-  .BYTE $18, $A6
-  .BYTE $18, $B6
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;

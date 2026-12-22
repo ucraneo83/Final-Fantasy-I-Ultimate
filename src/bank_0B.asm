@@ -2,7 +2,7 @@
 .include "macros.inc"
 .include "Constants.inc"
 
-.export data_EnemyNames, PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
+.export PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .export BattleOver_ProcessResult_L
 
 .export data_EpilogueCHR, data_EpilogueNT, data_BridgeCHR, data_BridgeNT
@@ -48,11 +48,9 @@ lut_BattleRates:
 ;;
 ;;  This block of text is weird because the pointer table comes AFTER the text
 ;;
-data_BattleMessages_Raw:                        ; actual text data
-  .INCBIN "bin/0B_8C40_battlemessages.bin"
-  
-        ; pointer table
-        data_BattleMessages = data_BattleMessages_Raw + $310
+data_BattleMessages:
+  .include "gba/btltext.inc"
+
 
 
 
@@ -83,11 +81,6 @@ data_FiendTSA:
 data_ChaosTSA:
   .INCBIN "bin/0B_9420_chaostsa.bin"
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;  Enemy names [$94E0 :: 0x2D4F0]
-.assert * = $94E0, error, "the enemy names have moved"
-data_EnemyNames:
-  .INCBIN "bin/0B_94E0_enemynames.bin"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Misc End-Of-Battle text [$9950 :: 0x2D960]

@@ -1,5 +1,6 @@
 .include "variables.inc"
 .include "macros.inc"
+.include "gba/dlg.inc"
 .include "Constants.inc"
 .include "text.inc"
 
@@ -13,12 +14,12 @@
 .import DoOverworld, PlaySFX_Error, DrawImageRect, AddGPToParty, DrawComplexString
 .import ClearOAM, DrawPalette, CallMusicPlay, UpdateJoy
 
-.import DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
+.import FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
 .import FarJsr
-.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage
 .export ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
@@ -31,7 +32,9 @@ BANK_THIS = $0E
 ;;  LUT containing stock shop text  [$8000 :: 0x38010]
 
 lut_ShopStrings:
-  .INCBIN "bin/0E_8000_shopstrings.bin"
+  .include "gba/shoptext.inc"      ; (tools/dos_text.py)
+  .res lut_ShopStrings + $300 - *, 0      ; (the shop data has absolute addresses)
+  .assert * = $8300, error, "the shop data has moved"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -134,7 +137,7 @@ TitleScreen_Music:
 ;;    This is a table of complex strings used in menus.
 
 lut_MenuText:
-  .INCBIN "bin/0E_8500_menutext.bin"
+  .include "gba/menutext.inc"      ; (tools/dos_text.py)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -916,12 +919,12 @@ lut_MapObjTalkJumpTbl:
   .WORD Talk_KingConeria, Talk_Garland, Talk_Princess1, Talk_Bikke, Talk_ElfDoc, Talk_ElfPrince, Talk_Astos     ; 01-07
   .WORD Talk_Nerrick, Talk_Smith, Talk_Matoya, Talk_Unne, Talk_Vampire, Talk_Sarda, Talk_Bahamut, Talk_ifvis    ; 08-0F
   .WORD Talk_SubEng, Talk_CubeBot, Talk_Princess2, Talk_Fairy, Talk_Titan, Talk_CanoeSage, Talk_norm, Talk_norm ; 10-17
-  .WORD Talk_Replace, Talk_Replace, Talk_fight, Talk_fight, Talk_fight, Talk_fight, Talk_fight, Talk_Unused     ; 18-1F
+  .WORD Talk_Replace, Talk_Replace, Talk_fight, Talk_fight, Talk_FireFiend, Talk_fight, Talk_AirFiend, Talk_Unused     ; 18-1F
 
  ;; Coneria people (ID=20-39)
   .WORD Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifitem, Talk_ifvis, Talk_ifvis, Talk_Invis, Talk_ifbridge    ; 20-27
   .WORD Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifitem, Talk_ifvis, Talk_ifitem, Talk_ifevent    ; 28-2F
-  .WORD Talk_ifvis, Talk_ifvis, Talk_GoBridge, Talk_ifvis, Talk_4Orb, Talk_norm, Talk_norm, Talk_ifvis        ; 30-37
+  .WORD Talk_ifvis, Talk_ifvis, Talk_GoBridge, Talk_ifvis, Talk_Sage, Talk_Dancer, Talk_norm, Talk_ifvis        ; 30-37
   .WORD Talk_ifvis, Talk_norm                                                                                 ; 38-39
 
  ;; Sky Warriors  (ID=3A-3E)
@@ -1048,6 +1051,14 @@ Talk_KingConeria:
     LDY #OBJID_PRINCESS_2   ; see if the saved princess is visible (princess has been rescued)
     JSR IsObjectVisible
     BCS :+                  ; if not...
+      LDY #OBJID_KING
+      JSR CheckGameEventFlag
+      BCS @Again
+        JSR SetGameEventFlag    ; the long talk of the first visit
+        INC dlg_hi
+        LDA #DLGX_KING_FIRST
+        RTS
+    @Again:
       LDA tmp+1             ;  ... print [1]
       RTS
 
@@ -1229,7 +1240,8 @@ Talk_Smith:
     LDY #OBJID_SMITH       ; check Smith's event flag to see if we already made
     JSR CheckGameEventFlag ;  the Xcalbur for the party
     BCC @WantSword         ; if he already made it....
-      LDA tmp+3            ; ... then simply print [3]
+      INC dlg_hi
+      LDA #DLGX_SMITH_DONE ; ... then print this
       RTS
 
   @WantSword:
@@ -1255,6 +1267,8 @@ Talk_Smith:
   ;;  [3] if you have the herb, or if prince is awake
 
 Talk_Matoya:
+    LDY #OBJID_MATOYA       ; the dancer in Cornelia wants to know
+    JSR SetGameEventFlag
     LDA item_herb           ; see if they already have the herb
     BEQ @NoHerb             ; if not... jump ahead.  If so, do the default
 
@@ -1502,6 +1516,129 @@ Talk_fight:
     JSR TalkBattle        ; trigger battle ID [3]
     LDA tmp+1             ; and print [1]
     RTS
+
+  ;; FF1 Ultimate: the Fiends of Fire and Wind say which other Fiends are gone
+
+Talk_FireFiend:
+    JSR Talk_fight          ; hides it, sets the battle, A = [1]
+    LDX #DLGX_FIRE_WATER
+    LDY orb_air
+    BEQ @WaterOnly
+      LDX #DLGX_FIRE_AIR
+      LDY orb_water
+      BEQ TalkExtra
+        LDX #DLGX_FIRE_123
+        BNE TalkExtra
+  @WaterOnly:
+    LDY orb_water
+    BNE TalkExtra
+    RTS
+
+Talk_AirFiend:
+    JSR Talk_fight
+    LDX #DLGX_AIR_WATER
+    LDY orb_fire
+    BEQ @WaterOnly
+      LDX #DLGX_AIR_FIRE
+      LDY orb_water
+      BEQ TalkExtra
+        LDX #DLGX_AIR_123
+        BNE TalkExtra
+  @WaterOnly:
+    LDY orb_water
+    BNE TalkExtra
+    RTS
+
+TalkExtra:                  ; dialogue $100 + X
+    INC dlg_hi
+    TXA
+    RTS
+
+  ;; The dancer in Cornelia: after her own line, a hint about what to do next.
+  ;;  Same order as on the GBA
+
+Talk_Dancer:
+    LDX #DLGX_DANCE_BRIDGE
+    LDA item_lute           ; (Sarah's present)
+    BEQ TalkNoHint
+    LDA bridgescene
+    BEQ TalkHint
+    INX                     ; DANCE_SHIP
+    LDA ship_vis
+    BEQ TalkHint
+    INX                     ; DANCE_MATOYA
+    LDY #OBJID_MATOYA
+    JSR CheckGameEventFlag
+    BCC TalkHint
+    INX                     ; DANCE_CROWN
+    LDA item_crown
+    BEQ TalkHint
+    INX                     ; DANCE_ASTOS
+    LDY #OBJID_ASTOS
+    JSR IsObjectVisible
+    BCS TalkHint
+    INX                     ; DANCE_EYE
+    LDY #OBJID_ELFPRINCE
+    JSR CheckGameEventFlag
+    BCS :+                  ; the prince is awake: past the tonic too
+      LDA item_herb
+      BEQ TalkHint
+  : INX                     ; DANCE_TONIC
+    LDA item_mystickey
+    BEQ TalkHint
+    INX                     ; DANCE_KEY
+    LDA canal_vis
+    BEQ @AfterCanal
+      LDA item_tnt
+      BEQ TalkHint
+      INX                   ; DANCE_CANAL
+      BNE TalkHint
+  @AfterCanal:
+    LDX #DLGX_DANCE_DANCE
+    .assert DLGX_DANCE_DANCE = DLGX_DANCE_BRIDGE + 9, error, "dancer's hints"
+
+TalkHint:                   ; [1], then dialogue $100 + X on the next page
+    STX dlg_next
+    LDA #2
+    STA dlg_nextf
+TalkNoHint:
+    LDA tmp+1
+    RTS
+
+  ;; The sage in Cornelia: [1] if all orbs are lit, else [2] and a hint
+
+Talk_Sage:
+    JSR Talk_4Orb
+    CMP tmp+1
+    BEQ TalkNoHint
+    LDA tmp+2
+    STA tmp+1
+    LDY #OBJID_BAHAMUT      ; nothing to add after the class change
+    JSR CheckGameEventFlag
+    BCS TalkNoHint
+    LDX #DLGX_SAGE_TAIL
+    LDA item_tail
+    BNE TalkHint
+    DEX                     ; SAGE_DRAGON
+    LDA airship_vis
+    BNE TalkHint
+    DEX                     ; SAGE_CRESCENT
+    LDA item_floater
+    BNE TalkHint
+    DEX                     ; SAGE_AIRSHIP
+    LDA has_canoe
+    BNE TalkHint
+    DEX                     ; SAGE_CANOE
+    LDA orb_earth
+    BNE TalkHint
+    DEX                     ; SAGE_CRYSTAL
+    LDA ship_vis
+    BNE TalkHint
+    DEX                     ; SAGE_SHIP
+    LDA bridgescene
+    BNE TalkHint
+    BEQ TalkNoHint
+    .assert DLGX_SAGE_TAIL = DLGX_SAGE_SHIP + 6, error, "sage's hints"
 
   ;; Unused object / waste of space  [$94B7 :: 0x394C7]
   ;;  note, though, that the label is in fact used (it is in the jump table)
@@ -1788,7 +1925,7 @@ DoClassChange:
 
 
 lut_MapObjTalkData:
-  .INCBIN "bin/0E_95D5_objectdata.bin"
+  .INCBIN "gba/talkdata.bin"
 
 
 
@@ -3045,8 +3182,9 @@ PtyGen_DrawBoxes:
     LDA ptygen_box_y, X
     STA box_y
 
-    LDA #10              ; fixed width/height of 10
+    LDA #12              ; fixed width of 12, height of 10
     STA box_wd
+    LDA #10
     STA box_ht
 
     LDA #0
@@ -3101,6 +3239,23 @@ PtyGen_DrawText:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 PtyGen_DrawOneText:
+    TXA                     ; (the class before may have had a longer name)
+    PHA
+    LDA ptygen_class_x, X
+    STA dest_x
+    LDA ptygen_class_y, X
+    STA dest_y
+    LDA #<@NoName
+    STA text_ptr
+    LDA #>@NoName
+    STA text_ptr+1
+    LDA #BANK_THIS
+    STA cur_bank
+    STA ret_bank
+    JSR DrawComplexString
+    PLA
+    TAX
+
     LDA ptygen_class_x, X   ; get X,Y coords where we're going to place
     STA dest_x              ;  the class name
     LDA ptygen_class_y, X
@@ -3152,6 +3307,8 @@ PtyGen_DrawOneText:
     STA ret_bank
 
     JMP DrawComplexString   ; then draw another complex string -- and exit!
+
+  @NoName: .BYTE $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3372,7 +3529,7 @@ lut_NameInput:
   .BYTE $AE, $FF, $AF, $FF, $B0, $FF, $B1, $FF, $B2, $FF, $B3, $FF, $B4, $FF, $B5, $FF, $B6, $FF, $B7, $01  ; k - t
   .BYTE $B8, $FF, $B9, $FF, $BA, $FF, $BB, $FF, $BC, $FF, $BD, $FF, $C2, $FF, $C3, $FF, $C4, $FF, $C5, $01  ; u - z - .. ! ?
   .BYTE $01
-  .BYTE $FF, $FF, $FF, $9C, $8E, $95, $8E, $8C, $9D, $FF, $FF, $97, $8A, $96, $8E, $00                      ;   SELECT  NAME
+  .BYTE $FF, $FF, $FF, $FF, $8E, $B1, $B7, $A8, $B5, $FF, $B1, $A4, $B0, $A8, $C0, $00                      ;   Enter name.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3388,10 +3545,10 @@ lut_NameInput:
 ;;  the format of this table.
 
 lut_PtyGenBuf:
-  .BYTE $00,$00,$FF,$FF,$FF,$FF,$07,$0C,$05,$06,$40,$40,$04,$04,$30,$40
-  .BYTE $01,$00,$FF,$FF,$FF,$FF,$15,$0C,$13,$06,$B0,$40,$12,$04,$A0,$40
-  .BYTE $02,$00,$FF,$FF,$FF,$FF,$07,$18,$05,$12,$40,$A0,$04,$10,$30,$A0
-  .BYTE $03,$00,$FF,$FF,$FF,$FF,$15,$18,$13,$12,$B0,$A0,$12,$10,$A0,$A0
+  .BYTE $00,$00,$FF,$FF,$FF,$FF,$07,$0C,$04,$06,$40,$40,$03,$04,$30,$40
+  .BYTE $01,$00,$FF,$FF,$FF,$FF,$15,$0C,$12,$06,$B0,$40,$11,$04,$A0,$40
+  .BYTE $02,$00,$FF,$FF,$FF,$FF,$07,$18,$04,$12,$40,$A0,$03,$10,$30,$A0
+  .BYTE $03,$00,$FF,$FF,$FF,$FF,$15,$18,$12,$12,$B0,$A0,$11,$10,$A0,$A0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3662,13 +3819,14 @@ TitleScreen_DrawRespondRate:
 ;;  strings directly (hence why each string is labelled)
 
 lut_TitleText_Continue:
-  .BYTE $8C,$98,$97,$9D,$92,$97,$9E,$8E,$00
+  .BYTE "Load Game", 0
 
 lut_TitleText_NewGame:
-  .BYTE $97,$8E,$A0,$FF,$90,$8A,$96,$8E,$00
+  .BYTE "New Game", 0
 
 lut_TitleText_RespondRate:
-  .BYTE $9B,$8E,$9C,$99,$98,$97,$8D,$FF,$9B,$8A,$9D,$8E,$00
+  .BYTE "Battle Speed", 0
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -4885,125 +5043,101 @@ ShopSellPage:
 ;;  shown.  C set if B was pressed; u_row = 1 or FF if the cursor left the page
 
 ShopSelectSellItem:
+    LDA #1
+    STA u_idx                       ; (the cursor may leave the page)
+    BNE ShopSelect
+
+ShopSelectBuyItem:                  ; the same for what the shop sells: name and price
+ShopSelectBuyMagic:                 ; (spells: with their level)
+    LDA #0
+    STA u_idx
+
+ShopSelect:
+    LDA #$02
+    JSR DrawShopBox                 ; the box of the list
     LDA #0
     STA cursor_max
-    TAY
   @Loop:
     LDX cursor_max
     LDA item_box, X
     BEQ @Done
-    STA str_buf+$11, Y              ; <item name> (line) "  x12" (line)
-    TAX
-    LDA #$02
-    STA str_buf+$10, Y
-    LDA #$01
-    STA str_buf+$12, Y
-    STA str_buf+$17, Y
-    LDA #$FF
-    STA str_buf+$13, Y
-    LDA #$BB                        ; x
-    STA str_buf+$14, Y
-    LDA items, X
-    LDX #$80-1
-    SEC
-  : INX
-    SBC #10
-    BCS :-
-    ADC #$80+10
-    STA str_buf+$16, Y
-    TXA
-    STA str_buf+$15, Y
-    TYA
-    CLC
-    ADC #8
-    TAY
+    STA shop_curitem
+    LDA #$02                        ; the name
+    LDY #10
+    JSR @DrawPart
+    LDA u_idx
+    BNE @Count
+      LDA shop_curitem
+      CMP #MG_START
+      BCC :+
+        SBC #MG_START               ; the level of a spell: "L3"
+        LSR A
+        LSR A
+        LSR A
+        CLC
+        ADC #$81
+        STA str_buf+$11
+        LDA #$95
+        STA str_buf+$10
+        LDA #0
+        STA str_buf+$12
+        LDY #20
+        JSR @DrawAt
+    : LDA #$03                      ; the price
+      LDY #25
+      JSR @DrawPart
+      JMP @Next
+  @Count:                           ; "x12" of the bag
+      LDX shop_curitem
+      LDA items, X
+      LDX #$80-1
+      SEC
+    : INX
+      SBC #10
+      BCS :-
+      ADC #$80+10
+      STA str_buf+$12
+      TXA
+      CMP #$80
+      BNE :+
+        LDA #$FF
+    : STA str_buf+$11
+      LDA #$BB
+      STA str_buf+$10
+      LDA #0
+      STA str_buf+$13
+      LDY #26
+      JSR @DrawAt
+  @Next:
     INC cursor_max
     LDA cursor_max
     CMP #5
     BCC @Loop
   @Done:
-    LDA #1
-    STA u_idx                       ; (the cursor may leave the page)
-    JMP ShopSelect_Show
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Shop Select Buy Item   [$A857 :: 0x3A867]
-;;
-;;     Builds the string to fill the inventory box from the shop's
-;;  inventory (ie:  items you can buy).  These items are taken from the item_box
-;;  Once the string is drawn, cursor_max is set appropriatly (the number of items
-;;  available for sale), and this routine calls the common shop loop.
-;;
-;;  OUT:   cursor = selected item
-;;              C = set if B pressed, clear if A pressed
-;;
-;;     str_buf+$10 is used to hold the string because item_box and str_buf share
-;;  space.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-ShopSelectBuyItem:
-    LDA #0
-    STA cursor_max    ; zero cursor max.
-                      ; this will be an up counter counting the items in the shop.
-
-    LDY #0            ; zero Y... this will be our string building index
-
-  @Loop:
-    LDX cursor_max       ; get the current shop item index in X
-    LDA item_box, X      ; use it to get the next shop item
-    BEQ @Done            ; if null terminator, no more shop items.  We're done
-
-                         ; otherwise... start building the string
-    STA str_buf+$11, Y   ; put item ID at +$11
-    STA str_buf+$16, Y   ; and at +$16
-    LDA #$02
-    STA str_buf+$10, Y   ; put #2 (Item Name control code) at +$10 
     LDA #$03
-    STA str_buf+$15, Y   ; put #3 (Item Price control code) at +$15
-    LDA #$01
-    STA str_buf+$12, Y   ; put #1 (double line break) at +$12 and +$17
-    STA str_buf+$17, Y
-    LDA #$FF
-    STA str_buf+$13, Y   ; put a space at +$13, +$14
-    STA str_buf+$14, Y   ; compiled string is:
-                         ;[ItemName]
-                         ;  [Price ]
-                         ; (with double line breaks before and after the price line)
-    TYA
-    CLC                  ; add 8 to our string index so the next item
-    ADC #8               ;  is drawn after this item
-    TAY
+    JSR LoadShopBoxDims
+    JSR EraseBox                    ; take away the command box
+    JMP CommonShopLoop_List
 
-    INC cursor_max       ; increment cursor_max, our item counter
-
+  @DrawPart:                        ; code A with the item, at column Y
+    STA str_buf+$10
+    LDA shop_curitem
+    STA str_buf+$11
+    LDA #0
+    STA str_buf+$12
+  @DrawAt:                          ; str_buf+$10 at column Y, line cursor_max
+    STY dest_x
     LDA cursor_max
-    CMP #5               ; ensure we don't exceed 5 items (max the shop space will allow)
-    BCC @Loop            ; if we haven't reached 5 items yet, keep looping
-
-  @Done:
-    LDA #0
-    STA u_idx
-  ShopSelect_Show:
-    LDA #0
-    STA str_buf+$10, Y     ; slap a null terminator at the end of our string
-
-    LDA #$02
-    JSR DrawShopBox        ; draw shop box #2 (inv list box)
-
-    LDA #<(str_buf+$10)    ; load up the pointer to our string
+    ASL A
+    CLC
+    ADC #$13
+    STA dest_y
+    LDA #<(str_buf+$10)
     STA text_ptr
     LDA #>(str_buf+$10)
     STA text_ptr+1
-    JSR DrawShopComplexString  ; and draw it
+    JMP DrawShopComplexString
 
-    LDA #$03
-    JSR LoadShopBoxDims
-    JSR EraseBox           ; erase shop box #3 (command box)
-
-    JMP CommonShopLoop_List  ; everything's ready!  Just run the common loop from here, then return
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5256,103 +5390,18 @@ CommonShopLoop_Page:            ; if the list has more pages: leave with C clear
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 lut_ShopCurs_Cmd:    ; cursor positions for the command box
-  .BYTE $28,$A0
-  .BYTE $28,$B0
-  .BYTE $28,$C0
-  .BYTE $28,$D0
+  .BYTE $08,$98
+  .BYTE $08,$A8
+  .BYTE $08,$B8
+  .BYTE $08,$C8
 
 lut_ShopCurs_List:   ; cursor positions for the inventory list box
-  .BYTE $A8,$20
-  .BYTE $A8,$40
-  .BYTE $A8,$60
-  .BYTE $A8,$80
-  .BYTE $A8,$A0
+  .BYTE $40,$98
+  .BYTE $40,$A8
+  .BYTE $40,$B8
+  .BYTE $40,$C8
+  .BYTE $40,$D8
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Shop Select Buy Magic   [$A989 :: 0x3A999]
-;;
-;;     Builds the string to fill the inventory box from the shop's
-;;  inventory (ie:  spells you can buy).  These items are taken from the item_box
-;;  Once the string is drawn, cursor_max is set appropriatly (the number of items
-;;  available for sale), and this routine calls the common shop loop.
-;;
-;;  OUT:   cursor = selected item
-;;              C = set if B pressed, clear if A pressed
-;;
-;;     str_buf+$10 is used to hold the string because item_box and str_buf share
-;;  space.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-ShopSelectBuyMagic:
-    LDA #0
-    STA cursor_max     ; zero cursor max... this will count the number of spells for sale.
-    LDY #0             ; Y will be our string index
-
-  @Loop:
-    LDX cursor_max
-    LDA item_box, X    ; get next item in shop inventory
-    BEQ @Done          ; if it's zero (the null terminator), break out of the loop
-
-    STA str_buf+$11, Y ; store item ID at $11
-    STA str_buf+$16, Y ; and $16
-    LDA #$02
-    STA str_buf+$10, Y ; store $02 ("draw item name" control byte) at $10
-    LDA #$03
-    STA str_buf+$15, Y ; store $03 ("draw item price" control byte) at $15
-    LDA #$01
-    STA str_buf+$12, Y ; store $01 (double line break) at $12 and $17
-    STA str_buf+$17, Y
-    LDA #$C6
-    STA str_buf+$13, Y ; store tile $C6 (the special 'L' character) at $13
-
-    LDA str_buf+$11, Y ; get the item ID
-    SEC
-    SBC #$B0           ; subtract $B0 (spell IDs start at $B0
-    LSR A
-    LSR A
-    LSR A              ; then divide by 8.  This gives us the spell's level
-    SEC
-    ADC #$80           ; SEC then add $80 (so really... add $81).  This converts the 0-based
-                       ;  level, into the 1-based tile to draw.  IE:  level=0 prints the "1" tile.
-    STA str_buf+$14, Y ; put that tile at $14
-
-                 ; string is now:  "02 XX 01 C6 VV 03 XX 01" where XX is the item ID, and VV is the spell level
-                 ;  which... after processing all control codes... will draw to:
-                 ;
-                 ; Name
-                 ; LVPrice
-
-    TYA
-    CLC                ; that bit of string is 8 bytes... so add 8 to our
-    ADC #$08           ;  string index:  Y
-    TAY
-
-    INC cursor_max     ; increment cursor max to count this entry
-    LDA cursor_max
-    CMP #5             ; check to see if we have 5 spells yet (can't sell more than 5)
-    BCC @Loop          ; keep looping if we have less than 5
-
-  @Done:
-    LDA #$00
-    STA str_buf+$10, Y ; put a null terminator at the end of the string
-
-    LDA #$02
-    JSR DrawShopBox    ; draw shop box 2 (inventory list box)
-
-    LDA #<(str_buf+$10)         ; set the text pointer to our string
-    STA text_ptr
-    LDA #>(str_buf+$10)
-    STA text_ptr+1
-    JSR DrawShopComplexString   ; and draw it
-
-    LDA #$03
-    JSR LoadShopBoxDims         ; then erase shop box 3 (command box)
-    JSR EraseBox
-
-    JMP CommonShopLoop_List     ; and have the user select an option from the shop inventory list
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5534,41 +5583,20 @@ DrawShopDialogueBox:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawShopBuyItemConfirm:
+    LDX cursor
+    LDA item_box, X
+    STA shop_curitem
     LDA #$0E
-    JSR DrawShopDialogueBox  ; draws "Gold  OK?" -- IE:  all the non-price text
-
-    LDA cursor            ; get the cursor
-    ASL A
-    ASL A
-    ASL A                 ; multiply by 8
-    CLC
-    ADC #<(str_buf+$15)   ; add str_buf+$15
-    STA text_ptr          ; use as low byte of pointer.  See routine description
-                          ; for details of why its doing this
-
-    CLC                   ; add 2 and put in X.  X will now be
-    ADC #$02              ;  where we need to put the null terminator (2 bytes after
-    TAX                   ;  the start of the string -- all we're drawing is "03 XX")
-
-    LDA #0
-    STA str_buf, X        ; put the null terminator there
-
-    DEX                   ; decrement X...
-    LDA str_buf, X        ;   this gets the item ID from the string
-    STA shop_curitem      ;  store in the current item
-
-    LDA #>(str_buf+$15)   ; record high byte of our string pointer
-    STA text_ptr+1
-
-    LDA shop_curitem      ; get the current item
-    JSR LoadPrice         ; load its price (gets put in tmp, tmp+1)
-
-    LDA tmp               ; copy the price to shop_curprice
+    JSR DrawShopDialogueBox   ; the text without the price
+    LDA shop_curitem
+    JSR LoadPrice
+    LDA tmp
     STA shop_curprice
     LDA tmp+1
     STA shop_curprice+1
+    JSR PrintNumber_5Digit
+    JMP DrawShopComplexString
 
-    JMP DrawShopComplexString  ; draw our complex string (item price), and exit
 
 
 
@@ -5950,10 +5978,10 @@ lut_BIT:
 ;;
 
 
-lut_ShopBox_X:    .BYTE $01,$0C,$16,$06,$12
-lut_ShopBox_Y:    .BYTE $04,$02,$02,$12,$18
-lut_ShopBox_Wd:   .BYTE $09,$08,$09,$09,$0A
-lut_ShopBox_Ht:   .BYTE $0C,$04,$16,$0A,$04
+lut_ShopBox_X:    .BYTE $01,$0B,$09,$02,$15
+lut_ShopBox_Y:    .BYTE $04,$02,$11,$11,$02
+lut_ShopBox_Wd:   .BYTE $09,$09,$16,$07,$0A
+lut_ShopBox_Ht:   .BYTE $0C,$04,$0C,$0A,$04
 
 
 
@@ -5979,14 +6007,14 @@ lut_ShopkeepAdditive:
 ;;  This is a full $40 bytes that is copied IN FULL to the attribute table
 ;;  for the shop.
 
-lut_ShopAttributes:
-  .BYTE $FF,$FF,$FF,$55,$55,$FF,$FF,$FF
-  .BYTE $FF,$FF,$3F,$05,$05,$CF,$FF,$FF
+lut_ShopAttributes:            ; title box at the top, gold box at its right
+  .BYTE $FF,$FF,$77,$55,$55,$AA,$AA,$AA
+  .BYTE $FF,$FF,$37,$05,$05,$CA,$FA,$FA
   .BYTE $FF,$FF,$33,$00,$00,$CC,$FF,$FF
   .BYTE $FF,$FF,$33,$00,$00,$CC,$FF,$FF
   .BYTE $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   .BYTE $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  .BYTE $FF,$FF,$FF,$FF,$AA,$AA,$AA,$AA
+  .BYTE $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
   .BYTE $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 
 
@@ -6745,7 +6773,9 @@ EnterItemMenu:
 
 ;; ResumeItemMenu is jumped to to refresh the item box (like after you use a key item and it disappears)
 ResumeItemMenu:
-    JSR DrawItemBox        ; Draw the item box
+    LDA #$09
+    JSR DrawMainItemBox    ; Draw the item box
+    FARJSR U_ItemList      ; what there is, and the first page
     PHP                    ; C will be set if there was no inventory -- push it to stack for use later
 
     LDA #$03
@@ -7443,9 +7473,9 @@ EnterStatusMenu:
 
     JSR ClearOAM            ; clear OAM
 
-    LDA #$58                ; set sprite coords to $58,$20
+    LDA #$40                ; set sprite coords to $40,$10
     STA spr_x
-    LDA #$20
+    LDA #$10
     STA spr_y
 
     LDA submenu_targ        ; get target character ID
@@ -7472,12 +7502,12 @@ EnterStatusMenu:
     JMP DrawBox                  ; then draw the box and return
 
  @lutStatusBoxes:             ; coords and dims for status menu boxes
-  .BYTE $01,$03,$08,$05       ; box containing character name                (top left)
-  .BYTE $09,$03,$0E,$05       ; box containing battle sprite and class name  (top center)
-  .BYTE $17,$03,$08,$05       ; box containing level                         (top right)
-  .BYTE $04,$08,$17,$07       ; box containing exp                           (center)
-  .BYTE $01,$0F,$0E,$0D       ; box containing base stats (str,int,etc)      (bottom left)
-  .BYTE $0F,$0F,$10,$0D       ; box containing sub stats (dmg,hit,absorb,etc)(bottom right)
+  .BYTE $01,$01,$06,$05       ; box containing character name                (top left)
+  .BYTE $07,$01,$11,$05       ; box containing battle sprite and class name  (top center)
+  .BYTE $18,$01,$07,$05       ; box containing level                         (top right)
+  .BYTE $04,$06,$17,$0A       ; box containing HP, MP, exp                   (center)
+  .BYTE $01,$10,$0B,$0D       ; box containing base stats (str,int,etc)      (bottom left)
+  .BYTE $0C,$10,$13,$0D       ; box containing sub stats (dmg,hit,absorb,etc)(bottom right)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7567,75 +7597,58 @@ MoveItemMenuCurs:
     CMP joy_prevdir           ; see if any bits have changed (button has been pressed/released)
     BEQ MoveItemMenuCurs_Exit ; if there was no change, there's nothing to do here, just exit
     STA joy_prevdir           ; write the new value back so that the joy changes are recorded
-    CMP #0                    ; see if a button is being pressed or released (since either would cause a transition)
-    BEQ MoveItemMenuCurs_Exit ; if 'joy' was zero... then buttons are released.. no buttons being pressed.. so just exit
+    LDX cursor
+    LSR A
+    BCS @Right
+    LSR A
+    BCS @Left
+    LSR A
+    BCS @Down
+    LSR A
+    BCC MoveItemMenuCurs_Exit
+      DEX                     ; up: to the end of the column from the first line
+      DEX
+      BPL @Done
+      LDX cursor_max
+      LDA cursor
+      EOR cursor_max
+      LSR A                   ; (C = clear if the last entry is in the other column)
+      BCS :+
+        DEX
+    : DEX
+      BPL @Done
+      BMI MoveItemMenuCurs_Exit
+  @Down:
+      INX
+      INX
+      CPX cursor_max
+      BCC @Done
+      LDA cursor
+      AND #1
+      TAX
+      JMP @Done
+  @Right:
+      INX
+      CPX cursor_max
+      BCC @Done
+      LDX #0
+      BEQ @Done
+  @Left:
+      DEX
+      BPL @Done
+      LDX cursor_max
+      DEX
+  @Done:
+    TXA
+    EOR cursor                ; is it on another page?
+    AND #$F0
+    STX cursor
+    BEQ :+
+      LDA #1
+      STA menustall
+      FARJSR U_DrawItemPage
+  : JMP CloseDescBox_Sfx  ; close the description box, play the menu move sound effect, and exit
 
-    CMP #$04            ; check the 'Down' bit
-    BCC @LeftOrRight    ;  if it's less than that... it's either Left or Right
-    BNE @Up             ;  if it's not equal to that... it must be Up
-                        ;  otherwise... it's Down
- @Down:
-    LDA cursor         ; to move down... get the cursor
-    CLC
-    ADC #$03           ; add 3 to it
-    CMP cursor_max     ; then if it's less than the max
-    BCC @Done          ; we're done
-    CMP #$03           ;   otherwise... if it's less than 3
-    BCC @Done          ;   we're also done  (I don't see how this could ever happen, though)
-                       ; otherwise we need to wrap to top of the column
- @DownWrap:
-    SEC                ; wrap to top of the column
-    SBC #$03           ;  by repeatedly subtracting 3
-    CMP #$03           ;  until the cursor is < 3
-    BCS @DownWrap      ; if >= 3, keep subtracting, otherwise...
-    BCC @Done          ; we're done (always branches)
-
-
- @Up:
-    LDA cursor         ; to move up...
-    SEC
-    SBC #$03           ; subtract 3 from the cursor
-    BPL @Done          ; if we're still above zero, we're done.  Otherwise...
-
-    LDA cursor         ; re-load the cursor into A
-    LDX cursor_max     ; and put the maximum in X
-    CPX #$03           ; if the max is less than 3
-    BCC @Done          ;  we're done (do nothing -- cursor can't move)
-
- @UpWrap:              ; to wrap to bottom of column...
-    CLC                ;  just repeatedly add 3
-    ADC #$03
-    CMP cursor_max
-    BCC @UpWrap        ;  until the cursor is greater than the maximum
-    SBC #$03           ; at which point, you subtract 3 to get it *just under* the maximum (but keeping it in its column)
-    JMP @Done          ; then we're done
-
-
- @LeftOrRight:
-    CMP #$01           ; check to see if they pressed Right instead of Left
-    BNE @Left          ; if they didn't... jump to Left
-                       ; otherwise... they must've pressed right
- @Right:
-    LDA cursor         ; to move right... just add 1 to the cursor
-    CLC
-    ADC #$01
-    CMP cursor_max     ; if the cursor is < max...
-    BCC @Done          ;  then we're done
-    LDA #0             ; otherwise wrap the cursor to zero
-    BEQ @Done          ;  (always branches)
-
- @Left:
-    LDA cursor         ; to move left... subtract 1 from the cursor
-    SEC
-    SBC #$01
-    BPL @Done          ; still >= 0, we're done
-    LDA cursor_max     ; otherwise, wrap to max-1
-    SEC
-    SBC #$01
-
- @Done:
-    STA cursor            ; write the new cursor value
-    JMP CloseDescBox_Sfx  ; close the description box, play the menu move sound effect, and exit
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -8050,7 +8063,7 @@ DrawMainMenuCursor:
     LDY cursor                    ; get current cursor selection
     LDA lut_MainMenuCursor_Y, Y   ;  use cursor as an index to get the desired Y coord
     STA spr_y                     ;  write the Y coord
-    LDA #$10                      ; X coord for main menu cursor is always $10
+    LDA #$08                      ; X coord for main menu cursor is always $08
     STA spr_x
     JMP DrawCursor                ; draw it!  and exit
 
@@ -8063,16 +8076,24 @@ DrawMainMenuCursor:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawItemMenuCursor:
-    LDA cursor                   ; get current cursor and double it (loading X,Y pair)
+    LDA cursor                  ; two columns, 8 lines
+    LSR A
+    PHP
+    AND #$07
     ASL A
-    TAX                          ;  put it in X
-
-    LDA lut_ItemMenuCursor, X    ; load X,Y pair into spr_x and spr_y
-    STA spr_x
-    LDA lut_ItemMenuCursor+1, X
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC #$30
     STA spr_y
+    LDA #$00
+    PLP
+    BCC :+
+      LDA #$78
+  : STA spr_x
+    JMP DrawCursor
 
-    JMP DrawCursor               ; then draw the cursor
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8090,15 +8111,6 @@ lut_MainMenuSubCursor:
 lut_MainMenuCursor_Y:           ; Y coord only... X coord is hardcoded
   .BYTE   $90,$A0,$B0,$C0,$D0
 
-lut_ItemMenuCursor:
-  .BYTE   $10,$30,   $58,$30,   $A0,$30
-  .BYTE   $10,$40,   $58,$40,   $A0,$40
-  .BYTE   $10,$50,   $58,$50,   $A0,$50
-  .BYTE   $10,$60,   $58,$60,   $A0,$60
-  .BYTE   $10,$70,   $58,$70,   $A0,$70
-  .BYTE   $10,$80,   $58,$80,   $A0,$80
-  .BYTE   $10,$90,   $58,$90,   $A0,$90
-  .BYTE   $10,$A0,   $58,$A0,   $A0,$A0
 
 
 
@@ -8109,31 +8121,21 @@ lut_ItemMenuCursor:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawMagicMenuCursor:
-    LDA cursor            ; get the cursor
-    STA tmp               ; back it up (dumb -- since we can just look at 'cursor' any time >_>)
-
-    AND #$03              ; mask out the low bits (column)
-    ASL A                 ;   *2
-    STA tmp+1             ;  store in tmp+1
-    CLC
-    ADC tmp+1             ; add it again (*4)
-    ADC tmp+1             ; and again (*6)
-    ASL A
-    ASL A
-    ASL A                 ; then multiply by 8 (*48)
-    CLC
-    ADC #$50              ; and add $50  (col*48 + $50)
-    STA spr_x             ; this is our X coord for the cursor
-
-    LDA tmp               ; get the cursor (row*4)
+    LDA cursor            ; column * 9 + 2
+    AND #$03
+    TAX
+    LDA @Column, X
+    STA spr_x
+    LDA cursor            ; get the cursor (row*4)
     ASL A                 ; multiply by 4  (*16)
     ASL A
     AND #$F0              ; mask to remove the column bits (now a clean *16)
     CLC
     ADC #$28              ; add $28  (row*16 + $28)
     STA spr_y             ; htis is our Y coord
-
     JMP DrawCursor        ; Draw it!  and exit
+  @Column: .BYTE 2*8, 11*8, 20*8, 20*8
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8335,7 +8337,7 @@ DrawMainMenuOptionBox:
     STA text_ptr+1
     JMP DrawMenuComplexString
   @Options:
-    .byte " ITEM", 1, " MAGIC", 1, " EQUIP", 1, " ", $CA,$CB,$CC,$CD,$CE, 0     ; (" STATUS")
+    .byte "Items", 1, "Magic", 1, "Equip", 1, "Status", 0
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8591,7 +8593,7 @@ DrawMainMenuCharBoxBody:
     STA str_buf+1  ; draw stat 0 (Name)
     LDA #$01       ; double line break
     STA str_buf+2
-    LDA #$C6       ; special 'L' character for the level
+    LDA #$95       ; 'L' for the level
     STA str_buf+3
     LDA str_buf    ; fetch 'draw stat' code
     STA str_buf+4  ;   and put it here as well

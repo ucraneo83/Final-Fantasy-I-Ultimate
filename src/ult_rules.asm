@@ -10,7 +10,7 @@
 
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
 .export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
-.export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleItems, U_DrawBattleMagic
+.export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
 
 .import BattleRNG_L, ItemName, FarJsr
@@ -1519,6 +1519,21 @@ U_ItemSpell:
 U_BattleItems:
     LDA #0
     STA u_count
+    STA u_kind
+    LDA #3
+    STA u_pgmask
+    LDX #0                      ; the potions that nobody has asked for yet
+    LDA btl_potion_heal
+    BEQ :+
+      LDA #item_heal-items
+      STA u_list, X
+      INX
+  : LDA btl_potion_pure
+    BEQ :+
+      LDA #item_pure-items
+      STA u_list, X
+      INX
+  : STX u_count
     LDA btlcmd_curchar
     JSR CharIndex
     LDA ch_weapons, X
@@ -1600,155 +1615,132 @@ RowPtr:
     STY $89
     RTS
 
-;;  U_DrawBattleItems: page u_page of u_list
-U_DrawBattleItems:
-    JSR OpenBox
-    LDA #0
-    STA u_row
-  @Row:
-    JSR RowPtr
-    LDY #$21                    ; two columns, on the lower line of the row
-    LDA #0
-    JSR @Name
-    LDY #$2C
-    LDA #4
-    JSR @Name
-    INC u_row
-    LDA u_row
-    CMP #4
-    BNE @Row
-    LDA u_count                 ; more than 8: "1/2"
-    CMP #9
-    BCC :+
-      LDA #0
-      STA u_row
-      JSR RowPtr
-      LDY #$12
-      LDA u_page
-      CLC
-      ADC #$81
-      STA ($88), Y
-      INY
-      LDA #$7A
-      STA ($88), Y
-      INY
-      LDA #$82
-      STA ($88), Y
-  : JMP ShowBox
-
-  @Name:
-    STY u_col
-    CLC
-    ADC u_row
-    LDX u_page
+;;  U_BattleMagicList: u_list = where the character's spells are in the list (0-31)
+U_BattleMagicList:
+    LDA #$80
+    STA u_kind
+    LDA #7
+    STA u_pgmask
+    LDA btlcmd_curchar
+    JSR CharIndex
+    LDY #0
+    STY u_t
+  @Loop:
+    LDA ch_spells, X
     BEQ :+
-      ADC #8
-  : TAX
-    CPX u_count
-    BCS :++
-    LDA u_list, X
-    JSR ItemName
-    LDX #0
-    LDY u_col
-  : LDA u_name, X
-    STA ($88), Y
-    INY
-    INX
-    CPX #8
-    BNE :-
-  : RTS
+      LDA u_t
+      STA u_list, Y
+      INY
+  : INX
+    INC u_t
+    LDA u_t
+    CMP #32
+    BNE @Loop
+    STY u_count
+    RTS
 
-;;  U_DrawBattleMagic: page $6AF8 (levels 1-4 or 5-8) of the character's
-;;  spells: the names, and under each one its MP, or -- if the level is too low
-U_DrawBattleMagic:
+;;  U_DrawBattleList: page u_page of u_list. Each entry has two lines.
+;;    Items: the name and how many, below it the spell that gear casts.
+;;    Spells, in two columns: the name, below it the MP, or -- if the level is too low.
+U_DrawBattleList:
     JSR OpenBox
     LDA btlcmd_curchar
     JSR CharIndex
     STX u_char
-    LDA $6AF8
-    ASL A
-    ASL A
-    STA u_slot                  ; the spell level (0-7) of the row
+
+    LDX u_pgmask                ; the first entry of the page
+    INX
+    STX u_t+1
+    LDA #0
+    LDX u_page
+    BEQ :++
+  : CLC
+    ADC u_t+1
+    DEX
+    BNE :-
+  : STA u_idx
+    LDA #0
+    STA u_col
+  @Column:
     LDA #0
     STA u_row
-  @Row:
-    JSR RowPtr
-    LDY #0
-    LDA #$95                    ; L
-    STA ($88), Y
-    INY
-    LDA u_slot
-    CLC
-    ADC #$81
-    STA ($88), Y
-    LDY #3
-    STY u_col
-    LDA u_slot
-    ASL A
-    ASL A
-    ORA u_char
-    TAX
-  @Spell:
-    STX u_idx
-    LDA ch_spells, X            ; (1-64 in battle)
-    BEQ @NextSpell
-      CLC
-      ADC #MG_START-1
-      JSR ItemName
-      LDY u_col
-      LDX #0
-    : LDA u_name, X
-      STA ($88), Y
-      INY
-      INX
-      CPX #4
-      BNE :-
-      LDX u_idx
-      LDY ch_spells, X
-      DEY
-      TYA
-      LDX u_char
-      JSR SpellCost
-      LDA u_col
-      CLC
-      ADC #$21
-      TAY
-      LDA u_dig+1
-      STA ($88), Y
-      INY
-      LDA u_dig+2
-      STA ($88), Y
-  @NextSpell:
+  @Entry:
     LDX u_idx
-    INX
-    LDA u_col
-    CLC
-    ADC #5
-    STA u_col
-    CMP #18
-    BNE @Spell
-    INC u_slot
+    CPX u_count
+    BCS @Frame
+    JSR RowPtr
+    LDX u_idx
+    LDA u_list, X
+    BIT u_kind
+    BMI @Spell
+      JSR @Item
+      JMP @Next
+  @Spell:
+      JSR @OneSpell
+  @Next:
+    INC u_idx
     INC u_row
     LDA u_row
     CMP #4
-    BNE @Row
+    BNE @Entry
+    LDA u_kind
+    BPL @Frame
+    LDA u_col
+    BNE @Frame
+    LDA #11
+    STA u_col
+    BNE @Column
 
-    LDA #0                      ; the MP at the right
-    STA u_row
-    JSR RowPtr
-    LDY #$13
-    LDA #$96                    ; MP
-    STA ($88), Y
-    INY
-    LDA #$99
-    STA ($88), Y
+  @Frame:                       ; on the upper edge: the page, and the MP
+    LDX #3
+    LDY #1
+    JSR GetBattleMessagePtr
+    STX $88
+    STY $89
+    LDA u_count                 ; "1/2"
+    LDX #0
+  : INX
+    CLC
+    SBC u_pgmask                ; (C is clear: one more than the mask)
+    BEQ :+
+    BCS :-
+  : CPX #2
+    BCC @MP
+      LDA u_page
+      CLC
+      ADC #$81
+      LDY #1
+      STA ($88), Y
+      LDA #$7A
+      INY
+      STA ($88), Y
+      TXA
+      ORA #$80
+      INY
+      STA ($88), Y
+      LDA #$FF
+      INY
+      STA ($88), Y
+      LDY #0
+      STA ($88), Y
+  @MP:
+    BIT u_kind
+    BPL @Show
     LDX u_char
     LDA ch_curmp16, X
     LDY ch_curmp16+1, X
     STY u_t
     LDX u_t
     JSR U_Dec3
-    LDY #$32
+    LDX #0
+    LDY #12
+  : LDA @MPText, X
+    STA ($88), Y
+    INY
+    INX
+    CPX #8
+    BNE :-
+    LDY #16
     LDX #0
   : LDA u_dig, X
     STA ($88), Y
@@ -1756,7 +1748,81 @@ U_DrawBattleMagic:
     INX
     CPX #3
     BNE :-
+  @Show:
     JMP ShowBox
+
+  @MPText: .byte $FF,$96,$99,$FF,$FF,$FF,$FF,$FF
+
+  @Item:                        ; item A
+    STA u_itemid
+    JSR ItemName
+    LDY #1
+    JSR @PutName
+    LDX u_itemid
+    CPX #TCITYPE_WEPSTART
+    BCS @Gear
+      LDA btl_potion_heal-(item_heal-items), X
+      LDX #0
+      JSR U_Dec3
+      LDY #18
+      LDA u_dig+1
+      STA ($88), Y
+      INY
+      LDA u_dig+2
+      STA ($88), Y
+      RTS
+  @Gear:
+    LDA u_itemid
+    JSR U_ItemSpell
+    CLC
+    ADC #MG_START-1
+    JSR ItemName
+    LDY #$23
+    BNE @PutName
+
+  @OneSpell:                    ; spell at place A
+    CLC
+    ADC u_char
+    TAX
+    LDA ch_spells, X            ; (1-64 in battle)
+    STA u_slot
+    CLC
+    ADC #MG_START-1
+    JSR ItemName
+    LDY u_col
+    INY
+    JSR @PutName
+    LDX u_slot
+    DEX
+    TXA
+    LDX u_char
+    JSR SpellCost
+    LDA u_col
+    CLC
+    ADC #$23
+    TAY
+    LDA u_dig+1
+    STA ($88), Y
+    INY
+    LDA u_dig+2
+    STA ($88), Y
+    RTS
+
+  @PutName:                     ; u_name at column Y of the row (without the spaces after it)
+    LDX #0
+  : LDA u_name, X
+    CMP #$FF
+    BNE :+
+      LDA u_name+1, X
+      CMP #$FF
+      BEQ :++
+      LDA #$FF
+  : STA ($88), Y
+    INY
+    INX
+    CPX #NAME_LEN-1
+    BNE :--
+  : RTS
 
 ;;  SpellCost: u_dig+1, +2 = the MP of spell A, or "--" if character X is not
 ;;  ready for it.  X kept
