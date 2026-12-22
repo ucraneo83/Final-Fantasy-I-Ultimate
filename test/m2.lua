@@ -1,0 +1,20 @@
+-- Mesen: the new menus, a shop and a battle round (pictures to look at)
+local T = dofile(os.getenv("FF1T").."/lib.lua")
+T.run(function()
+  T.continue()
+  T.press("start"); T.wait(80); T.shot("main")
+  T.press("down"); T.press("a"); T.wait(20); T.press("right"); T.press("a"); T.wait(80); T.shot("magic")
+  T.press("b"); T.wait(80)
+  T.press("down"); T.press("down"); T.press("a"); T.wait(20); T.press("a"); T.wait(150); T.press("a"); T.wait(120); T.shot("equip")
+  T.press("b"); T.wait(120); T.press("b"); T.wait(80); T.press("b"); T.wait(80)
+  T.w(0x51, 1); T.w(0x50, 1); T.wait(200); T.shot("shop")
+  T.press("down"); T.press("a"); T.wait(160); T.shot("sell")
+  T.press("b"); T.wait(80); T.press("b"); T.wait(200)
+  T.w(0x6A, 0x1C); T.w(0x45, 0x40); T.wait(480)
+  T.press("down"); T.wait(10); T.press("a"); T.wait(80); T.shot("bmagic")
+  T.press("b"); T.wait(80)
+  for i = 1, 3 do T.press("down"); T.wait(10) end
+  T.press("a"); T.wait(80); T.shot("bitem"); T.press("b"); T.wait(80)
+  for i = 1, 8 do T.press("a"); T.wait(40) end
+  for i = 1, 5 do T.wait(60); T.shot("round"..i) end
+end)

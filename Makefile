@@ -1,4 +1,4 @@
-# FF1 Ultimate. make ROM=<your Final Fantasy (USA).nes>
+# FF1 Ultimate. make ROM=<your Final Fantasy (USA).nes> GBA=<your Dawn of Souls (USA).gba>
 ROM ?= $(HOME)/ff1-roms/ff1.nes
 GBA ?= $(HOME)/ff1-roms/ff12dos.gba
 O := build/u
@@ -10,7 +10,10 @@ all: rom/ff1-ult.nes
 src/bin/.done: tools/rip.py $(ROM)
 	python3 -I tools/rip.py "$(ROM)" src/bin && touch $@
 
-$(O)/%.o: src/%.asm $(wildcard src/*.inc) src/bin/.done $(GEN)
+src/gba/.done: tools/dos_data.py $(ROM) $(GBA)
+	python3 -I tools/dos_data.py "$(ROM)" "$(GBA)" src/gba && touch $@
+
+$(O)/%.o: src/%.asm $(wildcard src/*.inc) src/bin/.done src/gba/.done
 	@mkdir -p $(O)
 	cd src && ca65 -g -l ../$(O)/$*.lst $*.asm -o ../$@
 

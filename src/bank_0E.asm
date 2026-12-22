@@ -1,6 +1,7 @@
 .include "variables.inc"
 .include "macros.inc"
 .include "Constants.inc"
+.include "text.inc"
 
 .export PrintNumber_2Digit, PrintPrice, PrintCharStat, PrintGold
 .export TalkToObject, EnterLineupMenu, NewGamePartyGeneration
@@ -10,13 +11,15 @@
 .import lut_IntroStoryText
 
 .import DoOverworld, PlaySFX_Error, DrawImageRect, AddGPToParty, DrawComplexString
-.import ClearOAM, DrawPalette, FindEmptyWeaponSlot, CallMusicPlay, UpdateJoy
+.import ClearOAM, DrawPalette, CallMusicPlay, UpdateJoy
 
-.import DrawEquipMenuStrings, DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox, ReadjustEquipStats
-.import SortEquipmentList, UnadjustEquipStats, LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
+.import DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
+.import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
 .import FarJsr
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu
+.export ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
 
@@ -173,14 +176,17 @@ PrintCharStat:
     BCC @ExpToNext   ; see if ID is < #$2C (should never happen)
 
     ;;; code reaches here if the ID is between $2C-3B  (prints MP... cur or max)
-      SEC
-      SBC #$0C         ; subtract #$C  ($20-2F -- index + $20)
-      CLC
-      ADC char_index   ; add character index
-      TAX
-      LDA ch_mp-$20, X ; get MP  (need to subtract $20 because index is +$20)
-      STA tmp          ;  and print it as 1 Digit
-      JMP PrintNumber_1Digit
+    SEC
+    SBC #$2C                ; $2C = current MP, $2D = maximum MP
+    ASL A
+    CLC
+    ADC char_index          ; add character index
+    TAX
+    LDA ch_curmp16, X
+    STA tmp
+    LDA ch_curmp16+1, X
+    STA tmp+1
+    JMP PrintNumber_3Digit
 
 
 @CodeAbove3B:
@@ -1233,11 +1239,7 @@ Talk_Smith:
       RTS
 
   @HaveAdamant:             ; otherwise, make the sword!
-    JSR FindEmptyWeaponSlot ; find an empty slot
-    BCS @WontFit            ; if no empty slot, sword won't fit
-
-     LDA #WPNID_XCALBUR     ; put the XCalbur in the previously found slot
-     STA ch_stats, X
+    INC items + TCITYPE_WEPSTART + WPNID_XCALBUR - 1   ; the Xcalbur goes to the bag
      LDY #OBJID_SMITH       ; set Smith's event flag to mark that we made the sword
      JSR SetGameEventFlag
      DEC item_adamant       ; take the Adamant away from the party
@@ -1245,9 +1247,7 @@ Talk_Smith:
      LDA tmp+2              ; and print [2]
      RTS
 
-  @WontFit:                 ; if XCalbur won't fit in the inventory...
-    LDA #DLGID_DONTBEGREEDY ; print "Don't be Greedy" text (note:  hardcoded)
-    RTS
+
 
   ;; Matoya (witch with the herb) [$9398 :: 0x393A8]
   ;;  [1] if prince is asleep and you don't have the crystal
@@ -1764,7 +1764,15 @@ DoClassChange:
     ADC #6
     STA ch_class+(3<<6)
 
-    INC dlgflg_reentermap  ; set flag to indicate map needs reentering 
+    LDX #0
+  : FARJSR U_Recalc             ; attack, defense... follow the class
+    TXA
+    CLC
+    ADC #$40
+    TAX
+    BCC :-
+
+    INC dlgflg_reentermap       ; set flag to indicate map needs reentering
     RTS                    ;   in order to reload party's mapman graphic
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -4063,20 +4071,17 @@ EnterShop_Equip:
       JMP EquipShop_Loop        ; keep looping
 
   @CanAfford:
-    LDA #$11
-    JSR DrawShopDialogueBox      ; "who will you give it to" dialogue"
-    JSR ShopLoop_CharNames       ; have the player select a character
-    BCS EquipShop_Loop           ; if they press B, jump back to loop
-
-    JSR EquipShop_GiveItemToChar ; give the item to the character
-    BCC @FinalizePurchase        ; if they had room, finalize the purchase
-
-      LDA #$0C                   ; otherwise (no room)
-      JSR DrawShopDialogueBox    ; "You don't have room" dialogue
-      JMP EquipShop_Loop         ; jump back to loop
+    LDX shop_curitem                ; everything goes to the bag
+    LDA items, X
+    CMP #99
+    BCC @FinalizePurchase
+      LDA #$0C
+      JSR DrawShopDialogueBox       ; "You can't carry anymore"
+      JMP EquipShop_Loop
 
   @FinalizePurchase:
-    JSR ShopPayPrice             ; subtract the GP
+    INC items, X
+    JSR ShopPayPrice                ; subtract the GP
     LDA #$13
     JSR DrawShopDialogueBox      ; "Thank you, what else?" dialogue
     JMP EquipShop_Loop           ; jump back to loop
@@ -4092,61 +4097,52 @@ EnterShop_Equip:
                                  ;  is that big
 
   @Sell:
-    LDA #$14
-    JSR DrawShopDialogueBox      ; "Whose item do you want to sell" dialogue
-    JSR ShopLoop_CharNames       ; have the player select a character
-    BCS @_Loop                   ; if they pressed B, jump back to loop
-
-    JSR EquipMenu_BuildSellBox   ; fill the item box with this character's equipment
-    BCC @ItemsForSale            ; if there are items for sale... proceed.  otherwise....
-
+    LDA #0
+    STA u_page
+  @SellPage:
+    JSR ShopSellPage                ; the weapons or armor of the bag, 5 at a time
+    BCC @ItemsForSale
       LDA #$1E
-      JSR DrawShopDialogueBox    ; "you have nothing to sell" dialogue
-      JMP EquipShop_Loop         ; jump back to loop
+      JSR DrawShopDialogueBox       ; "you have nothing to sell" dialogue
+      JMP EquipShop_Loop
 
   @ItemsForSale:
-    JSR ShopSelectBuyItem        ; have the user select an item to sell
-    BCS @_Loop                   ; if they pressed B, jump back to the loop
+    LDA #$15
+    JSR DrawShopDialogueBox         ; "Which one?"
+    JSR ShopSelectSellItem          ; have the user select an item to sell
+    BCS @_Loop                      ; if they pressed B, jump back to the loop
+    LDA u_row
+    BEQ @Selected                   ; the cursor left the page: show the next one
+      CLC
+      ADC u_page
+      BPL :+
+        LDA u_pend
+        SEC
+        SBC #1
+    : CMP u_pend
+      BCC :+
+        LDA #0
+    : STA u_page
+      JMP @SellPage
 
-    JSR DrawShopSellItemConfirm  ; draw the sell confirmation dialogue
-    JSR ShopLoop_YesNo           ; give them the yes/no option
-    BCS @_Cancel                 ; if they pressed B, canecl
+  @Selected:
+    JSR DrawShopSellItemConfirm     ; draw the sell confirmation dialogue
+    JSR ShopLoop_YesNo              ; give them the yes/no option
+    BCS @_Cancel                    ; if they pressed B, canecl
     LDA cursor
-    BNE @_Cancel                 ; if they selected "No", cancel
+    BNE @_Cancel                    ; if they selected "No", cancel
 
-    LDA shop_type                ; push shop_type to stack to back it up
-    PHA                          ;  (this is because it shares space with equipoffset)
-
-    ASL A                        ; multiply shop type by 4
-    ASL A                        ; (0=weapon, 4=armor)
-    ORA #ch_weapons-ch_stats     ; OR that with weapon offset to get weapon or armor offset
-    STA equipoffset              ; and put that in equipoffset
-
-      ;  Need to do all this work here so that stats are adjusted if you're
-      ;  selling an item that is currently equipped
-
-      JSR UnadjustEquipStats       ; unadjust equipment stats
-
-      LDX shop_charindex           ; erase the item from char's inventory
-      LDA #0
-      STA ch_stats, X
-
-      JSR SortEquipmentList        ; sort the equipment list
-      JSR ReadjustEquipStats       ; and readjust stats.
-
-    PLA                    ; pull backed up shop type
-    STA shop_type          ; and restore it
-
-    LDA shop_curprice      ; copy 3 bytes of sale price to tmp
+    LDX shop_curitem
+    DEC items, X
+    LDA shop_curprice               ; copy 3 bytes of sale price to tmp
     STA tmp
     LDA shop_curprice+1
     STA tmp+1
     LDA #0
     STA tmp+2
-
-    JSR AddGPToParty       ; give that money to the party
-    JSR DrawShopGoldBox    ; redraw the gold box to reflect changes
-    JMP EquipShop_Loop     ; and jump back to loop
+    JSR AddGPToParty                ; give that money to the party
+    JSR DrawShopGoldBox             ; redraw the gold box to reflect changes
+    JMP @SellPage                   ; and show what is left
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -4462,103 +4458,6 @@ EnterShop_Clinic:
     BEQ @ExitLoop              ; and loop (keep doing frames) until either A or B pressed
 
     RTS                        ; then exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  EquipShop_GiveItemToChar  [$A61D :: 0x3A62D]
-;;
-;;    Finds whether or not a character has room in his inventory
-;;  for the given weapon/armor.  If he does, the item is placed in
-;;  his inventory.
-;;
-;;  IN:     cursor = char ID (0-3) of target character
-;;       shop_type = 0 for weapon shop, 1 for armor shop
-;;    shop_curitem = item ID of the weapon/armor
-;;
-;;  OUT:         C = clear if character had room
-;;                     set if he didn't
-;;               * = item is placed in char's inventory if he has room
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-EquipShop_GiveItemToChar:
-    LDA cursor          ; get the char ID
-    ROR A
-    ROR A
-    ROR A
-    AND #$C0            ; shift and mask to get the char index
-    STA shop_charindex  ; and record
-
-    LDX shop_type       ; see if this is weapon or armor, and
-    BNE @CheckArmor     ;  fork appropriately
-
-  @CheckWeapons:
-    LDY #ch_weapons - ch_stats   ; Y is index to empty slot
-    LDX shop_charindex           ; X is char index
-
-    LDA ch_weapons, X       ; check every weapon slot until
-    BEQ @FoundWeaponSlot    ; we find an empty one
-    INY                     ; INY to keep track of which slot
-    LDA ch_weapons+1, X
-    BEQ @FoundWeaponSlot
-    INY
-    LDA ch_weapons+2, X
-    BEQ @FoundWeaponSlot
-    INY
-    LDA ch_weapons+3, X
-    BEQ @FoundWeaponSlot
-
-    SEC                     ; if no empty slot, SEC to indicate so
-    RTS                     ; and exit
-
-  @CheckArmor:
-    LDY #ch_armor - ch_stats  ; exactly the same as CheckWeapons
-    LDX shop_charindex        ; only check ch_armor instead
-
-    LDA ch_armor, X
-    BEQ @FoundArmorSlot       ; and jump to a different "found" fork
-    INY
-    LDA ch_armor+1, X
-    BEQ @FoundArmorSlot
-    INY
-    LDA ch_armor+2, X
-    BEQ @FoundArmorSlot
-    INY
-    LDA ch_armor+3, X
-    BEQ @FoundArmorSlot
-
-    SEC
-    RTS
-
-  @FoundWeaponSlot:
-    TYA                   ; put index to empty slot in A
-    CLC
-    ADC shop_charindex    ; add to that the char index
-    TAX                   ; and put in X
-
-    LDA shop_curitem      ; get the item ID
-    SEC
-    SBC #$1C-1            ; subtract to convert to weapon IDs
-
-    STA ch_stats, X       ; write this weapon ID to char's equipment list
-    CLC                   ; CLC to indicate success
-    RTS                   ; and exit!
-
-  @FoundArmorSlot:
-    TYA                   ; exactly the same as FoundWeaponSlot
-    CLC
-    ADC shop_charindex
-    TAX
-
-    LDA shop_curitem
-    SEC
-    SBC #$44-1            ; only subtract to get the armor ID
-
-    STA ch_stats, X
-    CLC
-    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -4915,88 +4814,117 @@ DrawShopGoldBox:
     JMP DrawShopString         ; then exit
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  EquipMenu_BuildSellBox  [$A806 :: 0x3A816]
+;;  ShopSellPage  (Ultimate)
 ;;
-;;     This routine fills the item box with a character's weapon or armor
-;;  list.
-;;
-;;     This routine is totally stupid.  It only works if the character's equipment
-;;  list is sorted (it stops as soon as it sees an empty slot).  Hence all the annoying
-;;  automatic sorting in the equip menus and shops.
-;;
-;;     So yeah -- this routine is dumb.  But I suppose it works...
-;;
-;;  IN:      cursor = char ID (0-3) whose items we want to sell
-;;        shop_type = 0 for weapon, 1 for armor
-;;
-;;  OUT:   item_box = filled with items for sale.  Null terminated
-;;                C = set if no items available to sell
-;;                      clear if at least 1 item
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;    item_box = page u_page of the weapons or armor in the bag, u_pend = the
+;;  number of pages.  C set if there is nothing.
 
-EquipMenu_BuildSellBox:
-    LDA #0               ; zero Y (why not LDY?)  Y will count the number of 
-    TAY                  ;  items this char has to sell, and be the item_box index
+ShopSellPage:
+    LDY #0
+    LDX #TCITYPE_WEPSTART
+    LDA #TCITYPE_ARMSTART
+    STA u_cur
+    LDA shop_type
+    BEQ @Loop
+      LDX #TCITYPE_ARMSTART
+      LDA #TCITYPE_GPSTART
+      STA u_cur
+  @Loop:
+    LDA items, X
+    BEQ :+
+      TXA
+      STA u_list, Y
+      INY
+  : INX
+    CPX u_cur
+    BNE @Loop
+    STY u_count
+    CPY #1
+    BCS :+
+      SEC
+      RTS
 
-    LDA cursor           ; get the selected char ID
-    ROR A
-    ROR A
-    ROR A
-    AND #$C0             ; shift and mask to get char index
-
-    LDX shop_type        ; check shop type, an fork appropriately
-    BNE @Armor
-
-  @Weapons:
+  : LDX #0                          ; pages
+    TYA
+    SEC
+  : INX
+    SBC #5
+    BEQ :+
+    BCS :-
+  : STX u_pend
+    CPX u_page
+    BEQ :+
+    BCS :++
+  : DEX                             ; (the last page has just become empty)
+    STX u_page
+  : LDA u_page
+    ASL A
+    ASL A
     CLC
-    ADC #ch_weapons - ch_stats  ; add weapon offset to char index
-    STA shop_charindex          ; record
-    TAX                         ;   and put in X for indexing
-
-  @WeaponLoop:
-    LDA ch_stats, X      ; get the weapon ID in this slot
-    BEQ @LoopBreak       ; if slot is empty break out of loop
-    AND #$7F             ;  otherwise, mask to remove equipped bit
-    CLC
-    ADC #$1C-1           ; add to convert to an Item ID
-    STA item_box, Y      ; put it in the item_box
-    INY
-    INX                  ; inc both source and dest indeces
-    CPY #$04             ; keep looping until we check all 4 slots
-    BCC @WeaponLoop
-
-  @LoopBreak:
-    CPY #0               ; check to see if the char had any items
-    BNE :+
-      SEC                ; if they didn't... SEC to indicate so
-      RTS                ;  and exit
-
-:   LDA #0
-    STA item_box, Y      ; otherwise, slap a null terminator at the end
-    CLC                  ; CLC to indicate items are for sale
-    RTS                  ; and exit
-
-  @Armor:                      ; Same as above @Weapons block
-    CLC
-    ADC #ch_armor - ch_stats   ; except we check armor instead of weapons
-    STA shop_charindex
+    ADC u_page
     TAX
-
-  @ArmorLoop:
-    LDA ch_stats, X
-    BEQ @LoopBreak
-    AND #$7F
-    CLC
-    ADC #$44-1           ; convert from armor ID to item ID
-    STA item_box, Y
-    INY
+    LDY #0
+  @Copy:
+    LDA #0
+    CPX u_count
+    BCS :+
+      LDA u_list, X
+  : STA item_box, Y
     INX
-    CPY #$04
-    BCS @LoopBreak
-    BCC @ArmorLoop
+    INY
+    CPY #5
+    BNE @Copy
+    LDA #0
+    STA item_box+5
+    CLC
+    RTS
+
+;;  ShopSelectSellItem: the player selects one of item_box; the number of each is
+;;  shown.  C set if B was pressed; u_row = 1 or FF if the cursor left the page
+
+ShopSelectSellItem:
+    LDA #0
+    STA cursor_max
+    TAY
+  @Loop:
+    LDX cursor_max
+    LDA item_box, X
+    BEQ @Done
+    STA str_buf+$11, Y              ; <item name> (line) "  x12" (line)
+    TAX
+    LDA #$02
+    STA str_buf+$10, Y
+    LDA #$01
+    STA str_buf+$12, Y
+    STA str_buf+$17, Y
+    LDA #$FF
+    STA str_buf+$13, Y
+    LDA #$BB                        ; x
+    STA str_buf+$14, Y
+    LDA items, X
+    LDX #$80-1
+    SEC
+  : INX
+    SBC #10
+    BCS :-
+    ADC #$80+10
+    STA str_buf+$16, Y
+    TXA
+    STA str_buf+$15, Y
+    TYA
+    CLC
+    ADC #8
+    TAY
+    INC cursor_max
+    LDA cursor_max
+    CMP #5
+    BCC @Loop
+  @Done:
+    LDA #1
+    STA u_idx                       ; (the cursor may leave the page)
+    JMP ShopSelect_Show
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5056,6 +4984,9 @@ ShopSelectBuyItem:
     BCC @Loop            ; if we haven't reached 5 items yet, keep looping
 
   @Done:
+    LDA #0
+    STA u_idx
+  ShopSelect_Show:
     LDA #0
     STA str_buf+$10, Y     ; slap a null terminator at the end of our string
 
@@ -5201,6 +5132,8 @@ ShopLoop_CharNames:
 
 
 CommonShopLoop_Cmd:
+    LDA #0
+    STA u_idx                   ; (no pages)
     LDA #<lut_ShopCurs_Cmd     ; get the pointer to the desired cursor position LUT
     STA text_ptr               ;  put the pointer in (text_ptr).  Yes, I know... 
     LDA #>lut_ShopCurs_Cmd     ;  it's not really text.
@@ -5217,6 +5150,8 @@ CommonShopLoop_List:
       ;   with a pointer to a LUT containing the cursor positions.
 
  _CommonShopLoop_Main:
+    LDA #0
+    STA u_row
     LDA #0
     STA cursor           ; reset the cursor to zero
 
@@ -5261,7 +5196,9 @@ CommonShopLoop_List:
     DEC cursor           ; if up pressed, decrement the cursor by 1
     BPL @Loop            ; if it hasn't gone below zero, that's all -- continue loop
 
-    LDA cursor_max       ; otherwise (below zero), wrap to cursor_max-1
+    LDA #$FF                    ; the page before, if there are pages
+    JSR CommonShopLoop_Page
+    LDA cursor_max              ; otherwise (below zero), wrap to cursor_max-1
     SEC
     SBC #$01
     JMP @MoveDone        ; desired cursor is in A, jump ahead to @MoveDone to write it back
@@ -5273,6 +5210,8 @@ CommonShopLoop_List:
     CMP cursor_max       ; check to see if we've gone over the cursor max
     BCC @MoveDone        ; if not, jump ahead to @MoveDone
 
+    LDA #1                      ; the next page, if there are pages
+    JSR CommonShopLoop_Page
     LDA #0               ; if yes, wrap cursor to zero
 
   @MoveDone:             ; code reaches here when A is to be the new cursor position
@@ -5294,6 +5233,21 @@ CommonShopLoop_List:
   @A_Pressed:            ; if A pressed...
     CLC                  ; CLC to indicate player pressed A
     BCC @ButtonDone      ;  and jump to @ButtonDone (always branches)
+
+CommonShopLoop_Page:            ; if the list has more pages: leave with C clear, u_row = A
+    LDX u_idx
+    BEQ :+
+    LDX u_pend
+    CPX #2
+    BCC :+
+      STA u_row
+      PLA                       ; (drops its own return address)
+      PLA
+      LDA #0
+      STA joy_a
+      STA joy_b
+      CLC
+  : RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5659,13 +5613,9 @@ DrawInnClinicConfirm:
 
 
 DrawShopSellItemConfirm:
-    LDA cursor               ; put the cursor (selected item) in X
-    TAX
-    CLC
-    ADC shop_charindex       ; and add it to our char index
-    STA shop_charindex       ;  so char index points directly to the item being sold
-
-    LDA item_box, X          ; get the item ID from the item box (stupid)
+    LDX cursor
+    LDA item_box, X             ; the item being sold
+    STA shop_curitem
     PHA                      ; push it (stupid)
     LDA #$0E
     JSR DrawShopDialogueBox  ; draw " Gold OK?" dialogue -- all the text except the actual price
@@ -5743,6 +5693,33 @@ MagicShop_AssertLearn:
       JMP MagicShop_Loop        ; and jump back to the magic shop loop
 
   @HasPermission:
+    LDX shop_charindex          ; does the character have the level for it?
+    LDA tmp+2
+    FARJSR U_SpellOK
+    BCS @LevelOK
+      LDX #MagicShop_ComeBackEnd - MagicShop_ComeBack - 1
+    : LDA MagicShop_ComeBack, X ; "Come back at level 15"
+      STA str_buf+$10, X
+      DEX
+      BPL :-
+      LDA u_ma
+      STA tmp
+      JSR PrintNumber_2Digit
+      LDA format_buf-2
+      STA str_buf+$10+MagicShop_ComeBackEnd-MagicShop_ComeBack-3
+      LDA format_buf-1
+      STA str_buf+$10+MagicShop_ComeBackEnd-MagicShop_ComeBack-2
+      LDA #$00
+      JSR DrawShopBox
+      LDA #<(str_buf+$10)
+      STA text_ptr
+      LDA #>(str_buf+$10)
+      STA text_ptr+1
+      JSR DrawShopComplexString
+      PLA                       ; drop the return address
+      PLA
+      JMP MagicShop_Loop        ; and jump back to the magic shop loop
+  @LevelOK:
     LDA tmp+2            ; get magic ID
     LSR A                ; divide by 2
     AND #$1C             ; and mask out high bits.
@@ -5795,6 +5772,10 @@ MagicShop_AssertLearn:
 
     STX shop_charindex   ; record the index to the empty slot in our char index
     RTS                  ; and exit!
+
+MagicShop_ComeBack:
+    .byte "Come", 5, "back at", 5, "level", 5, "  ", 0
+MagicShop_ComeBackEnd:
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5908,39 +5889,25 @@ MenuFillPartyHP:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 MenuRecoverPartyMP:
-    LDX #0                 ; X is our character index.  Start with character 0
+    LDX #0
   @Loop:
-    LDA ch_ailments, X     ; check OB ailments
+    LDA ch_ailments, X
     CMP #$01
-    BEQ @Skip              ; if dead... skip
+    BEQ @Skip                   ; if dead... skip
     CMP #$02
-    BEQ @Skip              ; if stone... skip
-
-      LDA ch_maxmp, X      ; otherwise... refill MP on all level to maximum
-      STA ch_curmp, X
-      LDA ch_maxmp+1, X
-      STA ch_curmp+1, X
-      LDA ch_maxmp+2, X
-      STA ch_curmp+2, X
-      LDA ch_maxmp+3, X
-      STA ch_curmp+3, X
-      LDA ch_maxmp+4, X
-      STA ch_curmp+4, X
-      LDA ch_maxmp+5, X
-      STA ch_curmp+5, X
-      LDA ch_maxmp+6, X
-      STA ch_curmp+6, X
-      LDA ch_maxmp+7, X
-      STA ch_curmp+7, X
-
+    BEQ @Skip                   ; if stone... skip
+      LDA ch_maxmp16, X
+      STA ch_curmp16, X
+      LDA ch_maxmp16+1, X
+      STA ch_curmp16+1, X
   @Skip:
-    TXA             ; move index into A to do some math
+    TXA
     CLC
-    ADC #$40        ; add $40 (next character in part
-    TAX             ; put back in X
-    BNE @Loop       ; and loop until it wraps (full party)
+    ADC #$40
+    TAX
+    BNE @Loop
+    RTS
 
-    RTS             ; then exit
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -6191,7 +6158,7 @@ ResumeMainMenu:
     STA joy
     STA joy_prevdir
 
-    LDA #5                          ; set cursor max to 5 (only 5 options on the main menu)
+    LDA #4                      ; set cursor max to 4 (4 options on the main menu)
     STA cursor_max
                                     ; flow seamlessly into MainMenuLoop
 
@@ -6261,20 +6228,12 @@ MainMenuLoop:
 
   @NotMagic:
     CMP #$02
-    BNE @NotWeapon              ; if cursor = 2... they selected 'Weapon'
+    BNE @Status                 ; if cursor = 2... they selected 'Equip'
 
-    @Weapon:
-      LDA #ch_weapons-ch_stats  ; select offset for Weapon data
-      JSR EnterEquipMenu        ; and enter equip menu (Weapons menu)
-      JMP ResumeMainMenu        ; then resume main menu
-
-  @NotWeapon:
-    CMP #$03
-    BNE @Status                 ; if cursor = 3... they selected 'Armor'
-
-    @Armor:
-      LDA #ch_armor-ch_stats    ; select offset for Armor data
-      JSR EnterEquipMenu        ; and enter equip menu (Armor menu)
+    @Equip:
+      JSR MainMenuSubTarget     ; select a sub target
+      BCS @EscapeSubTarget
+      FARJSR U_EquipMenu
       JMP ResumeMainMenu        ; then resume main menu
 
   @Status:                      ; otherwise (cursor=4)... they selected 'Status'
@@ -6286,8 +6245,8 @@ MainMenuLoop:
 @EscapeSubTarget:             ; if they escaped the sub target menu...
     LDA #0
     STA cursor                ; reset the cursor to zero
-    LDA #5
-    STA cursor_max            ; and reset cursor_max to 5 (only 5 main menu options)
+    LDA #4
+    STA cursor_max              ; and reset cursor_max to 4 (4 main menu options)
     JMP MainMenuLoop          ; then return to main menu loop
 
 
@@ -6393,38 +6352,9 @@ MagicMenu_Loop:
       JMP MagicMenu_Loop        ;  and return to loop
 
   @HaveMP:
-    LDA submenu_targ       ; get character ID
-    LSR A
-    ROR A
-    ROR A                  ; shift to get usable character index
-    ORA cursor             ; ORA with cursor to get index to spell
-    TAX                    ; and put in X for indexing
-
-    ASL A                  ; double A and mask out the level bits
-    AND #$38               ;  this effectively makes A the spell level * 8
-
-    ORA ch_spells, X       ; then ORA with the selected spell on this level
-    CLC                    ; and add the spell start constant - 1 (-1 because 0 is not a spell)
-    ADC #MG_START-1        ;  A is now the ID number of the selected spell (supposedly.. but that's wrong)
-                           ; BUGGED:  it just so happens that this code bug never occured in game because the spells
-                           ;  were arranged in a way where it wouldn't be a problem.  HOWEVER.  The problem here lies
-                           ;  in the fact that spells are 1-based and not zero based, and ORA is used instead of ADC
-                           ; This means that the 8th spell on each spell level is 08 instead of 07.  Of course, 08 is
-                           ;  also the start of the NEXT level of spells.
-                           ; Example..... level 1 spells before this last ADC should be A=01-08.  and level 2 spells should
-                           ;  be A=09-10.  Level 3 spells are A=11-18, and so on.  But consider SLOW, which is the 8th spell
-                           ;  on level 2.  This spell will be listed as $08 in RAM on level 2.  now the above AND
-                           ;  will result in A=08 for all level 2 spells... but when you ORA with SLOW's spell ID ($08)
-                           ;  you still have $08!  not $10 like you should have (like what you'd get if you used ADC).
-                           ; as a result... SLOW effectively has the same ID here as LIT.
-                           ; But note that since the 8th spell on the level is always a black magic spell... and none
-                           ; of them can be cast outside of battle, this bug never causes a problem.                        
-
-       ;  This is all a hardcoded mess.  Which I guess is fine because only a handful
-       ; of spells can be cast outside of battle.  This code just checks the above calculated
-       ; spell ID against every spell you can cast outside of battle, and jumps to that spell's
-       ; routine where appropriate.
-
+    LDA mp_required             ; the spell, 0-63
+    CLC
+    ADC #MG_START
 
     CMP #MG_CURE             ; just keep CMPing with every spell you can cast out of battle
     BNE :+                   ;  until we find a match
@@ -6470,29 +6400,41 @@ MagicMenu_Loop:
     JSR DrawItemDescBox     ; print description text ("can't cast that here")
     JMP MagicMenu_Loop      ; and return to magic loop
 
-;;;;;;;;;;;;;;;
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  Spells in the menu.  The HP are those of the battles (Dawn of Souls).
+
+MenuSpellHeal:                  ; u_dmg = the HP of the selected spell
+    JSR MenuCaster
+    LDA mp_required
+    FARJSR U_MenuHeal
+    STA u_dmg
+    STX u_dmg+1
+    RTS
+
+MenuPayMP:                      ; take its MP
+    JSR MenuCaster
+    LDA mp_required
+    FARJSR U_PayMP
+    RTS
+
+MenuCaster:                     ; X = index of the character whose magic menu it is
+    LDA submenu_targ
+    ROR A
+    ROR A
+    ROR A
+    AND #$C0
+    TAX
+    RTS
 
 UseMagic_CURE:
-    LDA framecounter        ; use the frame counter as a make-shift pRNG
-    AND #$0F                ; mask out the low bits
-    ORA #$10                ; and ORA (effective range:  16-31)
-    BNE UseMagic_CureFamily ; and do the cure family of spells (always branches)
-
 UseMagic_CUR2:
-    LDA framecounter        ; same deal, but double the recovery
-    AND #$1F
-    ORA #$20                ; (effective range:  32-63)
-    BNE UseMagic_CureFamily ; always branches
-
 UseMagic_CUR3:
-    LDA framecounter        ; same deal -- but double it again
-    AND #$3F
-    ORA #$40                ; (effective range:  64-127)
                             ; flow right into UseMagic_CureFamily
 
 UseMagic_CureFamily:
-    STA hp_recovery         ; store the HP to be recovered for future use
-    JSR DrawItemTargetMenu  ; draw the item target menu (gotta choose who to target with this spell)
+    JSR DrawItemTargetMenu      ; draw the item target menu (gotta choose who to target with this spell)
     LDA #$2B
     JSR DrawItemDescBox     ; load up the relevent description text
 
@@ -6513,12 +6455,15 @@ UseMagic_CureFamily:
     CMP #$02
     BEQ CureFamily_CantUse  ; can't target if stone, either
 
-    LDA hp_recovery         ; otherwise, we can target.  Get the HP to recover
-    JSR MenuRecoverHP_Abs   ; and recover it
+    TXA
+    PHA
+    JSR MenuSpellHeal           ; otherwise, we can target.  Get the HP to recover
+    PLA
+    TAX
+    JSR MenuRecoverHP_Abs       ; and recover it
     JSR DrawItemTargetMenu  ; then redraw the target menu screen to reflect changes
 
-    LDX mp_required         ; put mp required index in X
-    DEC ch_magicdata, X     ; and subtract 1 MP from the proper level
+    JSR MenuPayMP
 
     JSR MenuWaitForBtn_SFX  ; Then just wait for the player to press a button.  Then exit by re-entering magic menu
 
@@ -6535,8 +6480,9 @@ UseMagic_CUR4:
     JSR DrawItemTargetMenu  ; draw item target menu
     LDA #$2B
     JSR DrawItemDescBox     ; and appropriate description text
-    JSR ItemTargetMenuLoop  ; do the item target menu loop
-    BCS CureFamily_Exit     ; if they pressed B to escape.. just exit
+  @Loop:
+    JSR ItemTargetMenuLoop      ; do the item target menu loop
+    BCS CureFamily_Exit         ; if they pressed B to escape.. just exit
 
     LDA cursor              ; otherwise, get cursor (target character ID)
     ROR A
@@ -6545,44 +6491,34 @@ UseMagic_CUR4:
     AND #$C0                ; shift to get a usable charater index
     TAX                     ; and put in X
 
-    LDA ch_maxhp+1, X       ; and copy max HP to cur HP
-    STA ch_curhp+1, X       ; BUGGED:  game does not check ailments.  So you can cast
-    LDA ch_maxhp, X         ;  this on a stoned or even a dead character!
-    STA ch_curhp, X         ;  but while it will refill a dead character's HP, he will stay dead
-                            ;  because he'll still have the "dead" ailment.
+    LDA ch_ailments, X          ; not for the dead and the stoned
+    CMP #$01
+    BEQ @CantUse
+    CMP #$02
+    BNE :+
+  @CantUse:
+      JSR PlaySFX_Error
+      JMP @Loop
+  : LDA ch_maxhp, X             ; copy max HP to cur HP
+    STA ch_curhp, X
+    LDA ch_maxhp+1, X
+    STA ch_curhp+1, X
+    LDA #0                      ; (no poison any more)
+    STA ch_ailments, X
 
     JSR DrawItemTargetMenu  ; redraw target menu to reflect changes
-    LDX mp_required         ; put MP required index in X
-    DEC ch_magicdata, X     ; and subtract MP from proper level
+    JSR MenuPayMP
 
     JSR MenuWaitForBtn_SFX  ; then just wait for the player to press a button
     JMP EnterMagicMenu      ; and re-enter (redraw) the magic menu
 
-;;;;;;;;;;;;;;
 
 UseMagic_HEAL:
-    LDA framecounter        ; use the framecounter as a makeshift pRNG
-    AND #$07                ;  get low bits
-    CLC
-    ADC #$10                ; and ADD $10 (not ORA)  (effective range:  16-23)
-    BNE UseMagic_HealFamily ; and do the heal family of spells (always branches)
-
 UseMagic_HEL2:
-    LDA framecounter        ; same deal as HEAL, only different number
-    AND #$0F
-    CLC
-    ADC #$20                ; (effective range:  32-47)
-    BNE UseMagic_HealFamily ; always branches
-
 UseMagic_HEL3:
-    LDA framecounter        ; same deal....
-    AND #$1F
-    CLC
-    ADC #$40                ; (effective range:  64-95)
                             ; flow into UseMagic_HealFamily
 
 UseMagic_HealFamily: 
-    STA hp_recovery         ; store HP recovery for future use
     LDA #$2C
     JSR DrawItemDescBox     ; draw the relevent description text
     JSR ClearOAM            ; clear OAM (no sprites)
@@ -6592,10 +6528,9 @@ UseMagic_HealFamily:
     AND #$80                ; check A
     BEQ HealFamily_Exit     ; if not A, they pressed B... so exit
 
-    LDA hp_recovery         ; otherwise (pressed A), get HP recovery
-    JSR MenuRecoverPartyHP  ; and give it to the entire party (also redraws the target menu for us)
-    LDX mp_required
-    DEC ch_magicdata, X     ; subtract the MP for this level
+    JSR MenuSpellHeal           ; otherwise (pressed A), get HP recovery
+    JSR MenuRecoverPartyHP_16   ; and give it to the entire party (also redraws the target menu for us)
+    JSR MenuPayMP
     JSR MenuWaitForBtn_SFX  ; then just wait for the player to press a button before exiting
 
  HealFamily_Exit:
@@ -6619,8 +6554,7 @@ UseMagic_LIFE:
     LDA #1                  ; otherwise it worked.  Give them 1 HP now that they're alive
     STA ch_curhp, X
 
-    LDX mp_required
-    DEC ch_magicdata, X     ; and take away MP for the spell cast
+    JSR MenuPayMP
 
     JSR DrawItemTargetMenu  ; redraw target menu to reflect changes
     JSR MenuWaitForBtn_SFX  ; then wait for the user to press a button
@@ -6649,8 +6583,7 @@ UseMagic_LIF2:
     LDA ch_maxhp+1, X
     STA ch_curhp+1, X
 
-    LDX mp_required
-    DEC ch_magicdata, X
+    JSR MenuPayMP
 
     JSR DrawItemTargetMenu
     JSR MenuWaitForBtn_SFX
@@ -6673,8 +6606,7 @@ UseMagic_PURE:
     JSR CureOBAilment
     BCS UseMagic_PURE_CantUse
 
-    LDX mp_required            ; do not recover any HP
-    DEC ch_magicdata, X
+    JSR MenuPayMP
     JSR DrawItemTargetMenu
     JSR MenuWaitForBtn_SFX
 
@@ -6696,8 +6628,7 @@ UseMagic_SOFT:
     STA tmp
     JSR CureOBAilment
     BCS @CantUse
-    LDX mp_required
-    DEC ch_magicdata, X
+    JSR MenuPayMP
     JSR DrawItemTargetMenu
     JSR MenuWaitForBtn_SFX
     JMP EnterMagicMenu
@@ -6711,8 +6642,7 @@ UseMagic_SOFT:
 UseMagic_WARP:
     LDA #$2F
     JSR DrawItemDescBox       ; draw description text
-    LDX mp_required
-    DEC ch_magicdata, X       ; decrement MP
+    JSR MenuPayMP
     JSR MenuWaitForBtn_SFX    ; wait for a button press
 
     TSX                  ; get the stack pointer
@@ -6734,8 +6664,7 @@ UseMagic_WARP:
 UseMagic_EXIT:
     LDA #$31
     JSR DrawItemDescBox       ; draw description text
-    LDX mp_required
-    DEC ch_magicdata, X       ; decrement MP
+    JSR MenuPayMP
     JSR MenuWaitForBtn_SFX    ; wait for button press
 
   UseMagic_DoEXIT:
@@ -6777,25 +6706,24 @@ UseMagic_EXIT:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-UseMagic_GetRequiredMP:
-    LDA submenu_targ      ; get character's ID
-    ROR A
-    ROR A
-    ROR A
-    AND #$C0              ; shift to get usable char index
-    STA tmp               ; and put in tmp
-
-    LDA cursor            ; get the cursor
-    LSR A                 ; /4 (get row -- ie:  the magic level)
-    LSR A
+UseMagic_GetRequiredMP:         ; mp_required = the spell under the cursor (0-63); C set if
+    JSR MenuCaster              ;  the character has the level and the MP for it
+    STX tmp
+    TXA
+    ORA cursor
+    TAX
+    LDA cursor
+    ASL A
+    AND #$38                    ; its magic level * 8
     CLC
-    ADC tmp                      ; add char index
-    ADC #ch_curmp - ch_magicdata ; and add MP offset to it (seems silly to do it this way....)
-    TAX                          ; put it in X
-    STA mp_required              ; and put it in our MP required var
-    LDA ch_magicdata, X          ; get the relevent cur MP
-    CMP #1                       ; set C if nonzero (have MP), clear C if zero (don't)
-    RTS                          ; and exit
+    ADC ch_spells, X
+    SEC
+    SBC #1
+    STA mp_required
+    LDX tmp
+    FARJSR U_CanCast
+    RTS
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -7095,11 +7023,11 @@ UseItem_House:
     LDA #120
     JSR MenuRecoverPartyHP  ; give the whole party 120 HP
     LDA #$1E
-    JSR MenuSaveConfirm     ; bring up the save confirmation screen.  (description text $1E)
-
-    BCC :+                    ; if they saved....
-      JSR MenuRecoverPartyMP  ;   recover MP  (note this is done after the save!  some would say this is BUGGED)
-:   JMP EnterItemMenu         ; then, whether they saved or not, re-enter item menu
+    PHA
+    JSR MenuRecoverPartyMP      ; recover MP, before the game is saved
+    PLA
+    JSR MenuSaveConfirm         ; bring up the save confirmation screen.  (description text $1E)
+    JMP EnterItemMenu         ; then, whether they saved or not, re-enter item menu
 
   @CantUse:
     LDA #$1F
@@ -7174,8 +7102,11 @@ UseItem_Heal:
     CMP #$02
     BEQ _UseItem_Heal_CantUse  ; if stone... can't use
 
-    LDA #30                    ; otherwise.. can use!
-    JSR MenuRecoverHP_Abs      ;   recover 30 HP for target (index is still in X).  Can use _Abs version
+    LDA #50                     ; otherwise.. can use!  50 HP, as in Dawn of Souls
+    STA u_dmg
+    LDA #0
+    STA u_dmg+1
+    JSR MenuRecoverHP_Abs       ;   recover the HP of the target (index is still in X).  Can use _Abs version
     JSR DrawItemTargetMenu     ;   because we already checked the ailments
     JSR MenuWaitForBtn_SFX     ; then redraw the menu to reflect the HP change, and wait for the user to press a button
 
@@ -7559,87 +7490,62 @@ EnterStatusMenu:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-MenuRecoverPartyHP:
+MenuRecoverPartyHP:             ; A = HP for everybody
+    STA u_dmg
+    LDA #0
+    STA u_dmg+1
+MenuRecoverPartyHP_16:          ; (u_dmg = HP)
     LDX #$00
-    JSR MenuRecoverHP        ; recover HP for each character
+    JSR MenuRecoverHP           ; recover HP for each character
     LDX #$40
     JSR MenuRecoverHP
     LDX #$80
     JSR MenuRecoverHP
     LDX #$C0
     JSR MenuRecoverHP
-    JMP DrawItemTargetMenu   ; then draw item target menu, and exit
+    JMP DrawItemTargetMenu      ; then draw item target menu, and exit
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Menu Recover HP   [$B556 :: 0x3B566]
-;;
-;;   Recovers HP for a party member.  For use in menus (out of battle) only.
-;;
-;;  IN:   X = char index to receive HP ($00, $40, $80, or $C0)
-;;        A = ammount of HP to recover (1 byte only -- means max is 255)
-;;
-;;  OUT:  neither A nor X are changed by these routines
-;;
-;;   Two flavors.  MenuRecoverHP does nothing if the player is dead/stone
-;;  MenuRecoverHP_Abs recovers HP even if dead/stone (does not check)
-;;  Also.. when HP is recovered, the "recover hp" jingle is played.
-;;
-;;   Too hard to use local labels here because of the two entry points branching around
-;;  each other... so had to use global labels.  Hence the long label names.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  MenuRecoverHP: character X gets u_dmg (2 bytes) HP, up to the maximum, and
+;;  the jingle starts. Not for the dead and the stoned.
+;;  MenuRecoverHP_Abs: the same without that check.
 
 MenuRecoverHP:
-    LDY ch_ailments, X          ; get out of battle ailments for this character
+    LDY ch_ailments, X
     CPY #$01
-    BEQ _MenuRecoverHP_Exit     ; if dead... skip to exit (can't recover HP when dead)
+    BEQ MenuRecoverHP_Exit                   ; dead
     CPY #$02
-    BEQ _MenuRecoverHP_Exit     ; if stone... skip to exit
-
+    BEQ MenuRecoverHP_Exit                   ; stoned
 MenuRecoverHP_Abs:
-    STA tmp                     ; back up HP to recover by stuffing it in tmp
     CLC
-    ADC ch_curhp, X             ; add recover HP to low byte of HP
+    LDA ch_curhp, X
+    ADC u_dmg
     STA ch_curhp, X
-    LDA ch_curhp+1, X           ; add 0 to high byte of HP (to catch carry from low byte)
-    ADC #0
+    LDA ch_curhp+1, X
+    ADC u_dmg+1
     STA ch_curhp+1, X
-    CMP ch_maxhp+1, X           ; then compare against max HP to make sure we didn't go over
-    BEQ _MenuRecoverHP_CheckLow ; if high byte of cur = high byte of max, we need to check the low byte
-    BCS _MenuRecoverHP_OverMax  ; if high byte of cur > high byte of max... we went over
-                                ; otherwise.. we're done...
-
-  _MenuRecoverHP_Done:
-    LDA #$57
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    LDA ch_curhp+1, X
+    SBC ch_maxhp+1, X
+    BCC :+
+      LDA ch_maxhp, X           ; if over max, just replace cur HP with maximum HP.
+      STA ch_curhp, X
+      LDA ch_maxhp+1, X
+      STA ch_curhp+1, X
+  : LDA #$57
     STA music_track             ; play music track $57 (the little gain HP jingle)
-
     LDA #%00110000              ; set vol for sq2 to zero
     STA $4004
     LDA #%01111111              ; disable sweep
     STA $4005
     LDA #0                      ; and clear freq
-    STA $4006                   ;  best I can figure... shutting off sq2 here prevents some ugly sounds
-    STA $4007                   ;  from happening when the gain HP jingle starts.  Though I don't see why
-                                ;  that should happen...
-
-    LDA tmp                     ; restore the HP recovery ammount in A, before exiting
-  _MenuRecoverHP_Exit:
+    STA $4006
+    STA $4007
+MenuRecoverHP_Exit:
     RTS
-
-
-  _MenuRecoverHP_CheckLow:
-    LDA ch_curhp, X             ; check low byte of HP against low byte of max
-    CMP ch_maxhp, X
-    BCS _MenuRecoverHP_OverMax  ; if cur >= max, we're over the max
-    BCC _MenuRecoverHP_Done     ;  otherwise we're not, so we're done (always branches)
-
-  _MenuRecoverHP_OverMax:
-    LDA ch_maxhp, X             ; if over max, just replace cur HP with maximum HP.
-    STA ch_curhp, X
-    LDA ch_maxhp+1, X
-    STA ch_curhp+1, X
-    JMP _MenuRecoverHP_Done     ; and then jump to done
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -8423,8 +8329,13 @@ DrawMainMenuOptionBox:
     LDA #6
     JSR DrawMainItemBox    ; Draw Main/Item Box ID=$06  (the option box)
     INC dest_y             ;  draw the containing text one line lower than usual (so the cursor will fit in the box)
-    LDA #$02               ; Draw Menu String ID=$02 (the option text)
-    JMP DrawMenuString
+    LDA #<@Options
+    STA text_ptr
+    LDA #>@Options
+    STA text_ptr+1
+    JMP DrawMenuComplexString
+  @Options:
+    .byte " ITEM", 1, " MAGIC", 1, " EQUIP", 1, " ", $CA,$CB,$CC,$CD,$CE, 0     ; (" STATUS")
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8607,72 +8518,41 @@ DrawMainMenuCharBoxBody:
     LDA #>str_buf     ; the strings we will be drawing here will be from a RAM buffer
     STA text_ptr+1    ;  so set the high byte of the string pointer
 
-    LDA ch_maxmp, X   ; check all of this character's Max MP
-    ORA ch_maxmp+1, X ;  if any level of spells is nonzero, we'll need to draw the MP
-    ORA ch_maxmp+2, X ;  for this character.  Otherwise, we won't need to.
-    ORA ch_maxmp+3, X ;  this is checked easily by just ORing all the max MP bytes
-    ORA ch_maxmp+4, X
-    ORA ch_maxmp+5, X
-    ORA ch_maxmp+6, X
-    ORA ch_maxmp+7, X
-    BNE @DrawMP       ; if max MP is nonzero, jump ahead to DrawMP
-      JMP @NoMP       ; otherwise... jump ahead to NoMP
-
-
-  @DrawMP:
-    LDY #$00          ; Y is dest index for our drawing loop, start it at zero
-                      ;  the loop also modifies X to use it as a source index (this is why the char index was pushed)
-   @MPLoop:
-      LDA ch_curmp, X ; Get current MP for this level
-      ORA #$80        ;  Or with $80 to get this digit's tile
-      STA str_buf, Y  ; write this tile to the temp string
-
-      INY             ; inc our dest pointer
-      LDA #$7A        ; write the '/' tile to seperate the spell levels
-      STA str_buf, Y
-
-      INX             ; inc src pointer (to look at next level MP)
-      INY             ; inc dest pointer
-      CPY #8*2        ; continue until all 8 levels drawn (2 characters drawn per level)
-      BCC @MPLoop
-
-    LDA dest_y        ; we draw the 2nd row of this MP first
-    CLC
-    ADC #$0A          ; Add $A to the given row so we draw this string 10 rows 
-    STA dest_y        ;  into the box
-
-    LDA #$00          ; replace the last '/' in the string with a null terminator
-    STA str_buf+$F
-
-    LDA #<str_buf + $08  ; start drawing from 8 characters into the string
-    STA text_ptr         ;  this will draw MP for levels 4-7 only (the second row)
-    JSR DrawMenuComplexString    ; draw it
-
-    LDA #<str_buf     ; set low byte of pointer to start of the string buf
-    STA text_ptr      ;  this is MP levels 0-3 (the first row)
-    LDA #0            ; write a null terminator to the start of the second row, so we don't draw that row again
-    STA str_buf + $08
-    DEC dest_y        ; decrement the Y coord so we draw this row one row above the previous draw
-    JSR DrawMenuComplexString   ; draw it!
-
-    LDA #$52          ; "MA" DTE tile
-    STA str_buf
-    LDA #$4A          ; "GI" DTE tile
-    STA str_buf+1
-    LDA #$8C          ; "C" tile
-    STA str_buf+2
-    LDA #$00          ; null terminator
-    STA str_buf+3
-
-    LDA #<str_buf
-    STA text_ptr      ; draw "MAGIC" string as loaded above
-    DEC dest_y        ; dec row to print 1 above last
-    JSR DrawComplexString    ; draw it!
-
-    LDA dest_y        ; subtract 8 from the Y coord to put it back to where it started
-    SEC               ;  (we added 10 at first, and then DEC'd twice)
-    SBC #8
-    STA dest_y
+    LDA ch_maxmp16, X           ; the characters without MP show nothing
+    ORA ch_maxmp16+1, X
+    BEQ @NoMP
+      TXA                       ; "MP", and "cur/max" below
+      ASL A
+      ROL A
+      ROL A
+      AND #$03
+      ORA #$10
+      STA str_buf+3
+      STA str_buf+6
+      LDA #$96
+      STA str_buf
+      LDA #$99
+      STA str_buf+1
+      LDA #$05                  ; (one line down)
+      STA str_buf+2
+      LDA #$2C
+      STA str_buf+4
+      LDA #$7A
+      STA str_buf+5
+      LDA #$2D
+      STA str_buf+7
+      LDA #$00
+      STA str_buf+8
+      LDA #<str_buf
+      STA text_ptr
+      LDA dest_y
+      PHA
+      CLC
+      ADC #7
+      STA dest_y
+      JSR DrawMenuComplexString
+      PLA
+      STA dest_y
 
   @NoMP:        ; code reaches here when the character has no MP, or after MP drawing is complete
     PLA         ; pull previously pushed character index
@@ -8748,9 +8628,7 @@ DrawMagicMenuMainBox:
     LDA #$09
     JSR DrawMainItemBox          ; Draw the box itself from the list of MainItem boxes
 
-    LDY #$C0                     ; set char menu string length to $C0
-    LDA #$2A                     ; and draw string 2A (entire spell list, along with level names an MP amounts
-    JSR DrawCharMenuString_Len   ;   -- ALL the text in one string!)
+    FARJSR U_DrawMagicMenu      ; all the text
 
     LDA submenu_targ             ; get the character we're looking at
     ROR A
@@ -8804,955 +8682,3 @@ lut_MainItemBoxes:
     .BYTE   $01,$01,$08,$04    ; item menu - "ITEM" title box
     .BYTE   $01,$16,$1E,$07    ; item menu - Description box at the bottom
     .BYTE   $01,$03,$1E,$13    ; item menu - the main box containing item list (but isn't used for
-                               ;             item menu -- see DrawItemBox.  Is used for magic menu, though)
-
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Enter Equip Menu  [$BACA :: 0x3BADA]
-;;
-;;    Good old equip menus!  (Weapon and Armor menus).  On entry, the game calls UnadjustEquipStats
-;;  to modify the party's stats to be what they would be if all their equipment was removed.  Then on exit
-;;  it calls ReadjustEquipStats to modify the party's stats to reflect the equipment they're wearing.
-;;  This makes it so it doesn't have to constantly modify stats as you unequip/reequip items in the menu...
-;;  and can just do it all at once.
-;;
-;;  IN:   A = ch_weapons-ch_stats  for weapon menu
-;;            ch_armor-ch_stats    for armor menu
-;;            this value to be stored in 'equipoffset' by this routine
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-EnterEquipMenu:
-    STA equipoffset       ; record the equipoffset to indicate weapon or armor menu
-
-    LDA #0
-    STA $2001             ; turn off the PPU
-    STA joy_a             ; clear joy_a and joy_b counters
-    STA joy_b
-    STA menustall         ; and turn off menu stalling (since the PPU is off)
-
-    JSR SortEquipmentList           ; sort the equipment list to remove gaps
-    JSR DrawEquipMenu               ; draw the equip menu (but not the item text)
-    JSR CopyEquipToItemBox          ; copy equipment from inventory to item_box so it's easier to work with
-    JSR UnadjustEquipStats          ; unadjust equipment stats so they can be readjusted later
-    JSR TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the screen on  (even though item names have not been drawn)
-
-    LDA #1
-    STA menustall                   ; now that the PPU is on, turn on menu stalling (DrawEquipMenuStrings does
-    JSR DrawEquipMenuStrings        ;   this already though...).  Then draw the menu strings (item names)
-
-  @Start:
-    LDA #0
-    STA eq_modecurs               ; reset the mode cursor to 0  ("Equip")
-
-  @Loop:
-    JSR ClearOAM                  ; clear OAM
-    JSR DrawEquipMenuModeCurs     ; draw the mode cursor
-    JSR EquipMenuFrame            ; then do an Equip Menu Frame
-
-    LDA joy_a
-    BNE @A_Pressed            ; check to see if A pressed
-    LDA joy_b
-    BNE @B_Pressed            ; or B
-
-    JSR MoveEquipMenuModeCurs ; if neither A nor B pressed, move the mode cursor
-    JMP @Loop                 ; and loop until one of them is pressed
-
-  @A_Pressed:
-    JSR @GoToSubMenu          ; go to the desired sub menu
-    JMP @Start                ; then restart this loop once they exit that sub menu
-
-  @B_Pressed:                 ; if B pressed....
-    JSR CopyEquipFromItemBox  ;  move all equipment from item box back to player inventory
-    JSR SortEquipmentList     ;  sort equipment list to remove gaps
-    JMP ReadjustEquipStats    ;  adjust stats to reflect new equipment.  Then exit.
-
-
-  @GoToSubMenu:
-    JSR PlaySFX_MenuSel       ; play the selection sound effect (a waste, it was already played by EquipMenuFrame)
-
-    LDA #0
-    STA cursor                ; reset the primary
-    STA cursor2               ;   and secondary cursor to zero
-
-    LDA eq_modecurs           ; get the mode cursor to see which sub menu we're to go to.
-    BNE :+
-      JMP EquipMenu_EQUIP     ;   mode=0 -> EQUIP
-:   CMP #$01
-    BNE :+
-      JMP EquipMenu_TRADE     ;   mode=1 -> TRADE
-:   JMP EquipMenu_DROP        ;   mode=2 -> DROP
-
-
-;;
-;;  TRADE
-;;
-
-EquipMenu_TRADE:              ; "TRADE" option selected
-    JSR ClearOAM              ; clear OAM
-    JSR DrawEquipMenuCurs     ; draw the cursor (primary cursor only)
-    JSR EquipMenuFrame        ; do a frame
-
-    LDA joy_a                 ; check or A and B button presses
-    BNE @A_Pressed
-    LDA joy_b
-    BNE @B_Pressed
-
-    JSR MoveEquipMenuCurs     ; then move the cursor for directional presses
-    JMP EquipMenu_TRADE       ; rinse, repeat
-
-  @B_Pressed:                 ; if B pressed... just exit
-    RTS
-
-  @A_Pressed:                 ; if A pressed...
-    LDA cursor
-    STA cursor2               ; copy the primary cursor to the secondary cursor
-                              ; then proceed to the Trade subloop
-    @SubLoop:
-      JSR ClearOAM                      ; clear OAM
-      JSR DrawEquipMenuCursSecondary    ; draw both primary+secondary cursors
-      JSR EquipMenuFrame                ; do a frame
-
-      LDA joy_a
-      BNE @DoTrade            ; check for A/B button presses
-      LDA joy_b
-      BNE EquipMenu_TRADE     ;   if B pressed, jump back to main Trade loop
-
-      JSR MoveEquipMenuCurs   ; check for cursor movement
-      JMP @SubLoop            ; and loop
-
-  @DoTrade:              ; DoTrade is called when two items to trade have been selected
-    LDX cursor           ; primary cursor in X (one of the items to trade)
-    LDY cursor2          ; secondary cursor in Y (the other item)
-
-    LDA item_box, X      ; get the 'X' item
-    STA tmp              ;  store it to temp RAM
-    LDA item_box, Y      ; get the 'Y' item
-    AND #$7F             ;  unequip it
-    STA item_box, X      ; move Y item to X item
-    LDA tmp              ; get original X item
-    AND #$7F             ;  unequip it
-    STA item_box, Y      ; and move X item to Y item (swapped the two items)
-
-    JSR DrawEquipMenuStrings   ; redraw all the equipment strings to reflect changes
-    JMP EquipMenu_TRADE        ; then jump back to Trade loop
-
-;;
-;;  EQUIP
-;;
-
-EquipMenu_EQUIP:
-    JSR ClearOAM             ; clear OAM
-    JSR DrawEquipMenuCurs    ; draw the primary cursor
-    JSR EquipMenuFrame       ; do a frame
-
-    LDA joy_a
-    BNE @A_Pressed           ; check for A/B button presses
-    LDA joy_b
-    BNE @B_Pressed
-
-    JSR MoveEquipMenuCurs    ; and check for cursor movement
-    JMP EquipMenu_EQUIP      ; rinse, repeat
-
-  @B_Pressed:                ; if B pressed, just exit
-    RTS
-
-  @A_Pressed:                ; if A pressed...
-    LDX cursor               ; get the cursor in X
-    LDA item_box, X          ; use it to index and get the selected item
-    BNE @ConfirmEquip        ; if this item is nonzero, jump ahead to confirm that it's equippable
-                             ;  otherwise.. can't equip (can't equip a blank slot)
-    @CantEquip:
-      JSR PlaySFX_Error      ; if can't equip, play the error sound effect
-      JMP EquipMenu_EQUIP    ; and keep looping
-
-  @ConfirmEquip:
-    BMI @ToggleEquip         ; see if item is already equipped, if it is, you can ALWAYS unequip it (no check necessary)
-    JSR IsEquipLegal         ; Confirm to see if this item is equippable by this class
-    BCS @CantEquip           ; if it isn't (C set), then we can't equip it
-
-    LDX cursor               ; otherwise (can equip), restore X to be the cursor again, then toggle equip state
-
-  @ToggleEquip:
-    LDA item_box, X           ; get the item
-    EOR #$80                  ; toggle its equip state (unequip it if equipped... or equip it if unequipped)
-    STA item_box, X           ; and write it back
-    JSR DrawEquipMenuStrings  ; redraw the item names to reflect changes
-    JMP EquipMenu_EQUIP       ; and continue looping
-
-
-;;
-;;  DROP
-;;
-
-EquipMenu_DROP:
-    JSR ClearOAM              ; clear OAM
-    JSR DrawEquipMenuCurs     ; draw the primary cursor
-    JSR EquipMenuFrame        ; do a frame
-
-    LDA joy_a
-    BNE @A_Pressed            ; check for A and B presses
-    LDA joy_b
-    BNE @B_Pressed
-
-    JSR MoveEquipMenuCurs     ; check for cursor movement
-    JMP EquipMenu_DROP        ; rinse, repeat until A/B pressed
-
-  @B_Pressed:
-    RTS                       ; if B pressed, just exit
-
-  @A_Pressed:                 ; if A pressed....
-    LDX cursor                ; put the cursor in X
-    LDA item_box, X           ; get the item to drop from the item box
-    BNE @ConfirmLoop          ; if it's zero....
-      JSR PlaySFX_Error       ;  ... play the error sound effect (can't drop an empty slot)
-      JMP EquipMenu_DROP      ;      and continue looping
-
-  @ConfirmLoop:
-    JSR ClearOAM              ; clear OAM
-
-    LDA framecounter          ; for confirmation, the cursor is to flicker.  Use the frame counter
-    LSR A                     ;   and put bit 1 in C  (but remember that framecounter is INC'd by 2
-    LSR A                     ;   every EquipMenuFrame
-    BCS :+                    ; skip over drawing the cursor if C set (odd frame) --
-      JSR DrawEquipMenuCurs   ;   -- so only draw the cursor every other frame
-:   JSR EquipMenuFrame        ; Do a frame
-
-    LDA joy_a
-    BNE @DoDrop               ; if they pressed A, do the drop
-    LDA joy_b
-    BNE EquipMenu_DROP        ; if they pressed B, abort, and return to main DROP loop
-
-    JMP @ConfirmLoop          ; if neither A nor B pressed, keep looping until one of them is.
-
-@DoDrop:
-    LDX cursor                ; get the cursor in X
-    LDA #0
-    STA item_box, X           ; erase the item from the item box
-    JSR DrawEquipMenuStrings  ; redraw the item names to reflect changes
-    JMP EquipMenu_DROP        ; and return to Drop loop
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Is Equip Legal [$BC0A :: 0x3BC1A]
-;;
-;;     Checks to see if a specific class can equip a specific item.
-;;  ALSO!  This routine modifies the item_box to de-equip all items of the same
-;;  type that this character is equipping.  So if you test to see if a weapon is
-;;  equippable, and it is, then all other weapons will be unequipped by this routine.
-;;  Or if you try to equip a helmet.. all other helmets will be unequipped.
-;;
-;;  IN:            A = 1-based ID of item to check (0=blank item)
-;;       equipoffset = indicates to check weapon or armor
-;;            cursor = 4* the character ID whose class we're to check against
-;;
-;;  OUT:           C = set if equipping is illegal for this class (can't equip it)
-;;                     clear if legal (can)
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-IsEquipLegal:
-    SEC
-    SBC #$01          ; subtract 1 from the item ID to make it zero based
-    ASL A             ; double it
-    STA tmp           ; tmp = (2*item_id)
-
-    LDA cursor        ; get the cursor
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    AND #$C0          ; shift and mask to get usable character index
-    TAX               ; put char index in X
-
-    LDA ch_class, X   ; get the character's class
-    ASL A             ; double it (2 bytes for equip permissions)
-    TAX               ; and put in X to index the equip bit
-
-    LDA lut_ClassEquipBit, X        ; get the class permissions bit position word
-    STA tmp+4                       ;  and put in tmp+4,5
-    LDA lut_ClassEquipBit+1, X
-    STA tmp+5
-
-    LDY equipoffset              ; now, see if we're dealing with weapons or armor
-    CPY #ch_weapons-ch_stats
-    BNE @Armor
-
-  @Weapon:
-    LDX tmp                        ; get the weapon id (*2)
-    LDA lut_WeaponPermissions, X   ; use it to get the weapon permissions word (low byte)
-    AND tmp+4                      ; mask with low byte of class permissions
-    STA tmp                        ;  temporarily store result
-    LDA lut_WeaponPermissions+1, X ; then do the same with the high byte of the permissions word
-    AND tmp+5                      ;  mask with high byte of class permissions
-    ORA tmp                        ; then combine with results of low mask
-                          ;  here... any nonzero value will indicate that the item cannot be equipped
-
-    CMP #$01              ; compare with 1 (any nonzero value will set C)
-    BCC :+                ; if C is set (can't equip)....
-      RTS                 ;   ... just exit.  otherwise...
-
-:   LDA cursor            ; get the cursor (character id*4)
-    AND #$0C              ; isolate the character bits
-    TAX                   ; and put in X for indexing
-
-    LDA item_box, X       ; unequip all weapons
-    AND #$7F
-    STA item_box, X
-    LDA item_box+1, X
-    AND #$7F
-    STA item_box+1, X
-    LDA item_box+2, X
-    AND #$7F
-    STA item_box+2, X
-    LDA item_box+3, X
-    AND #$7F
-    STA item_box+3, X
-
-    RTS                   ; then exit (C is still clear, indicating item can be equipped)
-
-  @Armor:
-    LDX tmp                       ; get the armor id (*2)
-    LDA lut_ArmorPermissions, X   ; use it to get the armor permissions word
-    AND tmp+4                     ;  and mask it with the class permissions word
-    STA tmp
-    LDA lut_ArmorPermissions+1, X
-    AND tmp+5
-    ORA tmp               ; and OR both high and low bytes of result together.  A nonzero result here indicates
-                          ;  armor cannot be equipped
-
-    CMP #$01              ; compare with 1 (any nonzero value sets C)
-    BCC :+                ; if armor can't be equipped....
-      RTS                 ; .. just exit.  Otherwise...
-
-:   TXA                   ; get back the armor_id*2
-    LSR A                 ; /2 to restore armor_id
-    TAX                   ; and put back in X
-
-    LDA lut_ArmorTypes, X ; use armor ID to index and find out what kind of armor it is (body, helmet, shield, etc)
-    STA tmp+2             ; store armor type in tmp+2
-
-    LDA cursor            ; store current cursor in tmp (seems dumb... we could just reference cursor directly)
-    STA tmp
-    AND #$0C              ; mask out the charater bits  (char ID * 4)
-    STA tmp+1             ;  store that in tmp+1  (loop's item to unequip)
-
-    LDY #$04              ; set Y (loop counter) to 4 (loop 4 times)
-
-  @ArmorLoop:
-    LDA tmp+1             ; get the loop item index
-    CMP tmp               ; compare to the item we're trying to equip
-    BEQ @ArmorSkip        ; if they're equal, skip over this item (seems pointless... the item we're checking wouldn't be equipped)
-
-    LDX tmp+1             ; put loop item index in X
-    LDA item_box, X       ;  use it to get that item from the item_box
-    BPL @ArmorSkip        ; if that item is not equipped, skip it
-
-    SEC                   ; otherwise (it is equipped), subtract $81 to get the armor ID
-    SBC #$81
-    TAX                   ; put armor ID in X
-    LDA lut_ArmorTypes, X ; use that to look up what type of armor this is
-
-    CMP tmp+2             ; compare that to the type of armor we're trying to equip
-    BNE @ArmorSkip        ; if it doesn't match (different kind of armor), skip it
-
-                          ; otherwise... it's a match!  need to unequip it.
-    LDX tmp+1             ; get this loop item index in X
-    LDA item_box, X       ; use it to get the item from the item box
-    AND #$7F              ;    unequip it
-    STA item_box, X       ;    then write it back
-
-  @ArmorSkip:
-    INC tmp+1             ; increment our loop item counter (to examine next item in the item box)
-    DEY                   ; decrement our loop counter
-    BNE @ArmorLoop        ; and keep looping until it expires
-
-    CLC                   ; once we're done with all that, CLC to indicate the item can be equipped
-    RTS                   ; and exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;   Class Equip Bit LUT   [$BCB9 :: 0x3BCC9]
-;;
-;;    For weapon/armor equip permissions, each bit coresponds to a class.  If the class's
-;;  bit is set for the permissions word... then that piece of equipment CANNOT be equipped
-;;  by that class.  Permissions are stored in words (2 bytes) instead of just 1 byte because
-;;  there are more than 8 classes
-;;
-;;    This lookup table is used to get the bit which represents a given class.  The basic
-;;  formula is "equip_bit = ($800 >> class_id)".  So Fighter=$800, Thief=$400, etc
-;;
-
-
-lut_ClassEquipBit: ;  FT   TH   BB   RM   WM   BM      KN   NJ   MA   RW   WW   BW
-   .WORD            $800,$400,$200,$100,$080,$040,   $020,$010,$008,$004,$002,$001
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;   Armor Type LUT  [$BCD1 :: 0x3BCE1]
-;;
-;;   This LUT determines which type of armor each armor piece is.  The 4 basic types are:
-;;
-;;  0 = body armor
-;;  1 = shield
-;;  2 = helmet
-;;  3 = gloves / gauntlets
-;;
-;;   Note the numbers themselves really don't signify anything.  They're only there to
-;;  prevent a player from equipping multiple pieces of armor of the same type.  So you could
-;;  have 256 different types of armor if you wanted (even though there are only 40 pieces of
-;;  armor  ;P).
-;;
-
-lut_ArmorTypes:
-  .BYTE    0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0        ; 16 pieces of body armor
-  .BYTE    1,1,1,1,1, 1,1,1,1                        ; 9 shields
-  .BYTE    2,2,2,2,2, 2,2                            ; 7 helmets
-  .BYTE    3,3,3,3,3, 3,3,3                          ; 8 gauntlets
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  EquipMenuFrame  [$BCF9 :: 0x3BD09]
-;;
-;;    Same as MenuFrame in that it does all the relevent work that needs to 
-;;  be done every frame.  This routine, however, is specifically geared to be
-;;  used for the equip menus.  Specifically, it updates the mode attribute
-;;  bytes (though that's useless in this ROM).  It also does a few extra
-;;  things for the equip menu.
-;;
-;;  USED:  tmp+7 = used for previous direction info *in addition to* joy_prevdir
-;;                 this is apparently so this routine can play the menu move sound effect
-;;                 so the rest of the menu code doesn't have to.  joy_prevdir is still used
-;;                 in other menu code to detect directional presses for cursor movement, though.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-EquipMenuFrame:
-    JSR WaitForVBlank_L     ; wait for VBlank
-    LDA #>oam
-    STA $4014               ; do sprite DMA
-    JSR UpdateEquipMenuModeAttrib   ; update mode attributes (useless, see this routine for why)
-
-    LDA soft2000          ; reset scroll
-    STA $2000
-    LDA #$00
-    STA $2005
-    STA $2005
-
-    LDA #BANK_THIS
-    STA cur_bank          ; set cur_bank to this bank
-    JSR CallMusicPlay     ;   so we can call music play routine
-
-    INC framecounter      ; inc the frame counter to count this frame
-
-    LDA #0                ; clear joy_a and joy_b markers so button presses
-    STA joy_a             ;  will be recognized
-    STA joy_b
-
-    INC framecounter      ; inc frame counter again!  I would say this is bugged -- but who cares?
-
-    LDA joy               ; get the joy data
-    AND #$0F              ; isolate directional buttons
-    STA tmp+7             ; and store it as the previous joy data
-    JSR UpdateJoy         ; then update joy data
-
-    LDA joy_a
-    ORA joy_b             ; see if either A or B pressed
-    BEQ @NotPressed       ; if not... jump ahead
-    JMP PlaySFX_MenuSel   ; otherwise, play the selection sound effect and exit
-
-
-  @NotPressed:            ; if neither A nor B have been pressed
-    LDA joy               ; get the joy data
-    AND #$0F              ; isolate directional buttons
-    BEQ @Exit             ; if no directions are pressed, exit
-
-    CMP tmp+7             ; compare current buttons to previous buttons
-    BEQ @Exit             ; if no change, then exit
-
-    JMP PlaySFX_MenuMove  ; otherwise, a new button has been pressed, so play the menu move sound, then exit
-
-  @Exit:
-    RTS
-
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Move Equip Menu Mode Cursor [$BD42 :: 0x3BD52]
-;;
-;;    Moves the equip menu mode cursor (the one that selects
-;;  "Equip", "Trade", or "Drop")
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-MoveEquipMenuModeCurs:
-    LDA joy           ; get joypad
-    AND #$03          ; isolate left/right buttons
-    CMP joy_prevdir   ; if they equal previous buttons...
-    BEQ @Exit         ;  no new buttons pressed, so exit
-
-    STA joy_prevdir   ; otherwise, record changes
-    CMP #0            ; see if a button was pressed or released
-    BEQ @Exit         ; if released (no buttons currently down), exit
-
-    CMP #1
-    BNE @Left         ; see if they pressed left or right
-
-  @Right:
-    LDA eq_modecurs   ; to move right...
-    CLC
-    ADC #$01          ; add 1 to the mode cursor
-    CMP #$03
-    BCC @WriteAndExit ; if >= 3....
-    LDA #0            ;  ... wrap it to zero
-
-  @WriteAndExit:
-    STA eq_modecurs
-  @Exit:
-    RTS
-
-  @Left:
-    LDA eq_modecurs   ; to move left....
-    SEC
-    SBC #$01          ; subtract one
-    BCS @WriteAndExit ; if still >= 0, we're don
-    LDA #$02          ; otherwise, wrap to 2
-    STA eq_modecurs
-    RTS               ; then exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Move Equip Menu Cursor [$BD6E :: 0x3BD7E]
-;;
-;;    Moves the primary/main cursor in the equip menu (the one that actually
-;;  moves amongst the charater equipment).
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MoveEquipMenuCurs:
-    LDA joy            ; get joy data
-    AND #$0F           ; isolate directional buttons
-    CMP joy_prevdir    ; see if there were changes
-    BEQ @Exit          ; if not, exit
-
-    STA joy_prevdir    ; otherwise, record changes
-    CMP #0             ; see if buttons are being pressed
-    BEQ @Exit          ; if not, exit
-
-    CMP #$04           ; see if they're pressing up/down or left/right
-    BCS @UpDown
-
-  @LeftRight:          ; if left/right, simply toggle the column
-    LDA cursor
-    EOR #$01           ; EOR with 1 toggles the column
-    STA cursor         ; then exit
-
-  @Exit:
-    RTS
-
-  @UpDown:
-    BNE @Up            ; If not left/right, see if they pressed up or down.
-
-  @Down:
-    LDA cursor         ; If down, add 2 to the cursor (next row)
-    CLC
-    ADC #$02
-    AND #$0F           ; mask with $0F to keep in bounds / wrap
-    STA cursor
-    RTS                ; then exit
-
-  @Up:
-    LDA cursor         ; for up.. subtract 2
-    SEC
-    SBC #$02
-    AND #$0F           ; and wrap
-    STA cursor
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Copy Equipment to Item Box  [$BD9D :: 0x3BDAD]
-;;
-;;    Copies equipment from the player inventory over to
-;;  the item box buffer.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-CopyEquipToItemBox:
-    LDX equipoffset       ; X is our source index -- start at the equipment offset
-    LDY #0                ; Y is our dest index -- start at zero
-
-  @Loop:
-    LDA ch_stats, X       ; copy 4 bytes from source buffer (character inventory)
-    STA item_box, Y       ;  to dest buffer (item_box)
-    LDA ch_stats+1, X
-    STA item_box+1, Y
-    LDA ch_stats+2, X
-    STA item_box+2, Y
-    LDA ch_stats+3, X
-    STA item_box+3, Y
-
-    TXA                   ; add $40 to source index (look at next character's inventory)
-    CLC
-    ADC #$40
-    TAX
-
-    TYA                   ; add 4 to dest index
-    CLC
-    ADC #4
-    TAY
-
-    CMP #4*4              ; keep looping until we've copied 16 items (4 characters' inventory)
-    BCC @Loop
-
-    RTS                   ; then exit
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Copy Equipment from Item Box  [$BDC8 :: 0x3BDD8]
-;;
-;;    Copies equipment from the item box buffer back to player inventory
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-CopyEquipFromItemBox:    ; this routine is exactly the same as the above
-    LDX equipoffset      ; CopyEquipToItemBox routine, except...
-    LDY #0
-
-  @Loop:
-    LDA item_box, Y      ; it copies bytes in the other direction
-    STA ch_stats, X
-    LDA item_box+1, Y
-    STA ch_stats+1, X
-    LDA item_box+2, Y
-    STA ch_stats+2, X
-    LDA item_box+3, Y
-    STA ch_stats+3, X
-
-    TXA
-    CLC
-    ADC #$40
-    TAX
-
-    TYA
-    CLC
-    ADC #4
-    TAY
-
-    CMP #4*4
-    BCC @Loop
-
-    RTS
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Equip Menu  [$BDF3 :: 0x3BE03]
-;;
-;;    Does not draw the names of the equipment -- only the boxes and other text
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawEquipMenu:
-    JSR ClearNT             ; clear the NT
-
-    LDA #0
-    JSR @DrawEquipBox           ; draw the title box
-    LDA #$34                    ; menu string $34 ("WEAPON")
-    LDX equipoffset
-    CPX #ch_weapons - ch_stats  ; check whether this is the weapon or armor screen
-    BEQ :+
-      LDA #$3E                  ;   if not the weapon screen, change menu string ID to $3E ("ARMOR")
-:   JSR DrawMenuString          ; then draw that title string
-
-    LDA #1
-    JSR @DrawEquipBox           ; then draw the top menu box
-    LDA #$35
-    JSR DrawMenuString          ; and its contained text ("EQUIP   TRADE   DROP")
-
-    LDA #$03
-    JSR @DrawEquipBox           ; char 0's equip box (but leave it empty for now)
-    LDA #$02
-    JSR @DrawEquipBox           ; char 0's name box
-    LDA #$36
-    JSR DrawMenuString          ; char 0's name
-
-    LDA #$05
-    JSR @DrawEquipBox           ; then char 1...
-    LDA #$04
-    JSR @DrawEquipBox
-    LDA #$38
-    JSR DrawMenuString
-
-    LDA #$07
-    JSR @DrawEquipBox           ; char 2...
-    LDA #$06
-    JSR @DrawEquipBox
-    LDA #$3A
-    JSR DrawMenuString
-
-    LDA #$09
-    JSR @DrawEquipBox           ; char 3...
-    LDA #$08
-    JSR @DrawEquipBox
-    LDA #$3C
-    JSR DrawMenuString
-
-    LDA #$C0
-    JSR SetPPUAddrTo_23aa       ; PPU Address = $23C0  (start of attribute tables)
-    LDA #$7F                    ; some useless attribute changes...
-    STA $2007                   ;  this sets a paticular square to use palette 1 instead of the normal palette 3
-    LDA #$DF                    ; and this sets another square to use palette 1
-    STA $2007                   ;  but palettes 1 and 3 are identical for this menu!
-                                ;  These attributes changes *almost* change the palette used for the title text
-                                ;  .. the problem is that they only change the palettes for the first 4 tiles
-                                ;  leaving the "N" in weapon and the "R" in armor using palette 3.  My guess is this
-                                ; is a hold-over from the Japanese version of the game where the weapon/armor strings
-                                ; were shorter.
-
-    RTS                         ; exit after drawing is complete
-
-
- @DrawEquipBox:
-    ASL A                     ; *4  (4 bytes per box)
-    ASL A
-    TAX                       ; put box*4 in X
-
-    LDA @lut_EquipBoxes, X    ; use it to index our lut
-    STA box_x                 ; and load box coords/dims
-    LDA @lut_EquipBoxes+1, X
-    STA box_y
-    LDA @lut_EquipBoxes+2, X
-    STA box_wd
-    LDA @lut_EquipBoxes+3, X
-    STA box_ht
-
-    LDA #BANK_THIS            ; set cur_bank (for DrawMenuString?) -- kind of pointless because DrawMenuString
-    STA cur_bank              ;   already does this
-
-    JMP DrawBox               ; then draw the box, and return
-
- @lut_EquipBoxes:
-  .BYTE $01,$01,$07,$04   ; title box
-  .BYTE $08,$01,$17,$04   ; top menu box ("Equip   Trade   Drop")
-  .BYTE $01,$05,$08,$04   ; char 0's name box
-  .BYTE $08,$05,$17,$06   ; char 0's equipment box
-  .BYTE $01,$0B,$08,$04   ; ch 1's
-  .BYTE $08,$0B,$17,$06
-  .BYTE $01,$11,$08,$04   ; ch 2's
-  .BYTE $08,$11,$17,$06
-  .BYTE $01,$17,$08,$04   ; ch 3's
-  .BYTE $08,$17,$17,$06
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Equip Menu Cursor  Primary/Secondary  [$BEA4 :: 0x3BEB4]
-;;
-;;    Draws the primary cursor for the equip menu, or both the primary and secondary cursors.
-;;  If both are drawn... they "flicker" so that only a paticular one is drawn in any given frame.
-;;  An example of when both are drawn would be when you are trading two items.
-;;
-;;  DrawEquipMenuCurs          =  draws just the primary
-;;  DrawEquipMenuCursSecondary =  draws both in flicker fashion
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawEquipMenuCursSecondary:
-    LDA framecounter           ; get the frame counter
-    LSR A                      ;  shift to put bit 1 in C (alternate which cursor to draw every other frame...
-    LSR A                      ;  however... since the framecounter is incremented TWICE by EquipMenuFrame,
-    BCS DrawEquipMenuCurs      ;  this really alternates *every* frame).  If odd frame.. just draw the primary cursor
-
-    LDA cursor2                ; get secondary cursor
-    ASL A                      ;  double it and put it in X for LUT indexing
-    TAX
-    LDA lut_EquipMenuCurs, X   ; get cursor X coord
-    ORA #$04                   ; add (or really, OR) 4 to draw it a little to the right of the primary cursor
-    BNE EquipMenuCurs_DoDraw   ; then draw it (always branches)
-
-DrawEquipMenuCurs:
-    LDA cursor                 ; get primary cursor
-    ASL A                      ;  double it and put in X for LUT indexing
-    TAX
-    LDA lut_EquipMenuCurs, X   ; get cursor X coord... then draw
-
-  EquipMenuCurs_DoDraw:
-    STA spr_x                    ; record X coord
-    LDA lut_EquipMenuCurs+1, X   ; then fetch
-    STA spr_y                    ;    and record Y coord
-    JMP DrawCursor               ; draw the cursor, and exit
-
-  lut_EquipMenuCurs:
-  .BYTE $40,$38,   $90,$38
-  .BYTE $40,$48,   $90,$48
-  .BYTE $40,$68,   $90,$68
-  .BYTE $40,$78,   $90,$78
-  .BYTE $40,$98,   $90,$98
-  .BYTE $40,$A8,   $90,$A8
-  .BYTE $40,$C8,   $90,$C8
-  .BYTE $40,$D8,   $90,$D8
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Equip Menu Mode Cursor  [$BEE6 :: 0x3BEF6]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawEquipMenuModeCurs:
-    LDX eq_modecurs          ; put mode cursor in X
-    LDA @lut_CursorX, X       ; use it as an index to get x coord
-    STA spr_x                ; set it
-    LDA #$14
-    STA spr_y                ; y coord fixed at $14
-    JMP DrawCursor           ; draw the cursor and return
-
-  @lut_CursorX:
-     .BYTE $48,  $80,  $B8
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Update Equip Menu Mode Attrib [$BEF7 :: 0x3BF07]
-;;
-;;    This updates the attributes at the top of the nametable
-;;  so that the currently selected "mode" (equip/trade/drop) is highlighted
-;;  to use a different palette (palette 2 instead of the normal 3).
-;;
-;;    This is useless because palette 2 and 3 consist of the exact same colors.  Also,
-;;  the attributes are only enough to change the first 4 letters (tiles) in the name, so
-;;  in "Equip" only the "Equi" would be highlighed.  This could probably be corrected, though.
-;;
-;;    My guess is this is a hold over from the japanese version which probably had shorter
-;;  titles up top, and thus could highlight them easier.  At any rate, in the US version,
-;;  this routine is 100% completely worthless.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-UpdateEquipMenuModeAttrib:
-    LDA eq_modecurs           ; get the mode cursor
-    ASL A
-    ASL A                     ; multiply it by 4 (4 bytes of attribute)
-    TAX                       ; and stuff in X
-
-    LDA #$C3
-    JSR SetPPUAddrTo_23aa     ; Set PPU address to $23C3 (relevent attribute bytes)
-
-    LDA @lut_Attr, X          ; copy over 4 bytes of attribute
-    STA $2007
-    LDA @lut_Attr+1, X
-    STA $2007
-    LDA @lut_Attr+2, X
-    STA $2007
-    LDA @lut_Attr+3, X
-    STA $2007
-
-    LDA #$00                  ; then reset the PPU address
-    STA $2006
-    STA $2006
-
-    RTS                       ; and exit
-
-
-                            ; all attribute changes made to row 1.
-  @lut_Attr:                ; row and column number are 16x16 blocks, zero based.
- ;column:   7 6 - -   9 8 - -   B A - -   D C - -
-    .BYTE %10101111,%11111111,%11111111,%11111111  ; highlight columns 6,7
-    .BYTE %11111111,%10111111,%11101111,%11111111  ; highlight columns 9,A
-    .BYTE %11111111,%11111111,%11111111,%10101111  ; highlight columns C,D
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  SetPPUAddrTo_23aa  [$BF2E :: 0x3BF3E]
-;;
-;;     Itty bitty support routine.  Just sets the PPU address to $23xx where 'xx' is the value
-;;  in A upon call.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-SetPPUAddrTo_23aa:
-    BIT $2002       ; clear PPU toggle
-    LDY #$23
-    STY $2006       ; set PPU address
-    STA $2006
-    RTS             ; and exit
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Unused Phantom Code  [$BF3A :: 0x3BF4A]
-;;
-;;     Looks like this is remnants of code that used to exist, or just didn't
-;;  get overwritten by the assembler for whatever reason.  If you'll notice, it's
-;;  an echo of the above LUT from UpdateEquipMenuModeAttrib and the code
-;;  from SetPPUAddrTo_23aa.  It's as if the assembler pulled all that code back a few
-;;  bytes and just didn't overwrite this with zeros.
-;;
-;;     At any rate... this is totally unused and is included here only for
-;;  completeness sake.
-
-
-    .BYTE           %10111111,%11101111,%11111111
-    .BYTE %11111111,%11111111,%11111111,%10101111
-
-    BIT $2002
-    LDY #$23
-    STY $2006
-    STA $2006
-    RTS
-
-; this is just more unused junk
-  .BYTE $00,$00,$00
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Weapon Permissions LUT   [$BF50 :: 0x3BF60]
-;;
-;;    Weapon permissions.  Each word corresponds to the equip permissions for
-;;  a weapon.  See lut_ClassEquipBit for which bit corresponds to which class.
-;;  Note again that bit set = weapon CANNOT be equipped by that class.
-
-lut_WeaponPermissions:
-  .WORD   $0DE7,$028A,$0400,$02CB,$074D,   $06CB,$07CF,$02CB,$0DE7,$028A
-  .WORD   $05C7,$02CB,$06CB,$07CF,$02CB,   $028A,$06CB,$074D,$07CF,$06CB
-  .WORD   $06CB,$02CB,$06CB,$06CB,$02CB,   $06CB,$02CB,$0504,$07CF,$0F6D
-  .WORD   $0FAE,$0FCB,$0FFE,$0FCB,$0FCA,   $0FCD,$0FCB,$0FEF,$0FDF,$0000
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Armor Permissions LUT  [$BFA0 :: 0x3BFB0]
-;;
-;;    Same deal as above, only for the armor instead of the weapons.
-
-lut_ArmorPermissions:
-  .WORD   $0000,$00C3,$06CB,$07CF,$07DF,   $06CB,$07CF,$07CF,$0FDF,$0FDF
-  .WORD   $0000,$0000,$0000,$0000,$0FFD,   $0FFE,$07CF,$07CF,$07CF,$07CF
-  .WORD   $07CF,$0FDF,$0FDF,$02CB,$0208,   $0000,$07CF,$07CF,$07CF,$0FDF
-  .WORD   $0FCF,$0000,$0000,$07CF,$07CF,   $07CB,$0FCB,$07CB,$0FDF,$0000
-
-
-
-;; unused bytes  [$BFF0 :: 0x3C000]
-
-  .BYTE   $00,$00,$00,$00,$00,$00,$00,$00,    $00,$00,$00,$00,$00,$00,$00,$00
-

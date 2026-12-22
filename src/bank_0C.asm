@@ -7,14 +7,16 @@
 .import GameStart_L
 
 .import CallMusicPlay_L
-.import SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, DrawBattleMagicBox_L, BattleRNG_L, BattleWaitForVBlank_L
-.import DrawCombatBox_L, DrawBattleItemBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
+.import SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L, BattleWaitForVBlank_L
+.import DrawCombatBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .import BattleCrossPageJump_L, WaitForVBlank_L, ClearBattleMessageBuffer_L
 .import BattleOver_ProcessResult_L
 
 BANK_THIS = $0C
 
 .import FarJsr
+.import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleItems, U_DrawBattleMagic
 
 .segment "BANK_0C"
 
@@ -63,7 +65,7 @@ lut_ArmorData:
 ;;    see MAGDATA constants in Constants.inc for layout description
 
 lut_MagicData:
-    .INCBIN "bin/0C_81E0_magicdata.bin"
+    .INCBIN "gba/magic.bin"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -101,7 +103,7 @@ lut_MagicBattleMessages:
 ;;  See ENROMSTAT_xxx constants in Constants.inc for layout
 
 data_EnemyStats:
-  .INCBIN "bin/0C_8520_enemydata.bin"
+  .INCBIN "gba/enemies.bin"
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -735,24 +737,21 @@ BattleSubMenu_Magic:
       JSR DoNothingMessageBox       ; Show the nothing box
       JMP BattleSubMenu_Magic       ; and redo the magic selection submenu from the beginning
       
-  : STA $6B7D                       ; store spell in 6B7D
-    LDA btlcurs_y                   ; get Y selection (effectively the spell level)
-    AND #$03
-    CLC
-    ADC $68B4                       ; add to 68B4.  This index is now complete:  Index from start of char's MP to the level of their chosen spell
-    
-    TAX
-    LDA ch_curmp, X                 ; use that index to get their MP for this level
-    BEQ @NothingBox                 ; if no more MP for this level, cut to "nothing" box and repeat.
-    
+  : SEC
+    SBC #1                  ; 0-based
+    STA $6B7D
+    PHA
+    LDA btlcmd_curchar
+    JSR CharIndexToX
+    PLA
+    FARJSR U_CanCast        ; enough level, enough MP?
+    BCC @NothingBox
+
     LDY btlcmd_curchar
     LDA #$01
     STA btl_charcmdconsumetype, Y   ; put 01 as consumable type (to indicate magic)
-    TXA
-    STA btl_charcmdconsumeid, Y     ; put the spell level as the consumable ID
-    
-    DEC $6B7D                       ; dec index of selected spell (make it 0 based instead of 1 based)
     LDA $6B7D
+    STA btl_charcmdconsumeid, Y     ; and the spell as the consumable ID
     JSR GetPointerToMagicData
     STA $80                         ; $80,81 points to this spell's data
     STX $81
@@ -913,87 +912,32 @@ BattleSubMenu_Drink:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BattleSubMenu_Item:
-    LDA #$00            ; Check the 8 equipment slots and make sure there's at least 1 item
-    LDX #$08
-    LDY #ch_weapons - ch_stats
-    : ORA (btl_ob_charstat_ptr), Y  ; OR all equipment together to see if any are nonzero
-      INY
-      DEX
-      BNE :-
-      
-    AND #$FF                        ; update Z flag to see if all slots were zero
-    BNE :+                          ; if all slots were 0 (no items), flow into @NothingBox, otherwise skip ahead
-    
-  @NothingBox:
-      JSR DoNothingMessageBox       ; Show the "nothing" box
-      JMP CancelBattleAction        ; And cancel this battle action
-      
-  : JSR DrawBattleItemBox_L         ; Draw the item box
-    JSR MenuSelection_Item          ; and run the logic for selecting an item
-    
-    PHA                             ; backup A/B state
-    LDA #$01
-    JSR UndrawNBattleBlocks_L       ; undraw the item box
-    PLA                             ; restore A/B state
-    
-    CMP #$02
-    BNE :+                          ; if B pressed
-      JMP CancelBattleAction        ; cancel action
-      
-  : LDA btlcurs_x               ; Selected column
-    AND #$01
-    STA $88     ; (selected column stored in $88 for later)
-    ASL A                       ;  * 4
-    ASL A
-    STA $68B3
-    LDA btlcurs_y               ;  + Selected row
-    AND #$03
-    CLC
-    ADC $68B3                   ;  = equip slot of selected item
-    
-    ADC #ch_weapons - ch_stats  ; + offset for character equipment = index for ob stats
-    TAY
-    LDA (btl_ob_charstat_ptr), Y; Get the selected equipment
-    AND #$7F                    ; mask off the 'equipped' bit
-    BEQ @NothingBox             ; if zero, print nothing box and exit
-    
-    STA $89                     ; if nonzero, stick it in $89
-    DEC $89                     ; convert from 1-based to 0-based
-    
-    LDA $88                     ; get the selected column (0=weapon, 1=armor)
-    BNE @GetArmorSpell          ; if armor selected jump ahead
-    
-    LDA $89                     ; otherwise weapon selected, get the index
-    LDY btlcmd_curchar
-    CLC
-    ADC #TCITYPE_WEPSTART       ; convert from weapon index to item index
-    STA btl_charcmditem, Y      ; record it in command buffer as item being used
-    
-    LDA $89                     ; get weapon index
-    JSR GetPointerToWeaponData  ; get a pointer to that weapon's data (in XA)
-    JMP @GetSpellCast
+    FARJSR U_BattleItems    ; the gear that casts spells: the character's own and the bag's
+    LDA u_count
+    BNE :+
+      JSR DoNothingMessageBox   ; none: show the "nothing" box
+      JMP CancelBattleAction    ; and cancel this battle action
 
-  @GetArmorSpell:
-    LDA $89                     ; armor index
+  : JSR MenuSelection_Item  ; draw the list and select an item
+    PHA                     ; backup A/B state
+    LDA #$01
+    JSR UndrawNBattleBlocks_L   ; undraw the item box
+    PLA
+    CMP #$02
+    BNE :+                  ; if B pressed
+      JMP CancelBattleAction    ; cancel action
+
+  : LDX u_cur
+    LDA u_list, X
     LDY btlcmd_curchar
-    CLC
-    ADC #TCITYPE_ARMSTART       ; convert to item index
-    STA btl_charcmditem, Y      ; record as item being used
-    
-    LDA $89
-    JSR GetPointerToArmorData   ; pointer to armor data in XA
-    
-  @GetSpellCast:
-    STA $88                     ; store pointer to wep/armor data in $88,89
-    STX $89
-    LDY #$03                    ; Y=3 to index, since byte 3 in both wep/armor data is the "spell cast" entry
-    LDA ($88), Y                ; get spell cast
-    
-    TAX                             ; put it in X
-    DEX                             ; DEX to make it 0-based (FF becomes "no spell")
-    LDY btlcmd_curchar              ; Y=cur char -- default to targetting yourself
+    STA btl_charcmditem, Y  ; record it in command buffer as item being used
+    FARJSR U_ItemSpell      ; the spell it casts
+    TAX
+    DEX                     ; DEX to make it 0-based
+    LDY btlcmd_curchar      ; Y=cur char -- default to targetting yourself
     LDA #$10
     JMP SetCharacterBattleCommand
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -1997,12 +1941,110 @@ BattleTarget_Up:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 MenuSelection_Item:
-    LDY #$10
-    : LDA lut_ItemCursorPos-1, Y
-      STA btlcurs_positions-1, Y
-      DEY
-      BNE :-
-    JMP MenuSelection_2x4
+    LDA #0                  ; u_cur = the entry the cursor is on, in all of the list
+    STA u_cur
+    STA u_page
+  @DrawPage:
+    FARJSR U_DrawBattleItems
+
+  @MainLoop:
+    LDA btl_drawflagsA      ; flip on the flag to draw the cursor
+    ORA #$10
+    STA btl_drawflagsA
+    LDA u_cur
+    AND #$07
+    ASL A
+    TAY
+    LDA lut_ItemCursorPos, Y
+    STA btlcursspr_x
+    LDA lut_ItemCursorPos+1, Y
+    STA btlcursspr_y
+    JSR UpdateSprites_BattleFrame   ; update sprites & do a frame
+    JSR DoFrame_WithInput           ; another frame, and get input
+    CMP btlinput_prevstate
+    BNE @InputChanged
+      JSR UpdateInputDelayCounter
+      BEQ @MainLoop
+      LDA #$03
+      BNE @CheckButtons
+  @InputChanged:
+      LDA #$05
+  @CheckButtons:
+    STA inputdelaycounter
+    LDA btl_input
+    STA btlinput_prevstate
+    AND #$03
+    BNE @ButtonPressed
+
+    LDX u_cur
+    LDA btl_input
+    ASL A
+    BCS @Right
+    ASL A
+    BCS @Left
+    ASL A
+    BCS @Down
+    ASL A
+    BCC @MainLoop
+
+  @Up:
+    DEX
+    BPL @Move
+    LDX u_count
+    DEX
+    BPL @Move
+  @Down:
+    INX
+    CPX u_count
+    BNE @Move
+    LDX #0
+    BEQ @Move
+  @Right:
+    TXA
+    CLC
+    ADC #4
+    CMP u_count
+    BCS @MainLoop
+    TAX
+    BCC @Move
+  @Left:
+    TXA
+    SEC
+    SBC #4
+    BCC @Again
+    TAX
+  @Move:
+    STX u_cur
+    TXA
+    LSR A
+    LSR A
+    LSR A
+    CMP u_page
+    BNE @NewPage
+  @Again:
+      JMP @MainLoop
+  @NewPage:
+      STA u_page            ; the other page
+      LDA #$01
+      JSR UndrawNBattleBlocks_L
+      JMP @DrawPage
+
+  @ButtonPressed:
+    PHA
+    JSR BattleClearVariableSprite   ; erase the cursor sprite
+    JSR BattleFrame
+    PLA
+    RTS
+
+
+;;  X = character index (00,40,80,C0) of character A (0-3)
+CharIndexToX:
+    LSR A
+    ROR A
+    ROR A
+    TAX
+    RTS
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -2037,7 +2079,7 @@ MenuSelection_Magic:
     LDA #$00
     STA $6AF8                   ; set page number to 0 (draw top page of magic box)
     
-    JSR DrawBattleMagicBox_L    ; draw it!
+    FARJSR U_DrawBattleMagic    ; draw it!
     JMP @MenuSelection          ; pointless jump, as this code immediately follws
     
 @MenuSelection:
@@ -2131,7 +2173,7 @@ MenuSelection_Magic:
   : INC $6AF8                   ; page 0 = inc to page 1
     LDA #$01
     JSR UndrawNBattleBlocks_L   ; undraw the page 0 magic box
-    JSR DrawBattleMagicBox_L    ; draw the page 1 magic box
+    FARJSR U_DrawBattleMagic    ; draw the page 1 magic box
   @NormalMove_Down:
     INC btlcurs_y
     RTS
@@ -2147,7 +2189,7 @@ MenuSelection_Magic:
   : DEC $6AF8                   ; page 1?  move to page 0, and redraw it
     LDA #$01
     JSR UndrawNBattleBlocks_L
-    JSR DrawBattleMagicBox_L
+    FARJSR U_DrawBattleMagic
   @NormalMove_Up:
     DEC btlcurs_y
     RTS
@@ -2771,18 +2813,18 @@ lut_TargetMixCursorPos:
 ;;  easier to multiply by 4 than it is to multiply by 3
 
 lut_MagicCursorPos:
-  .BYTE $20, $A6
-  .BYTE $20, $B6
-  .BYTE $20, $C6
-  .BYTE $20, $D6
-  .BYTE $48, $A6
-  .BYTE $48, $B6
-  .BYTE $48, $C6
-  .BYTE $48, $D6
-  .BYTE $70, $A6
-  .BYTE $70, $B6
-  .BYTE $70, $C6
-  .BYTE $70, $D6
+  .BYTE $18, $9E
+  .BYTE $18, $AE
+  .BYTE $18, $BE
+  .BYTE $18, $CE
+  .BYTE $40, $9E
+  .BYTE $40, $AE
+  .BYTE $40, $BE
+  .BYTE $40, $CE
+  .BYTE $68, $9E
+  .BYTE $68, $AE
+  .BYTE $68, $BE
+  .BYTE $68, $CE
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2792,14 +2834,15 @@ lut_MagicCursorPos:
 ;;    Pixel positions for the DRINK submenu.  It uses the 2x4 menu and
 ;;  actually uses all 8 slots!
 lut_ItemCursorPos:
-  .BYTE $10, $A6
-  .BYTE $10, $B6
-  .BYTE $10, $C6
-  .BYTE $10, $D6
-  .BYTE $58, $A6
-  .BYTE $58, $B6
-  .BYTE $58, $C6
-  .BYTE $58, $D6
+  .BYTE $08, $A6
+  .BYTE $08, $B6
+  .BYTE $08, $C6
+  .BYTE $08, $D6
+  .BYTE $60, $A6
+  .BYTE $60, $B6
+  .BYTE $60, $C6
+  .BYTE $60, $D6
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3378,77 +3421,74 @@ CheckForBattleEnd:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-ApplyRegenToAllEnemies:
-            @id = $6BAD         ; local - enemy ID and loop up-counter
-            @loopctr = $68AF    ; local - loop down-counter
-            @ram = $88          ; local - pointer to enemy RAM stats
-            @rom = $8A          ; local - pointer to enemy ROM stats
-            
+ApplyRegenToAllEnemies:         ; 1/20 of the maximum HP, as in Dawn of Souls
+         @id = $6BAD        ; local - enemy slot
+         @ram = $88         ; local - pointer to enemy RAM stats
+         @rom = $8A         ; local - pointer to enemy ROM stats
+
     LDA #0
     STA @id
-    LDA btl_enemycount
-    STA @loopctr
-    
   @MainLoop:
+    LDX @id
+    JSR DoesEnemyXExist
+    BEQ @Next
     LDA @id
     JSR GetEnemyStatPtr
     STA @ram
-    STX @ram+1              ; get the pointer to RAM stats and record it
-    
-    LDY #en_romptr          ; use that to get the ROM pointer, and record it
+    STX @ram+1
+    LDY #en_romptr
     LDA (@ram), Y
     STA @rom
     INY
     LDA (@ram), Y
     STA @rom+1
-    
-    ; Now that we have RAM and ROM pointers for this enemy...
-    LDY #ENROMSTAT_CATEGORY     ; Get the enemy category, and see if they are
-    LDA (@rom), Y               ;  regenerative
+
+    LDY #ENROMSTAT_CATEGORY
+    LDA (@rom), Y
     AND #CATEGORY_REGEN
-    BEQ @Next                   ; If not, skip them -- go to next iteration
-    
-    LDY #en_hp                  ; move their HP to the math buffer
-    LDA (@ram), Y
+    BEQ @Next
+
+    LDY #ENROMSTAT_HPMAX+1
+    LDA (@rom), Y
+    TAX
+    DEY
+    LDA (@rom), Y
+    FARJSR U_Twentieth
+    LDY #en_hp
+    CLC
+    ADC (@ram), Y
     STA btl_mathbuf
     INY
-    LDA (@ram), Y
+    TXA
+    ADC (@ram), Y
     STA btl_mathbuf+1
-    
-    LDA #$00
-    LDX #$03
-    JSR MathBuf_Add             ; regenerative enemies recover 3 HP
-    
-    LDY #ENROMSTAT_HPMAX        ; put HP max in mathbuf2
-    LDA (@rom), Y               ;  ... because a normal CMP would be too simple
-    STA btl_mathbuf+2           ;  ...
-    INY                         ;  ...
-    LDA (@rom), Y
-    STA btl_mathbuf+3
-    
-    LDY #$00                    ; compare HP and MaxHP buffers
-    LDX #$01
-    JSR MathBuf_Compare         ; C will be set if HP >= HPMax
-    
-    BCC :+                      ; cap at Max HP
-      LDA btl_mathbuf+2
-      STA btl_mathbuf+0
-      LDA btl_mathbuf+3
+
+    LDY #ENROMSTAT_HPMAX        ; not above the maximum
+    LDA btl_mathbuf
+    CMP (@rom), Y
+    INY
+    LDA btl_mathbuf+1
+    SBC (@rom), Y
+    BCC :+
+      LDA (@rom), Y
       STA btl_mathbuf+1
-      
-  : LDY #en_hp                  ; move HP back to RAM stats
+      DEY
+      LDA (@rom), Y
+      STA btl_mathbuf
+  : LDY #en_hp
     LDA btl_mathbuf
     STA (@ram), Y
     INY
     LDA btl_mathbuf+1
     STA (@ram), Y
-    
+
   @Next:
-    INC @id                     ; loop until all enemies counted
-    DEC @loopctr
+    INC @id
+    LDA @id
+    CMP #9
     BNE @MainLoop
-    
     RTS
+
     
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3491,68 +3531,49 @@ ApplyEndOfRoundEffects:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-ApplyPoisonToPlayer:
-            @id    = $685A  ; local - temp to hold character ID
-            @index = $6BAD  ; local - temp to hold OB stat index (00, 40, 80, C0)
-            
-    STA @id             ; record character ID
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ASL A               ; left shift 6 to convert to index
-    TAX                 ; put index in X
-    STA @index          ; and back it up for later
-    
-    LDA ch_ailments, X  ; get this character's ailments
-    AND #AIL_POISON
-    BEQ @Exit           ; if they're not poisoned, nothing to do here, so exit
-    
-    LDA ch_curhp, X     ; otherwise, put their HP in the math buffer (GROAN -- why don't you just
-    STA btl_mathbuf     ;  subtract normally?!?!  math buffer is overly complex for this!)
-    LDA ch_curhp+1, X
-    STA btl_mathbuf+1
-    
-    LDA #$00
-    LDX #$02
-    JSR MathBuf_Sub     ; subtract 2 HP for poison
-    
-    LDY btl_mathbuf         ; GRAAAH DRIVE ME INSANE GAME DRIVE ME INSANE!!!  GRAAAH
-    LDX btl_mathbuf+1       ;  (this clips at zero, but is 100% unnecessary.  I rant about
-    JSR ZeroXYIfNegative    ;   this elsewhere in the code)
-    STY btl_mathbuf
+ApplyPoisonToPlayer:            ; 1/20 of the maximum HP, as in Dawn of Souls
+    STA btl_tmpindex
+    JSR CharIndexToX
+    LDA ch_ailments, X
+    AND #AIL_POISON | AIL_DEAD | AIL_STONE
+    CMP #AIL_POISON
+    BNE @Exit                   ; not poisoned (or dead or stone)
+
+    STX btl_tmpchar
+    LDA ch_maxhp, X
+    PHA
+    LDA ch_maxhp+1, X
+    TAX
+    PLA
+    FARJSR U_Twentieth
+    STA btl_mathbuf
     STX btl_mathbuf+1
-    
-    LDA #$00
-    JSR MathBuf_NZ          ; update NZ flags according to math buffer
-    BNE @ExtractFromMathBuf ; if the poison has killed them....
-    
-      LDA #$00                  ; clip their HP at zero.... again... because...
-      STA btl_mathbuf           ;  ...  3rd time's a charm... right?
-      STA btl_mathbuf+1         ;  (grrrrrrr)
-      
-      LDX @index
-      LDA #AIL_DEAD
-      STA ch_ailments, X        ; give them the DEAD ailment
-      
-      LDA @id                   ; then remove their action from the command buffer
-      AND #$03                  ;   this is entirely unnecessary, since poison damage is only
-      ASL A                     ;   applied between rounds
-      ASL A
-      TAY
-      LDA #$00
-      STA btl_charcmdbuf, Y
-      
-  @ExtractFromMathBuf:
-    LDX @index
-    LDA btl_mathbuf             ; take their HP back out of the math buffer
+    LDX btl_tmpchar
+    SEC
+    LDA ch_curhp, X
+    SBC btl_mathbuf
     STA ch_curhp, X
-    LDA btl_mathbuf+1
+    LDA ch_curhp+1, X
+    SBC btl_mathbuf+1
     STA ch_curhp+1, X
-    
+    BCC @Killed
+    ORA ch_curhp, X
+    BNE @Exit
+  @Killed:
+    LDA #0
+    STA ch_curhp, X
+    STA ch_curhp+1, X
+    LDA #AIL_DEAD
+    STA ch_ailments, X
+    LDA btl_tmpindex            ; and erase the command
+    ASL A
+    ASL A
+    TAY
+    LDA #0
+    STA btl_charcmdbuf, Y
   @Exit:
     RTS
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3703,8 +3724,12 @@ Battle_DoPlayerTurn:
         PHA
         
         LDY @playerid
-        LDX btl_charcmdconsumeid, Y ; get the level of this spell
-        DEC ch_mp, X                ; take away a spell charge
+        LDA btl_charcmdconsumeid, Y ; the spell
+        PHA
+        TYA
+        JSR CharIndexToX
+        PLA
+        FARJSR U_PayMP
         
         PLA                         ; restore command index
         TAY
@@ -3768,47 +3793,18 @@ Battle_PlayerTryRun:
     AND #$01                        ; if the 'no run' bit is set in the formation,
     BNE @Fail                       ;   then failure is guaranteed.
     
-    ; Formula for running is pretty simple.
-    ;
-    ;   Run if:  Luck > random[0, level+15]
-    ;
-    ; The problem is... the game is BUGGED and reads the wrong value for the level.. it ends up reading
-    ;  the ailment byte for 2 players after this one (for top 2 slots) or other garbage memory for the
-    ;  bottom 2 players.
-    ;
-    ; This code is also WAAAY more complicated and bigger than it needs to be.  This could be done with a
-    ;   simple CMP instruction -- why they decided to bring the math buffer into this is beyond me.
-    
-    LDY #ch_level - ch_stats        ; Get Level
-    LDA (btl_ib_charstat_ptr), Y    ; BUGGED - Reading wrong value -- should be OB, not IB
+    ; Run if:  Luck > random[0, level+15]
+    LDY #ch_level - ch_stats
+    LDA (btl_ob_charstat_ptr), Y    ; (0-based)
     CLC
-    ADC #15                         ; level + 15
-    TAX                             ; put it in X
-    
+    ADC #16
+    TAX
     LDA #$00
-    STA btl_mathbuf+3               ; zero high byte of math buffer
-    JSR RandAX                      ; random[ 0, level+15 ]
-    TAX                             ; random value in X
-    
-    LDY #ch_luck - ch_stats         ; get player luck
-    LDA (btl_ob_charstat_ptr), Y
-    
-        ; At this point, the game could just STX tmp, CMP tmp and be done with it.. but noooo.  Bring the math buffer into it!
-        ;  make it even more complicated!  Waste all sorts of space!
-    
-    STA btl_mathbuf+2               ; mathbuf+2 now has the player's luck
-    LDA #$01
-    JSR MathBuf_Sub                 ; mathbuf+2 is now luck-randomval
-    
-    LDY btl_mathbuf+2               ; clip at zero.  WHY THE FUCK DO YOU KEEP DOING THIS AFTER EVERY SINGLE CALL TO
-    LDX btl_mathbuf+3               ; MATHBUF_SUB, FINAL FANTASY!?!?  MATHBUF_SUB ALREADY FREAKING CLIPS THE VALUE! THERE
-    JSR ZeroXYIfNegative            ; IS NO NEED TO WASTE FIFTEEN FUCKING BYTES TO DO SOMETHING THAT WAS ALREADY DONE. YOU
-    STY btl_mathbuf+2               ; DO IT EVERY TIME, IT IS DRIVING ME CRAZY! MY BRAIN IS GOING TO EXPLODE!!!!!1
-    STX btl_mathbuf+3               ; GRAAAAAAAAAH
-    
-    LDA btl_mathbuf+2               ; success if low byte was nonzero (if luck > randomval)
-    BNE @Success                    ; failure if zero (luck <= randomval)
-    
+    JSR RandAX
+    LDY #ch_luck - ch_stats
+    CMP (btl_ob_charstat_ptr), Y
+    BCC @Success
+
   @Fail:
     LDA #BTLMSG_CANTRUN             ; on failure, print 'Can't Run' 
     JMP DrawBtlMsg_ClearCombatBoxes ; then clear all combat boxes and exit
@@ -3974,7 +3970,8 @@ PlayerAttackEnemy_Physical:
         ; btl_attacker is updated later
     JSR PrepCharStatPointers        ; get pointer to attacker's OB and IB stats
     
-    STX battle_defender_index       ; set defender index
+    JSR LivingEnemy             ; (another one if the target is defeated already)
+    STX battle_defender_index   ; set defender index
     STX btl_defender
     
     TXA
@@ -3997,14 +3994,25 @@ PlayerAttackEnemy_Physical:
     LDA (btl_ib_charstat_ptr), Y
     STA btl_attacker_strength
     
-    LDY #btlch_category             ; BUGGED - this is pulling a player's category (always 0).  It should be
-    LDA (btl_ib_charstat_ptr), Y    ;  pulling the category of the weapon they're using.
+    LDA #0                      ; the weapon's category and element
     STA btl_attacker_category
-    
-    LDY #btlch_elemweak             ; BUGGED - uses player elemental weakness as attack element.  This is always 0
-    LDA (btl_ib_charstat_ptr), Y    ;  this should be pulling their elemental value from their equipped weapon
     STA btl_attacker_element
-    
+    LDY #ch_weapons - ch_stats
+    LDA (btl_ob_charstat_ptr), Y
+    AND #$7F
+    BEQ :+
+      SEC
+      SBC #1
+      JSR GetPointerToWeaponData
+      STA $88
+      STX $89
+      LDY #4
+      LDA ($88), Y
+      STA btl_attacker_element
+      INY
+      LDA ($88), Y
+      STA btl_attacker_category
+  :
     LDY #btlch_hitrate              ; IB hit rate
     LDA (btl_ib_charstat_ptr), Y
     STA btl_attacker_hitrate
@@ -4136,12 +4144,12 @@ EnemyAttackPlayer_Physical:
     LDA ($86), Y                ;   defending player does not have any category)
     STA btl_attacker_category
     
-    LDY #ENROMSTAT_ELEMWEAK     ; uses enemy's elemental WEAKNESS (from ROM) as their attack element.  BUGGED ?
-    LDA ($86), Y                ; This doesn't make any sense, as it leads to things like FrWolves
+    LDY #ENROMSTAT_UNKNOWN_E    ; the element of its attack (the original used its weakness)
+    LDA ($86), Y
     STA btl_attacker_element    ;  attacking with fire.
     
-    LDY #ENROMSTAT_HITRATE      ; hit rate from ROM
-    LDA ($86), Y
+    LDX battle_attacker_index   ; accuracy
+    LDA u_enhit, X
     STA btl_attacker_hitrate
     
     LDY #en_numhitsmult         ; num hits multiplier from RAM
@@ -4246,18 +4254,17 @@ EnemyAttackPlayer_Physical:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-ClearMathBufHighBytes:
-    LDA #$00
-    STA btl_mathbuf +  1
-    STA btl_mathbuf +  3
-    STA btl_mathbuf +  5
-    STA btl_mathbuf +  7
-    STA btl_mathbuf +  9
-    STA btl_mathbuf + 11
-    STA btl_mathbuf + 13
-    STA btl_mathbuf + 15
-    STA btl_mathbuf + 17
-    STA btl_mathbuf + 19
+LivingEnemy:                    ; X = enemy slot X, or if it is empty another one that is not
+    JSR DoesEnemyXExist
+    BNE @Done
+  @Loop:
+    LDA #0
+    LDX #8
+    JSR RandAX
+    TAX
+    JSR DoesEnemyXExist
+    BEQ @Loop
+  @Done:
     RTS
 
 
@@ -4306,116 +4313,8 @@ DoPhysicalAttack:
     LDX #$00
     JSR PrepareAndDrawSimpleCombatBox
     
-    JSR ClearMathBufHighBytes   ; zero high bytes of math buffers
-    
-    LDA #168                    ; base hit chance of 168
-    STA math_hitchance
-    
-    LDA btl_attacker_strength   ; base damage of attacker's strength value
-    STA math_basedamage
-    
-    LDA btl_attacker_critrate   ; base crit chance of attacker's crit rate
-    STA math_critchance
-    
-    LDA btl_attacker_ailments   ; if attacker has DARK status, penalty of 40 to their hit chance
-    AND #AIL_DARK
-    BEQ :+
-      LDA math_hitchance
-      SEC
-      SBC #40
-      STA math_hitchance
-      
-  : LDA btl_defender_ailments   ; if defender has DARK, bonus of 40 to attacker's hit chance
-    AND #AIL_DARK
-    BEQ :+
-      LDA math_hitchance
-      CLC
-      ADC #40
-      STA math_hitchance
-      
-  : LDA btl_attacker_category       ; see if attacker category matches defender category
-    AND btl_defender_category
-    STA math_category
-    
-    LDA btl_attacker_element        ; see if attacker element matches defender elemental weakness
-    AND btl_defender_elemweakness
-    STA math_element
-    
-    LDA math_category
-    ORA math_element                    ; merge categoy/element matches
-    BEQ :+                              ; if any weaknesses found...
-      LDA #MATHBUF_HITCHANCE            ; +40 bonus to hit chance
-      LDX #40
-      JSR MathBuf_Add
-      LDY math_hitchance
-      LDX math_hitchance+1
-      JSR CapXYAtFF
-      STY math_hitchance
-      STX math_hitchance+1              ; maximum hit chance of 255
-      
-      LDA math_basedamage               ; and +4 bonus to base damage
-      CLC
-      ADC #4
-      STA math_basedamage
-      BCC :+
-        LDA #$FF
-        STA math_basedamage             ; maximum base damage of 255
-
-        
-  : LDA btl_defender_ailments
-    AND #AIL_STUN | AIL_SLEEP
-    BEQ @DefenderMobile         ; if defender alseep or stunned....
-      LDA math_basedamage       ; apply 25% bonus to base damage
-      LSR A
-      LSR A
-      CLC
-      ADC math_basedamage
-      STA math_basedamage
-      BCC :+                    ; (jump past the @DefenderMobile block)
-        LDA #$FF
-        STA math_basedamage     ; cap at 255 base damage
-        JMP :+                  ; (jump past the @DefenderMobile block)
-  
-  @DefenderMobile:                      ; if the defender is mobile (not asleep of stunned)
-      LDA #MATHBUF_HITCHANCE            ; add their hit rate to their hit chance
-      LDX btl_attacker_hitrate          ;   This seems strange to me.  Shouldn't this be done even if defender
-      JSR MathBuf_Add                   ;    is immobile?  Is this BUGGED?
-      LDY math_hitchance
-      LDX math_hitchance+1
-      JSR CapXYAtFF                     ; cap at 255
-      STY math_hitchance
-      STX math_hitchance+1
-    
-      LDA #MATHBUF_HITCHANCE            ; and subtract the defender's evade rate from
-      LDX btl_defender_evade            ;  the hit chance.
-      JSR MathBuf_Sub
-      LDY math_hitchance
-      LDX math_hitchance+1
-      JSR ZeroXYIfNegative              ; cap at 0  (not necessary to do here, since
-      STY math_hitchance                ;   MathBuf_Sub already does this. Whatever)
-      STX math_hitchance+1
-    
-    ;;;;;
-  : LDA math_hitchance
-    BNE :+
-      INC math_hitchance                ; minimum hit chance of 1
-      
-  : LDA math_critchance
-    CMP math_hitchance
-    BCC :+
-      LDA math_hitchance                ; crit chance cannot exceed hit chance
-      STA math_critchance
-      
-  : LDA btl_attacker_numhits            ; get proper number of hits (numhits * mult)
-    LDX btl_attacker_numhitsmult        ;  the mult is essentially the multiplier for the FAST spell
-    JSR MultiplyXA
-    STA math_numhits
-    
-    LDA math_numhits
-    BNE :+
-      INC math_numhits                  ; minimum of 1 hit
-      
-  : LDA btl_attacker_varplt     ; palette to use (unimportant/unused for enemy attacks)
+    FARJSR U_PhysSetup
+    LDA btl_attacker_varplt     ; palette to use (unimportant/unused for enemy attacks)
     LDX #$00                    ; 0 for physical/weapon attacks, nonzero for magic attacks
     JSR UpdateVariablePalette
     
@@ -4461,135 +4360,17 @@ DoPhysicalAttack:
       LDA #BTLMSG_INEFFECTIVE           ; draw the "Ineffective" battle message, clear all combat boxes, and exit
       JMP DrawBtlMsg_ClearCombatBoxes
       
-  : LDA #$00
-    STA battle_critsconnected
-    STA battle_hitsconnected
-    STA battle_totaldamage
-    STA battle_totaldamage+1
-    
-    LDA math_basedamage
-    STA $6BAD                   ; 6BAD is temp space for base damage.  Moved here because we will be writing over math_basedamage
-    
-  @HitLoop:             ;  [A7DD :: 327ED]
-    JSR ClearMathBufHighBytes   ; A=0
-    STA math_dmgcalc            ; zero damage calculation
-    LDX #200
-    JSR RandAX                  ; [0,200]
-    STA math_randhit
-    LDA math_randhit
-    CMP #200
-    BNE :+
-       JMP @NextHitIteration    ; skip if got 200 exactly (guaranteed miss)
-       
-  : LDX $6BAD
-    LDA #$00
-    JSR RandAX
-    CLC
-    ADC $6BAD
-    STA math_basedamage     ; random between [basedmg, basedmg*2]
-    BCC :+                
-      LDA #$FF
-      STA math_basedamage   ; max 255
-      
-  : LDA math_hitchance
-    CMP math_randhit        ; if hit chance is < randhit value, then this was a miss.  Jump ahead
-    BCC @Miss
-    
-    LDA math_basedamage                     ; if it was a hit
-    STA math_dmgcalc                        ;   take random calculated damage
-    LDA #(math_dmgcalc - btl_mathbuf) / 2
-    LDX btl_defender_absorb
-    JSR MathBuf_Sub                         ;   subtract defender's absorb
-    
-    LDY math_dmgcalc            ; really inefficient way to set minimum of 1 damage
-    LDX math_dmgcalc+1
-    JSR ZeroXYIfNegative
-    STY math_dmgcalc
-    STX math_dmgcalc+1
-    LDA math_dmgcalc
-    ORA math_dmgcalc+1
-    BNE :+
-      INC math_dmgcalc
-      
-  : INC battle_hitsconnected    ; count number of hits connected
-  
-  @Miss:                    ; jumps here if we missed, but this code runs regardless of whether or not we hit/missed
-    LDA math_critchance     ; see if hit value is <= crit chance  (this will be impossible if the attack was a miss)
-    CMP math_randhit
-    BCC :+                                  ; if it was... we scored a critical
-      LDA #MATHBUF_DMGCALC
-      LDX math_basedamage                   ; add random damage to our total
-      JSR MathBuf_Add
-      INC battle_critsconnected
-      
-  : LDA #MATHBUF_TOTALDAMAGE
-    LDX #MATHBUF_TOTALDAMAGE
-    LDY #MATHBUF_DMGCALC
-    JSR MathBuf_Add16               ; total damage += dmgcalc
-    
-    LDA $6887
-    BEQ @NextHitIteration           ; we're done if player is attacking
-    LDA btl_attacker_attackailment
-    BEQ @NextHitIteration           ; we're done if no ailment to apply
-    LDA battle_hitsconnected
-    BEQ @NextHitIteration           ; we're done if no hits connected yet
-                                    ;  This is BUGGED!  Logically you would only perform this check if
-                                    ;  THIS attack was a hit.  But instead, this will perform the check
-                                    ;  if ANY attacks up to this point were hits.  This means once an enemy
-                                    ;  connects with one of their hits, each swing afterwards will have a chance
-                                    ;  to inflict an ailment, even if they miss!
-    
-    LDA #100
-    STA math_ailmentchance          ; base chance of connecting ailment = 100
-    LDA btl_defender_elemresist
-    AND btl_attacker_element
-    STA $6868                       ; ?pointless sta/lda
-    LDA $6868
-    BEQ :+                          ; if defender resists attacker's element
-      LDA #$00                      ; chance to connect with ailment is zero  (later will be changed to 1)
-      STA math_ailmentchance
-      
-  : LDA #MATHBUF_AILMENTCHANCE
-    LDX btl_defender_magdef         ; subtract defender's magdef from ailment chance
-    JSR MathBuf_Sub
-    LDY math_ailmentchance
-    LDX math_ailmentchance+1
-    JSR ZeroXYIfNegative
-    STY math_ailmentchance
-    STX math_ailmentchance+1        ; another pointless clipping at zero even though MathBuf_Sub already does it
-    
-    LDA #MATHBUF_AILMENTCHANCE
-    JSR MathBuf_NZ
-    BNE :+
-      INC math_ailmentchance        ; minimum ailment chance of 1
-      
-  : LDA #$00
-    LDX #200
-    JSR RandAX
-    STA battle_ailmentrandchance    ; random value between [0,200]
-    
-    CMP #200
-    BEQ @NextHitIteration           ; if == 200, skip ahead (no ailment)
-    
-    LDA math_ailmentchance
-    CMP battle_ailmentrandchance
-    BCC @NextHitIteration           ; if ailment chance >= rand value, apply the ailment!
-      LDA btl_defender_ailments     ; Do some bit trickery to get only the ailments that
-      EOR #$FF                      ;  the defender does not already have.
+  : FARJSR U_PhysHits
+    LDA u_ail
+    BEQ :+
+      LDA btl_defender_ailments ; Do some bit trickery to get only the ailments that
+      EOR #$FF                  ;  the defender does not already have.
       AND btl_attacker_attackailment
-      
-      JSR PrintPlayerAilmentMessageFromAttack   ; print the message for those ailments
-      
-      LDA btl_defender_ailments     ; apply the ailment
+      JSR PrintPlayerAilmentMessageFromAttack ; print the message for those ailments
+      LDA btl_defender_ailments ; apply the ailment
       ORA btl_attacker_attackailment
       STA btl_defender_ailments
-    
-    ; Jumps here if not applying any ailment
-  @NextHitIteration:
-    DEC math_numhits
-    BEQ :+
-      JMP @HitLoop
-      
+
   : LDA battle_hitsconnected
     CMP #$02                    ; if they connected with 2 or more hits, draw the # of Hits box
     BCC :+
@@ -5523,12 +5304,9 @@ ReSortPartyByAilment:
       LDA char_order_buf, Y         ; check weight of this slot
       CMP char_order_buf+1, Y       ; compare to weight of next slot
       BCC :+                        ; if the weight of this slot is greater (this slot should be after next slot)
-        LDA char_order_buf, Y         ; ... then swap these slots.
-        AND #$03                      ; This swap code is BUGGED, because it gets the index from char_order_buf, which
-        STA $88                       ;  does not actually reflect the character index anymore!  The character index is
-        LDA char_order_buf+1, Y       ;  in @loopctr!  This actually should be swapping @loopctr and @loopctr+1... you
-        AND #$03                      ;  know... the slots we actually checked.
-        STA $89                       ; Because of this, it's possible the routine will screw up the sorting.
+        STY $88                         ; ... then swap these slots
+        INY
+        STY $89
         JSR SwapCharsForSorting
     
     : INC @loopctr                  ; do inner loop 3 times (not 4, because we check slot+1)
@@ -5738,9 +5516,8 @@ LoadOneCharacterIBStats:
     LDY #btlch_wepplt
     STA (btl_ib_charstat_ptr), Y
     
-    LDY #ch_level - ch_stats        ; Unarmed BB's crit rate is 2x his level
+    LDY #ch_vit - ch_stats      ; Unarmed: the crit rate is the vitality
     LDA (btl_ob_charstat_ptr), Y
-    ASL A
     LDY #btlch_critrate
     STA (btl_ib_charstat_ptr), Y
     
@@ -6245,7 +6022,15 @@ LoadEnemyStats:
     LDX $6BD2               ; get the enemy ID
     LDA btl_enemyIDs, X
     LDY #en_enemyid
-    STA (btltmp+$A), Y      ; put it in slot 'btlen_enemyid'
+    STA (btltmp+$A), Y          ; put it in slot 'btlen_enemyid'
+    FARJSR U_EnemyInit          ; intelligence and luck
+    LDX $6BD2
+    LDY #ENROMSTAT_ELEMRESIST
+    LDA (btltmp+$C), Y
+    STA u_enres, X
+    LDY #ENROMSTAT_HITRATE
+    LDA (btltmp+$C), Y
+    STA u_enhit, X
     
   @NextEnemy:
     INC $6BD2           ; inc up-counter to look at next enemy
@@ -6701,9 +6486,11 @@ Battle_DoEnemyTurn:
     BNE @Asleep                     ;  if yes, jump ahead to asleep code                    
         
         ;; Otherwise, they are paralyzed
-    JSR BattleRNG_L         ; random number between [0,255]
-    CMP #25                 ; if that number is less than 25 (less than 10% chance)
-    BCS :+                  ; then the paralysis is cured:
+    LDA #0
+    LDX #99
+    JSR RandAX
+    CMP #25                     ; 25% to recover
+    BCS :+
       LDA #<~AIL_STUN
       JSR ApplyEnemyAilmentMask     ; remove STUN ailment mask
       LDA #ALTBTLMSG_CURED_2        ; display "Cured!" message and end their turn
@@ -6712,21 +6499,21 @@ Battle_DoEnemyTurn:
     BNE @PrintAndEnd
     
   @Asleep:                  ; If the enemy is asleep
-    LDY #en_unknown12       ; This is TOTALLY *BUGGED*
-    LDA (@enram), Y         ; Loads a 16-bit value into the math buffer that is NEVER properly initialized.
-    STA btl_mathbuf         ;   The low byte is enemy's max HP... but the high byte is never set properly
+    LDY #en_romptr              ; wakes up if the maximum HP is above random[0,80]
+    LDA (@enram), Y
+    STA $9C
     INY
     LDA (@enram), Y
-    STA btl_mathbuf+1
-    
-    LDA #$00
+    STA $9D
+    LDA #0
     LDX #$50
-    JSR RandAX              ; then pick a random number between [0,$50]
-    TAX
-    LDA #$01                ; And subtract that number from THE WRONG MATH BUFFER!!!  A should be 0 here, not 1
-    JSR MathBuf_Sub
-    LDA btl_mathbuf+1       ; Then check the high byte
-    BMI :+                          ; if negative, keep sleeping.  Note again, this is IMPOSSIBLE because the value
+    JSR RandAX
+    LDY #ENROMSTAT_HPMAX
+    CMP ($9C), Y
+    INY
+    LDA #0
+    SBC ($9C), Y
+    BCS :+                      ; if not, keep sleeping
       LDA #<~AIL_SLEEP               ;  MathBuf_Sub *CAPS THE DIFFERENCE AT ZERO* so it will NEVER result in a negative number.
       JSR ApplyEnemyAilmentMask     ;  This is so broken.
       LDA #ALTBTLMSG_WOKEUP
@@ -6743,9 +6530,11 @@ Battle_DoEnemyTurn:
     BPL @EnemyActive_AndNotConfused     ; if clear, jump ahead to EnemyActive_AndNotConfused.  Otherwise...
     
     ; If enemy is confused:
-    JSR BattleRNG_L                     ; random [0,$FF]
-    CMP #$40
-    BCS :+                              ; cured if < $40  (25% chance)
+    LDA #0
+    LDX #99
+    JSR RandAX
+    CMP #20
+    BCS :+                      ; 20% to recover
       LDA #<~AIL_CONF
       JSR ApplyEnemyAilmentMask
       JSR DrawCombatBox_Attacker
@@ -6754,17 +6543,13 @@ Battle_DoEnemyTurn:
       
   : JSR DrawCombatBox_Attacker          ; otherwise, the enemy is confused....
     LDA #MG_FIRE - MG_START             ;   cast FIRE on a random enemy  -- which is totally lame.  I would expect stronger
-    STA btl_attackid                    ;   enemies to have a stronger attack.
-    JSR Battle_PrepareMagic             ; Note that even though we are casting FIRE, the attack combat box is never drawn, so
-    JSR Battle_CastMagicOnRandEnemy     ;   it *looks* like a physical attack.
-    JMP ClearAllCombatBoxes             ; then clear all combat boxes and exit
-            ;; NOTE:  This is BUGGED!!!!  As it does a magic effect but does not call Battle_EndMagicTurn so
-            ;;   DoTurn output is not properly prepared.  This means that if the last enemy kills himself
-            ;;   through confusion, the battle will not end and the game will potentially hang.
-            ;;   This should not be JMPing to ClearAllCombatBoxes, but should instead be JMPing to
-            ;;   Battle_EndMagicTurn.  Note that there's an alternative way to fix this in
-            ;;   BattleTurnEnd_CheckForBattleEnd.  See that routine for details.
-    
+    STA btl_attackid            ;   enemies to have a stronger attack.
+    LDA #0
+    STA btlmag_fakeout_ailments
+    JSR Battle_PrepareMagic     ; Note that even though we are casting FIRE, the attack combat box is never drawn, so
+    JSR Battle_CastMagicOnRandEnemy ;   it *looks* like a physical attack.
+    JMP Battle_EndMagicTurn     ; then end the turn (the enemy may have beaten the last one)
+
     ;;  Code reaches here if enemy has normal status -- not stunned, asleep, or confused.  It can just do
     ;;  its normal action:
   @EnemyActive_AndNotConfused:
@@ -6777,9 +6562,10 @@ Battle_DoEnemyTurn:
     LDA (@enram), Y
     STA @enrom+1           ; pointer to enemy ROM data in $9C,9D  (for Enemy_DoAi)
     
-    LDA ch_level
-    ASL A
-    STA $9E             ; $9E = 2*level of party leader
+    LDA ch_level                ; the level of the party leader (Dawn of Souls: once, not
+    CLC                         ;  twice; the levels go up to 99 now)
+    ADC #1
+    STA $9E             ; $9E = level of party leader
     
     ; Check the enemy's morale and see if they are going to run away.
     ; The formula for this is:
@@ -6787,9 +6573,9 @@ Battle_DoEnemyTurn:
     ;   V = X + Morale - L
     ;
     ; where:
-    ;   X = random number between [$00,$32]
+    ;   X = random number between [0,49]
     ;   Morale = enemy's morale stat
-    ;   L = 2* level of the party leader.
+    ;   L = level of the party leader.
     ;
     ;   if V is less than $50, the enemy will run!
     
@@ -6797,11 +6583,11 @@ Battle_DoEnemyTurn:
     LDA (@enram), Y     ; morale
     SEC
     SBC $9E
-    BCC @RunAway        ; run if morale < 2*level_of_leader
+    BCC @RunAway        ; run if morale < level_of_leader
     STA $9E             ; store Morale-L in 9E
     LDA #$00
-    LDX #$32
-    JSR RandAX          ; random between [$00-$32]
+    LDX #49
+    JSR RandAX          ; random between [0,49]
     CLC
     ADC $9E             ; A is now 'V' above... X+Morale-L
     BCS Enemy_DoAi      ; if > 255, do not run
@@ -7198,9 +6984,11 @@ Player_DoMagicEffect:
     LDA btl_attacker            ; Load attacker's stat pointer
     JSR PrepEntityPtr_Player
         
-    LDY #ch_ailments - ch_stats ; check their ailments to see if they're muted.  This is weird, as it's done for
-    LDA (btl_entityptr_obrom), Y; Magic (makes sense), items (weird), and DRINK (no sense at all)
-    AND #AIL_MUTE               ; You could argue this is BUGGED
+    LDA btlmag_magicsource
+    BNE :+                      ; (items and potions work for the silenced)
+    LDY #ch_ailments - ch_stats ; check their ailments to see if they're muted.
+    LDA (btl_entityptr_obrom), Y
+    AND #AIL_MUTE
     BEQ :+
       LDA #ALTBTLMSG_SILENCED_1                 ; if muted, just print "Silenced" message
       JMP ShowAltBattleMessage_ClearAllBoxes    ; clear all boxes, and exit (don't actually do the spell effect)
@@ -7266,7 +7054,18 @@ Battle_PlMag_IsPlayerValid:
     LDY #ch_ailments - ch_stats
     LDA (btl_entityptr_obrom), Y
     AND #AIL_DEAD | AIL_STONE
+    BEQ @Done
+    LDA btlmag_effect           ; dead or stoned: only for the cure of just that
+    CMP #$08
+    BNE @Done
+    LDA (btl_entityptr_obrom), Y
+    AND #AIL_DEAD | AIL_STONE
+    AND btlmag_effectivity
+    EOR (btl_entityptr_obrom), Y
+    AND #AIL_DEAD | AIL_STONE
+  @Done:
     RTS
+
     
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7328,6 +7127,9 @@ Battle_PlMag_TargetAllPlayers:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Battle_PlMag_TargetOneEnemy:
+    LDX btl_defender            ; (another one if the target is defeated already)
+    JSR LivingEnemy
+    STX btl_defender
     JSR DrawCombatBox_Defender      ; draw the defender box (even if they no longer exist)
     LDX btl_defender
     JSR DoesEnemyXExist
@@ -7546,10 +7348,7 @@ Battle_CastMagicOnAllEnemies:
     STA $6BCE                   ; loop counter.  Loop through all 9 enemy slots
     
   @Loop:
-    LDA $6BCE                   ; BUGGED - see if this enemy is the attacker, and skip it if it is.
-    CMP btl_attacker            ;  This doesn't make any sense, as there's no reason why "target all" spells
-    BEQ @Next                   ;  should skip the caster.  It doesn't behave this way for players.
-    
+    LDA $6BCE
     TAX                         ; Skip the enemy if the slot is empty
     JSR DoesEnemyXExist
     BEQ @Next
@@ -7701,9 +7500,8 @@ BtlMag_LoadPlayerDefenderStats:
     LDA btl_defender
     JSR PrepEntityPtr_Player        ; prep entityptr's
     
-    LDY #ch_class - ch_stats        ; load category from OB
-    LDA (btl_entityptr_obrom), Y    ;  BUGGED - this is actually using the character's class as the category.
-    STA btlmag_defender_category    ;    This only matters for HARM spells, which check the Undead bit.  This bit
+    LDA #0                      ; the party belongs to no monster category
+    STA btlmag_defender_category
                                     ;    will be set for the 'Master' and 'Wizard' classes -- making those classes
                                     ;    susceptible to HARM spells.
     
@@ -7750,12 +7548,13 @@ BtlMag_LoadPlayerDefenderStats:
     LDA (btl_entityptr_ibram), Y
     STA btlmag_defender_magdef
     
-    ;; BUGGED
-    ;  This routine does not load btlmag_defender_strength, which means TMPR/SABR
-    ;  will not work when cast on players!
-    
-    ; The rest of these values don't really matter....
-    INY                         ; ??? wasteful
+    LDY #btlch_dmg
+    LDA (btl_entityptr_ibram), Y
+    STA btlmag_defender_strength
+    LDY #btlch_hitrate
+    LDA (btl_entityptr_ibram), Y
+    STA u_defhit
+
     LDA #$00
     STA btlmag_defender_unknownRawInit0
     LDA #$00
@@ -7901,15 +7700,20 @@ BtlMag_LoadEnemyDefenderStats:
     LDA (btl_entityptr_obrom), Y    ; elemental weakness from ROM
     STA btlmag_defender_elemweakness
     INY                             ; Y = ENROMSTAT_ELEMRESIST
-    LDA (btl_entityptr_obrom), Y    ; elemental resistance from ROM
-    STA btlmag_defender_elemresist  ;   BUGGED - loaded from ROM instead of RAM.  Contributes to XFER bug
-    
+    LDX btl_defender
+    LDA u_enres, X              ; elemental resistance
+    STA btlmag_defender_elemresist
+    LDA u_enhit, X
+    STA u_defhit
+
     LDY #en_morale
     LDA (btl_entityptr_ibram), Y    ; morale from RAM
     STA btlmag_defender_morale
     
-    LDA (btl_entityptr_obrom), Y    ; Y also = ENROMSTAT_ABSORB
-    STA btlmag_defender_absorb      ; Absorb/defense from ROM
+    LDY #en_defense
+    LDA (btl_entityptr_ibram), Y
+    STA btlmag_defender_absorb
+    LDY #en_morale
     
     INY                             ; Y = en_evade
     LDA (btl_entityptr_ibram), Y    ; Evade from RAM
@@ -7982,6 +7786,11 @@ PrepareEnemyMagAttack:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BtlMag_SaveEnemyDefenderStats:
+    LDX btl_defender
+    LDA btlmag_defender_elemresist
+    STA u_enres, X
+    LDA u_defhit
+    STA u_enhit, X
     LDA btl_defender                ; get defender slot index
     JSR PrepEntityPtr_Enemy         ; use it to get a pointer to their stats in RAM
     
@@ -8065,10 +7874,34 @@ BtlMag_SavePlayerDefenderStats:
     LDA btlmag_defender_evade
     STA (btl_entityptr_ibram), Y
     
-    ;; BUGGED
-    ;  This routine does not save btlmag_defender_strength, which means TMPR/SABR
-    ;  will not work when cast on players!
-    
+    LDY #btlch_dmg              ; attack
+    LDA btlmag_defender_strength
+    STA (btl_entityptr_ibram), Y
+
+    LDY #btlch_hitrate          ; accuracy; the number of hits follows it
+    LDA (btl_entityptr_ibram), Y
+    CMP u_defhit
+    BEQ @Done
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    STA btl_mathbuf
+    LDA u_defhit
+    STA (btl_entityptr_ibram), Y
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    SEC
+    SBC btl_mathbuf             ; more hits of the weapon
+    LDY #btlch_numhits
+    CLC
+    ADC (btl_entityptr_ibram), Y
+    STA (btl_entityptr_ibram), Y
+  @Done:
     RTS
     
     
@@ -8136,102 +7969,11 @@ BtlMag_PerformSpellEffect:
         .WORD BtlMag_Effect_CureAll
         .WORD BtlMag_Effect_EvadeUp
         .WORD BtlMag_Effect_RemoveResist
-        .WORD BtlMag_Effect_InflictAilment2
-        
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_PrepHitAndDamage  [$B82D :: 0x3383D]
-;;
-;;    Prepares hit rate and damage for a spell.  Specifically it does the following:
-;;
-;;  hitrate   += spell hit rate
-;;  hitrate   -= defender's magdef
-;;  damage     = rand[ damage, damage*2 ]
-;;  magrandhit = rand[ 0, 200 ]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BtlMag_PrepHitAndDamage:
-    LDA #MATHBUF_HITCHANCE
-    LDX btlmag_hitrate
-    JSR MathBuf_Add             ; math_hitchance += spell's base hit rate
-    
-    LDA #MATHBUF_HITCHANCE
-    LDX btlmag_defender_magdef
-    JSR MathBuf_Sub             ; math_hitchance -= defender's magdef
-    
-    LDA #0
-    LDX math_basedamage
-    JSR RandAX
-    TAX                         ; X = rand[ 0, spelldamage ]
-    
-    LDA #MATHBUF_BASEDAMAGE
-    JSR MathBuf_Add             ; math_basedamage = rand[ spelldamage, spelldamage*2 ]
-    
-    JSR Random_0_200
-    JMP WriteAToMagRandHit      ; math_magrandhit = rand[ 0, 200 ]
+    .WORD BtlMag_Effect_InflictAilment2
+        .WORD BtlMag_Effect_Potion      ; 13: fixed HP
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_CalcElemHitChance  [$B851 :: 0x33861]
-;;
-;;    Loads base hit chance and adds elemental bonus/penalty.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_CalcElemHitChance:
-    JSR BtlMag_LoadBaseHitChance        ; load base hit chance
-    
-    LDA btlmag_element
-    AND btlmag_defender_elemresist
-    BEQ :+                              ; if defender resists
-      LDA #0                            ; ... reset hit chance to zero
-      STA math_hitchance
-      STA math_hitchance+1
-      
-  : LDA btlmag_element                  
-    AND btlmag_defender_elemweakness
-    BEQ BtlMag_LoadBaseHitChance_RTS    ; (RTS)
-    LDA #0                              ; if defender is weak to element
-    LDX #40                             ;   add +40 to hit chance
-    JMP MathBuf_Add
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_LoadBaseHitChance  [$B873 :: 0x33883]
-;;
-;;    Loads the base hit chance for a spell in the math buffer.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BtlMag_LoadBaseHitChance:
-    LDA #<148               ; base hit chance of 148
-    STA math_hitchance
-    LDA #>148
-    STA math_hitchance+1
-    
-BtlMag_LoadBaseHitChance_RTS:
-    RTS
-        
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_DidSpellConnect  [$B87E :: 0x3388E]
-;;
-;;    Sets C if a spell connects with its target, or clears C if it misses
-;;
-;;  input:  math_hitchance  = chance for the spell to connect
-;;          math_magrandhit = random number between 0,200
-;;
-;;  output: C = set if spell connected
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BtlMag_DidSpellConnect:
-    LDY #MATHBUF_HITCHANCE      ; compare hit chance
-    LDX #MATHBUF_MAGRANDHIT     ; to mag rand hit
-    JMP MathBuf_Compare
 
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8246,20 +7988,9 @@ BtlMag_MarkSpellConnected:
     LDA #1
     STA btlmag_spellconnected       ; set spellconnected var to nonzero to indicate it connected
     RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_ZeroHitChance  [$B88B :: 0x3389B]
-;;
-;;    Zero the spell's hit chance.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_ZeroHitChance:
-    LDA #0
-    STA math_hitchance
-    STA math_hitchance+1
-    RTS
+
+
     
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8274,48 +8005,25 @@ Battle_ShowIneffective:
     LDA #ALTBTLMSG_INEFFECTIVE
     JMP ShowAltBattleMessage
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  BtlMag_Effect_Damage  [$B899 :: 0x338A9]
+;;  Spell effects.  The numbers come from the rules bank (ult_rules.asm).
 ;;
-;;    Routine for in-battle spell logic:   Do damage.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;    Effect 02: damage to the undead only
+
+BtlMag_Effect_DamageUndead:
+    LDA btlmag_defender_category
+    AND #CATEGORY_UNDEAD
+    BNE BtlMag_Effect_Damage
+    RTS                                 ; (did not connect)
+
+;;  Effect 01: damage
 
 BtlMag_Effect_Damage:
-    JSR BtlMag_MarkSpellConnected           ; damage spells always connect
-    JSR BtlMag_LoadBaseHitChance            ; load base hit chance (since damage always hits, this becomes more of a "critical" chance)
-    JSR PutEffectivityInDamageMathBuf       ; Load spell effectivity into 'damage' math buffer
-    
-    LDA btlmag_element
-    AND btlmag_defender_elemresist          ; see if the defender resists this element
-    BEQ :+                                  ; if they do...
-      JSR BtlMag_ZeroHitChance              ; ... zero the hit/crit chance
-      LSR math_basedamage+1                 ; and halve the damage
-      ROR math_basedamage
-      
-  : LDA btlmag_element
-    AND btlmag_defender_elemweakness        ; see if they are weak to the element
-    BEQ :+                                  ; if yes...
-      LDA #MATHBUF_HITCHANCE
-      LDX #40
-      JSR MathBuf_Add                       ; crit bonus of +40
-      
-                                            ; damage *= 1.5
-      LDX #MATHBUF_BASEDAMAGE               ;   copy 1x damage into temp buffer
-      LDY #$02                              ;  (use math buf 2 as a temp buffer)
-      JSR MathBuf_CopyXToY
-      
-      LSR math_basedamage+1                 ;   damage *= 0.5
-      ROR math_basedamage
-      
-      LDA #MATHBUF_BASEDAMAGE               ;   then add the backup back into the damage
-      LDX #$02                              ;   resulting in 1.5 damage
-      LDY #MATHBUF_BASEDAMAGE
-      JSR MathBuf_Add16
-      
-    ; Once damage is set up...
-  : JSR BtlMag_PrepHitAndDamage             ; Get hit/damage stuff into math buffers
+    JSR BtlMag_MarkSpellConnected       ; damage spells always connect
+    FARJSR U_SpellDamage
+    ; <- flow into
   ; JMP BtlMag_ApplyDamage                  ; <- Flow into
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8325,211 +8033,82 @@ BtlMag_Effect_Damage:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BtlMag_ApplyDamage:
-    LDA math_magrandhit
-    CMP #200
-    BEQ :+                          ; if the hit/crit roll was 200, this is NOT a crit
-      JSR BtlMag_DidSpellConnect    ; See if the spell connected as a critical
-      BCC :+                        ; if yes...
-        ASL math_basedamage         ; ... do 2x damage
-        ROL math_basedamage+1
-        
-  : LDA #MATHBUF_MAGDEFENDERHP
+    LDA #MATHBUF_MAGDEFENDERHP
     LDX #MATHBUF_MAGDEFENDERHP
     LDY #MATHBUF_BASEDAMAGE
-    JSR MathBuf_Sub16               ; HP -= damage
-    JMP DrawDamageCombatBox         ; Then draw the damage combat box and exit.
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  PutEffectivityInDamageMathBuf  [$B8F9 :: 0x33909]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    JSR MathBuf_Sub16                   ; HP -= damage
+    JMP DrawDamageCombatBox             ; Then draw the damage combat box and exit.
 
-PutEffectivityInDamageMathBuf:
-    LDA btlmag_effectivity          ; move effectivity into the math buffer!
-    STA math_basedamage
-    LDA #0
-    STA math_basedamage+1
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_DamageUndead  [$B905 :: 0x33915]
-;;
-;;    Routine for in-battle spell logic:   Damage undead.
-;;
-;;    Note that this routine does NOT check elemental resistence/weakness.  Therefore, all
-;;  damage undead spells are treated as non-elemental even if they are assigned an element.
-;;  One could argue this is BUGGED -- although HARM spells are non-elemental in the game
-;;  anyway so it doesn't really matter.
-;;
-;;    An easy fix for this would be to check the category first, and simply jump to the normal
-;;  BtlMag_Effect_Damage if they are undead... instead of jumping to BtlMag_ApplyDamage
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_Effect_DamageUndead:
-    JSR BtlMag_LoadBaseHitChance        ; Load base hit/crit chance
-    JSR PutEffectivityInDamageMathBuf   ; load up base damage
-    JSR BtlMag_PrepHitAndDamage         ; crit rate, randomize damage
-    
-    LDA btlmag_defender_category        ; Check defender category to see if they are undead...
-    AND #CATEGORY_UNDEAD
-    BNE :+                              ; if not...
-      LDA #0
-      STA math_basedamage
-      STA math_basedamage+1             ; zero the amount of damage we're doing (is this necessary?)
-      
-      LDA #0
-      STA btlmag_spellconnected         ; indicate that the spell did not connect (unnecessary, as this was initialized to zero)
-      RTS                               ; and exit.
-      
-    ; Otherwise, if defender is undead..
-  : JSR BtlMag_MarkSpellConnected       ; Mark the spell as connected
-    JMP BtlMag_ApplyDamage              ; And do the actual damage!
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_DoStatPrep  [$B929 :: 0x33939]
-;;
-;;    Prep hit rate and damage for a spell.  Factors elemental resistence into hit rate.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BtlMag_DoStatPrep:
-    JSR BtlMag_CalcElemHitChance        ; apply elemental bonus/penalty to spell hit chance
-    JMP BtlMag_PrepHitAndDamage
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_InflictAilment  [$B92F :: 0x3393F]
-;;
-;;    Routine for in-battle spell logic:   Inflict ailment.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 03: ailment
 
 BtlMag_Effect_InflictAilment:
-    JSR BtlMag_DoStatPrep
-    LDA math_magrandhit             ; get random hit roll
-    CMP #200                        ; if rolled an even 200, skip ahead to a 'miss'
-    BEQ @Miss
-      JSR BtlMag_DidSpellConnect
-      BCC @Miss
-        JSR BtlMag_ApplyAilments
-        JMP BtlMag_MarkSpellConnected
-  
-  @Miss:
-    LDA #0            
-    STA btlmag_spellconnected       ; indicate that the spell did not connect (unnecessary, as this was initialized to zero)
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_ApplyAilments  [$B94A :: 0x3395A]
-;;
-;;    Applies the magic's ailments to the defender.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
+    LDA btlmag_effectivity              ; no effect if the target has it already
+    AND btlmag_defender_ailments
+    BNE BtlMag_Miss
+    FARJSR U_SpellHit
+    BCC BtlMag_Miss
 BtlMag_ApplyAilments:
-    LDA btlmag_effectivity          ; effectivity byte is the ailment(s) to add
-    PHA                             ; back it up
-    AND btlmag_defender_ailments    ; See if defender has this ailment (or really, any of these ailment) already
-    BEQ :+                          ;   If yes...
-      JSR Battle_ShowIneffective    ;   ... show "Ineffective" message
-      
-  : PLA                             ; restore ailment byte
-    ORA btlmag_defender_ailments    ; add to existing ailments
+    LDA btlmag_effectivity
+    ORA btlmag_defender_ailments
     STA btlmag_defender_ailments
-    RTS                             ; and exit
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_Slow  [$B95E :: 0x3396E]
-;;
-;;    'Slow' effect reduces the defender's hit mulitplier, which negates 'FAST'
-;;  if they are fasted, or reduces their maximum hit count to 1 otherwise.
-;;
-;;    Note you could argue that this spell is BUGGED, since if the target is already slowed, this spell
-;;  will have no effect, but will still visually indicate that it worked.  It would be more appropriate
-;;  to print "ineffective" to show that it doesn't stack.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    JMP BtlMag_MarkSpellConnected
+BtlMag_Miss:
+    RTS
+
+;;  Effect 04: one hit multiplier less
 
 BtlMag_Effect_Slow:
-    JSR BtlMag_DoStatPrep           ; Load up hit chance w/ element applied
-    LDA math_magrandhit
-    CMP #200                        ; hit roll of 200 = guaranteed miss
-    BEQ @Done
-    JSR BtlMag_DidSpellConnect      ; See if they connected.  If not...
-    BCC @Done                       ;  ... miss
-    
-    JSR BtlMag_MarkSpellConnected   ; Otherwise, mark that this connected
-    DEC btlmag_defender_numhitsmult ; Decrease their hit multiplier
-    BPL @Done                       ;   if it wrapped...
-    INC btlmag_defender_numhitsmult ;   ... INC it to undo it.  (This is where the 'bug' is, btlmag_spellconnected should be zero'd here)
-  
-  @Done:
-  ; RTS                             ; <- Flow into
+    FARJSR U_SpellHit
+    BCC BtlMag_Miss
+    LDA btlmag_defender_numhitsmult
+    BEQ BtlMag_Miss
+    DEC btlmag_defender_numhitsmult
+    JMP BtlMag_MarkSpellConnected
 
-;; Common RTS that is branched to by various surrounding code
-BtlMag_Effect_Slow_RTS:
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_LowerMorale  [$B979 :: 0x33989]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 05: lower the morale
 
 BtlMag_Effect_LowerMorale:
-    JSR BtlMag_DoStatPrep           ; Load up hit chance w/ element applied
-    LDA math_magrandhit
-    CMP #200                        ; hit roll of 200 = automatic miss
-    BEQ BtlMag_Effect_Slow_RTS
-    
-    JSR BtlMag_DidSpellConnect      ; see if the spell connected
-    BCC BtlMag_Effect_CureAil_RTS   ; if not, jump ahead to an RTS
-    
-    LDA btlmag_defender_morale      ; subtract spell effectivity from defender morale
+    FARJSR U_SpellHit
+    BCC BtlMag_Miss
+    LDA btlmag_defender_morale          ; subtract spell effectivity from defender morale
     SEC
     SBC btlmag_effectivity
     BCS :+
-        LDA #0                      ; cap at 0 (don't let it wrap)
+        LDA #0                          ; cap at 0 (don't let it wrap)
   : STA btlmag_defender_morale
-    JMP BtlMag_MarkSpellConnected   ; then mark the spell as connected and exit.
+    JMP BtlMag_MarkSpellConnected
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_RecoverHP  [$B999 :: 0x339A9]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 13: potion, a fixed number of HP
+
+BtlMag_Effect_Potion:
+    LDX #0
+    LDA btlmag_effectivity
+    JMP BtlMag_AddHP
+
+;;  Effects 06, 07: recover HP
 
 BtlMag_Effect_RecoverHP:
-    JSR BtlMag_MarkSpellConnected   ; HP recovery always connects (doesn't it miss if dead?)
-    
-    LDA btlmag_defender_ailments    ; Check defender ailment
-    AND #AIL_DEAD
-    BNE BtlMag_Effect_Slow_RTS      ; If they're dead, do nothing
-    
-    LDA btlmag_effectivity          ; This block just does:  X = rand[ effectivity, effectivity*2 ], capping at 255
-    TAX
-    LDA #0
-    JSR RandAX                      ;   random between [0,effectivity]
+    FARJSR U_SpellHeal
+
+BtlMag_AddHP:                           ; XA more HP, up to the maximum
+    TAY
+    LDA btlmag_defender_ailments
+    AND #AIL_DEAD | AIL_STONE
+    BNE BtlMag_Miss
+    JSR BtlMag_MarkSpellConnected
+    TYA
     CLC
-    ADC btlmag_effectivity          ;   random between [effectivity, effectivity*2]
-    BCC :+
-      LDA #$FF                      ;   (cap at 255)
-  : TAX
-  
-    LDA #MATHBUF_MAGDEFENDERHP      ; Add X to defender's HP
-    JSR MathBuf_Add
-    
+    ADC btlmag_defender_hp
+    STA btlmag_defender_hp
+    TXA
+    ADC btlmag_defender_hp+1
+    STA btlmag_defender_hp+1
     LDX #MATHBUF_MAGDEFENDERMAXHP
     LDY #MATHBUF_MAGDEFENDERHP
-    JSR MathBuf_Compare             ; Compare current HP with max HP
-    BCC BtlMag_Effect_CureAil_RTS   ; if hp < maxhp, just exit
-    JMP BtlMag_SetHPToMax           ; otherwise, set HP to the maximum   (strangely, this could just flow into it, but it actually JMPs)
+    JSR MathBuf_Compare                 ; Compare current HP with max HP
+    BCC BtlMag_Miss                     ; if hp < maxhp, just exit
+    ; <- flow into
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -8553,15 +8132,26 @@ BtlMag_SetHPToMax:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BtlMag_Effect_CureAilment:
-    LDA btlmag_defender_ailments    ; Get the defender's ailments
-    AND btlmag_effectivity          ; See if they have any of the ailments we're trying to cure
-    BEQ BtlMag_Effect_CureAil_RTS   ;  If not, no effect, just exit
-    
-    LDA btlmag_effectivity          ; Otherwise, cure ailment bits
+    LDA btlmag_defender_ailments        ; Get the defender's ailments
+    AND btlmag_effectivity              ; See if they have any of the ailments we're trying to cure
+    BEQ BtlMag_Effect_CureAil_RTS       ;  If not, no effect, just exit
+    LSR A
+    BCC :+                              ; back from death: 1 HP, or all of them
+      LDA #1
+      STA btlmag_defender_hp
+      LDA #0
+      STA btlmag_defender_hp+1
+      LDA btlmag_hitrate
+      CMP #255
+      BNE :+
+        JSR BtlMag_SetHPToMax
+  : LDA btlmag_effectivity              ; Otherwise, cure ailment bits
     EOR #$FF
     AND btlmag_defender_ailments
     STA btlmag_defender_ailments
-    JSR BtlMag_MarkSpellConnected   ; and mark the spell as connected
+    JSR BtlMag_MarkSpellConnected       ; and mark the spell as connected
+    ; RTS      ; <- flow into
+
   ; RTS                             ; <- flow into
   
     
@@ -8601,13 +8191,23 @@ BtlMag_Effect_ElemResist:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_Effect_AttackUp:
-    LDA btlmag_defender_strength    ; identical to BtlMag_Effect_AbsorbUp, but modify attack power instead
-    ADC btlmag_effectivity
+BtlMag_Effect_AttackUp:                 ; 0B: accuracy and attack (SABR)
+    LDA u_defhit
+    ADC btlmag_hitrate
+    BCC :+
+      LDA #$FF
+  : STA u_defhit
+    ; <- flow into
+
+BtlMag_Effect_AttackUp2:                ; 0D: attack (TMPR)
+    LDA btlmag_effectivity
+    CLC
+    ADC btlmag_defender_strength
     BCC :+
       LDA #$FF
   : STA btlmag_defender_strength
     JMP BtlMag_MarkSpellConnected
+
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -8628,69 +8228,36 @@ BtlMag_Effect_Fast:
       
   : STA btlmag_defender_numhitsmult
     RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_AttackUp2  [$BA28 :: 0x33A38]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_Effect_AttackUp2:
-    LDA $6884                       ; BUGGED - this is *probably* supposed to be using the spell hit-rate value
-    ADC btlmag_hitrate              ;   as a HIT bonus and then the effectivity as a DAMAGE bonus, but defender's
-    BCC :+                          ;   hit rate is not loaded into memory, so this end up adding it to
-      LDA #$FF                      ;   some other part of mem.  Note that this doesn't matter in the original
-  : STA $6884                       ;   game, as TMPR and SABR both have 0 for the spell's hit rate.
-  
-            ; Code here is a duplicate of BtlMag_Effect_AttackUp.  You could just JMP there and save
-            ;   all this space.
-    LDA btlmag_effectivity          ; Add the spell effectivity to the defender's attack power.
-    CLC
-    ADC btlmag_defender_strength
-    BCC :+
-      LDA #$FF                      ; cap at 255
-  : STA btlmag_defender_strength
-    JMP BtlMag_MarkSpellConnected   ; Indicate spell connected.
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_EvadeDown  [$BA46 :: 0x33A56]
-;;
-;;      This spell effect is BUGGED and will always miss its target.  It's actually a very easy
-;;  fix -- all you have to do is change the offending JMP to a BEQ
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 0E: evade down. LOCK can fail, LOK2 cannot (as in Dawn of Souls)
 
 BtlMag_Effect_EvadeDown:
-    JSR BtlMag_DoStatPrep           ; prep hit rate & apply elemental resistance and stuff
-    LDA math_magrandhit
-    CMP #200                        ; hit roll of 200 = automatic miss
-    JMP @Done                       ; BUGGED -- this should be BEQ, not JMP.  Since it always jumps,
-                                    ;   this means the spell never has any effect and always misses!
-        ; due to bug, this code is never reached, but it works as you'd expect:
-    JSR BtlMag_DidSpellConnect      ; see if the spell connected
-    BCC @Done                       ; if not, exit
-    LDA btlmag_defender_evade       ; if yes, subtract effectivity from defender's evade
+    LDA btl_attackid
+    CMP #MG_LOK2 - MG_START
+    BEQ :+
+      FARJSR U_SpellHit
+      BCC @Done
+  : LDA btlmag_defender_evade
     SEC
     SBC btlmag_effectivity
     BCS :+
-      LDA #0                        ; clip at 0
+      LDA #0                            ; clip at 0
   : STA btlmag_defender_evade
-    JSR BtlMag_MarkSpellConnected   ; then mark that the spell connected
+    JMP BtlMag_MarkSpellConnected
   @Done:
     RTS
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_CureAll  [$BA68 :: 0x33A78]
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 0F: all HP, no ailments. Not for the dead and the stoned
 
 BtlMag_Effect_CureAll:
-    JSR BtlMag_SetHPToMax           ; Fill HP to max
-    LDA #0                          ; and zero ailments, curing all of them
+    LDA btlmag_defender_ailments
+    AND #AIL_DEAD | AIL_STONE
+    BNE BtlMag_Effect_CureAil_RTS
+    JSR BtlMag_SetHPToMax               ; Fill HP to max
+    LDA #0                              ; and zero ailments, curing all of them
     STA btlmag_defender_ailments
-    JMP BtlMag_MarkSpellConnected   ; mark as connected
+    JMP BtlMag_MarkSpellConnected       ; mark as connected
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -8705,131 +8272,34 @@ BtlMag_Effect_EvadeUp:
       LDA #$FF
   : STA btlmag_defender_evade
     JMP BtlMag_MarkSpellConnected
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Random_0_200  [$BA83 :: 0x33A93]
-;;
-;;  Gets a random number between [0,200]
-;;
-;;    This is used for "hit rolls".  The attack/magic is considered a hit if this
-;;  number is less than a calculated hit rate.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-Random_0_200:
-    LDA #0
-    LDX #200
-    JSR RandAX
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  WriteAToMagRandHit  [$BA8B :: 0x33A9B]
-;;
-;;  Writes A to mag rand hit entry in math buffer.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-WriteAToMagRandHit:
-    STA math_magrandhit
-    LDA #0
-    STA math_magrandhit+1
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_RemoveResist  [$BA94 :: 0x33AA4]
-;;
-;;    This routine does its own version of elemental resistance checking to see about the elemental
-;;  hit bonus -- and really, there's [little] reason for it.  It could be SERIOUSLY trimmed by calling
-;;  BtlMag_DoStatPrep.
-;;
-;;    The only difference I can see is that this is doing is when the target is both weak AND resistent
-;;  to the element.  In that case, this code will result in a hit rate of 188, whereas DoStatPrep will
-;;  result in a hit rate of 40.
-;;
-;;    It's weird that this does elemental checks at all -- I mean... the whole point of this is to remove
-;;  elemental resistance, so what good is it if it is thwarted by elemental resistence?  Fortunately,
-;;  the only spell to use it (XFER) is nonelemental so it doesn't matter.
-;;
-;;  XFER bug explained:
-;;      XFER removes elemental resistence.  It works properly when cast on players, but not when cast on
-;;  enemies.  On enemies it has no effect.
-;; 
-;;      The bug is not in this code -- the below routine works fine.  It modifies the target's elemental
-;;  resistence correctly.  The problem is, for enemies, this value is taken from their ROM stats
-;;  and not their RAM stats.  So after the spell is resolved, this new elemental resistence stat is not
-;;  used and the enemy stat remains unchanged.
-;;
-;;      The problem is in BtlMag_LoadEnemyDefenderStats, BtlMag_SaveEnemyDefenderStats, and
-;;  PlayerAttackEnemy_Physical.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Effect 11: no resistances any more (XFER)
 
 BtlMag_Effect_RemoveResist:
-    JSR BtlMag_LoadBaseHitChance        ; load base hit chance (148)
-    LDA btlmag_element
-    AND btlmag_defender_elemresist
-    BEQ :+
-      JSR BtlMag_ZeroHitChance          ; if defender resists, hit chance = 0
-  : LDA btlmag_element
-    AND btlmag_defender_elemweakness
-    BEQ :+                              ; if defender is weak,
-      LDA #188                          ; hit chance = 188
-      STA math_hitchance                ;   (148 base + 40 bonus)
-      
-  : LDA #MATHBUF_HITCHANCE
-    LDX btlmag_hitrate
-    JSR MathBuf_Add                     ; add spell's hit rate to chance
-    LDA #MATHBUF_HITCHANCE
-    LDX btlmag_defender_magdef
-    JSR MathBuf_Sub                     ; subtract defender's magdef from hit chance
-    
-    JSR Random_0_200                    ; get hit roll
-    CMP #200                            ; 200 = always miss
-    BEQ BtlMag_Effect_RemRst_RTS
-    
-    JSR WriteAToMagRandHit              ; record hit roll
-    JSR BtlMag_DidSpellConnect          ; check to see if spell connected
-    BCC BtlMag_Effect_RemRst_RTS        ; if it did...
+    FARJSR U_SpellHit
+    BCC BtlMag_Effect_RemRst_RTS
     LDA #0
-    STA btlmag_defender_elemresist      ; clear all defender's elemental resistance
-    JSR BtlMag_MarkSpellConnected       ; and mark that the spell connected.
-    
-  ; RTS                                 ; <- flow into
-
-  
-;; Common RTS that is branched to by various surrounding code
+    STA btlmag_defender_elemresist
+    JMP BtlMag_MarkSpellConnected
 BtlMag_Effect_RemRst_RTS:
     RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BtlMag_Effect_InflictAilment2  [$BAD7 :: 0x33AE7]
-;;
-;;  Inflicts the desired ailment.  There is NO randomness involved.  Whether or not it
-;;  hits depends solely on remaining HP and elemental resistence.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;  Effect 12: ailment without a roll, for 300 HP or less and no resistance
 
 BtlMag_Effect_InflictAilment2:
-    LDA btlmag_element                  ; If the defender resists the elemenu
+    LDA btlmag_element
     AND btlmag_defender_elemresist
-    BNE BtlMag_Effect_RemRst_RTS        ; then they are 100% immune.  Branch to RTS
-    
+    BNE BtlMag_Effect_RemRst_RTS
+    LDA btlmag_effectivity
+    AND btlmag_defender_ailments
+    BNE BtlMag_Effect_RemRst_RTS
     LDA #<300
-    STA math_magrandhit
+    CMP btlmag_defender_hp
     LDA #>300
-    STA math_magrandhit+1
-    LDY #MATHBUF_MAGRANDHIT
-    LDX #MATHBUF_MAGDEFENDERHP
-    JSR MathBuf_Compare                 ; see if defender's HP is under 300
-    
-    BCC BtlMag_Effect_RemRst_RTS        ; if not, FAIL/exit
-    
-    JSR BtlMag_ApplyAilments            ; otherwise, apply the ailments
-    JMP BtlMag_MarkSpellConnected       ; and mark as connected, and exit
+    SBC btlmag_defender_hp+1
+    BCC BtlMag_Effect_RemRst_RTS
+    JMP BtlMag_ApplyAilments
 
 
     
@@ -8904,7 +8374,10 @@ BtlMag_HandleAilmentChanges:
     JMP @NextAilment                ; And continue looping through ailments.
     
   @AilmentCured:
-    TXA                             ; use loop counter to get message
+    LDA #ALTBTLMSG_CURED_2
+    CPX #7                      ; "Cured!" for stone and death
+    BCS @PrintMessageAndNext
+    TXA                         ; use loop counter to get message
     CLC
     ADC #ALTBTLMSG_CURED_1-1        ; -1 since loop counter is 1 based
     BNE @PrintMessageAndNext        ; print it and keep looping

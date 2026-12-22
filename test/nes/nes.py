@@ -22,7 +22,8 @@ for n, r, a in (("new", P, [C.c_char_p, u32, C.c_char_p]), ("free", None, [P]), 
                 ("reset", None, [P]), ("frame", I, [P, u8]), ("run", I, [P, u64]), ("stop", None, [P, I, I]),
                 ("call", I, [P, u16, u8, u8, u8, u8, u64]), ("trap", I, [P, u16, I]), ("untrap", None, [P]),
                 ("watch", None, [P, I]), ("render", None, [P, I]), ("bank", I, [P]), ("ptr", P, [P, I]),
-                ("get", u32, [P, I]), ("set", None, [P, I, u32]), ("bankset", None, [P, I]), ("read", u8, [P, u16])):
+                ("get", u32, [P, I]), ("set", None, [P, I, u32]), ("bankset", None, [P, I]), ("read", u8, [P, u16]),
+                ("dice", None, [P, I, I, C.POINTER(u16), I]), ("dpos", I, [P])):
     f = getattr(L, "nes_" + n)
     f.restype, f.argtypes = r, a
 BTN = dict(right=1, left=2, down=4, up=8, start=0x10, select=0x20, b=0x40, a=0x80)
@@ -45,7 +46,7 @@ def labels(path=None):
             continue
         d = dict(x.split("=", 1) for x in rest.strip().split(",") if "=" in x)
         if k == "seg":
-            segs[d["id"]] = int(d.get("bank", "0"), 0) if "bank" in d else None
+            segs[d["id"]] = int(d["ooffs"]) // 0x4000 if "ooffs" in d else None
         else:
             rows.append(d)
     for d in rows:
@@ -180,9 +181,22 @@ class Game(Nes):
             if s.ult:
                 s.ram[s.sym["prg_bank"]] = b
         r = L.nes_call(s.h, s.sym[name], a, x, y, c, cycles)
-        if r == 2:
-            s.crash(name)
-        return r == 1
+        if r != 1:
+            s.crash(name + (" did not return" if r == 0 else ""))
+        return True
+
+    def sub(s, name, **k):
+        """call a routine in the middle of the game, which then goes on as if nothing had happened; returns a, x, y, p"""
+        r = [L.nes_get(s.h, i) for i in range(6)]
+        b, pb = s.bank, s.ram[s.sym["prg_bank"]] if s.ult else 0
+        s.call(name, **k)
+        out = s.a, s.x, s.y, s.p
+        L.nes_bankset(s.h, b)
+        if s.ult:
+            s.ram[s.sym["prg_bank"]] = pb
+        for i, v in enumerate(r):
+            L.nes_set(s.h, i, v)
+        return out
 
     def trap(s, name):
         return L.nes_trap(s.h, s.sym[name], s.bk[name] if s.bk[name] is not None else -1)
@@ -196,6 +210,11 @@ class Game(Nes):
 
     def stop(s, name=None):
         L.nes_stop(s.h, s.sym[name] if name else -1, s.bk[name] if name and s.bk[name] is not None else -1)
+
+    def dice(s, values):
+        """the next random numbers of the new rules (Roll): value % range; None = the game's own"""
+        s._dice = (u16 * len(values))(*values) if values else None
+        L.nes_dice(s.h, s.sym["Roll"], s.bk["Roll"], s._dice, len(values) if values else 0)
 
     # overworld shortcuts, standing still
     def battle(s, f):

@@ -824,3 +824,58 @@ far_a           = $0340
 far_x           = $0341
 far_y           = $0342
 far_p           = $0343
+
+  ; Characters: bytes the original left unused. Gear: ch_weapons+0 is the weapon and
+  ;  ch_armor+0..3 the body armor, shield, helmet and gloves in use (id | $80, or 0).
+  ;  Everything else is in the shared bag: one count per item id, at 'items'.
+ch_basehit      = ch_stats + $27    ; accuracy and evade without agility and gear
+ch_baseevade    = ch_stats + $28
+ch_curmp16      = ch_magicdata + $20    ; 2 bytes each: one MP pool
+ch_maxmp16      = ch_magicdata + $22
+
+bag_first       = $1C               ; first and last+1 item id kept in the bag
+bag_stop        = $6C
+save_mark       = unsram + $F0      ; 4 bytes: "this save has the Ultimate format"
+
+  ; battle, one per enemy slot
+u_enint         = $0344     ; 9
+u_enluck        = $034D     ; 9
+u_enres         = $0356     ; 9  elemental resistance (XFER and the wall spells change it)
+u_enhit         = $035F     ; 9  accuracy (SABR)
+
+u_defhit        = $0368     ; accuracy of a spell's target
+u_hit           = $0369     ; 2
+u_atk           = $036B     ; 2
+u_crit          = $036D
+u_hits          = $036E
+u_r             = $036F
+u_ail           = $0370
+u_acc           = $0371     ; 2, signed
+u_int           = $0373
+u_luck          = $0374
+u_dmg           = $0375     ; 3
+u_rn            = $0378     ; 2
+u_rr            = $037A
+u_rv            = $037B     ; 3
+u_ma            = $037E
+u_mb            = $037F
+u_mc            = $0380     ; 2
+u_t             = $0382     ; 8 scratch bytes
+u_char          = $038A
+u_idx           = $038B
+u_itemid        = $038C
+u_row           = $038D
+u_col           = $038E
+u_name          = $0390     ; 9
+u_stats         = $039A     ; 8: the equip screen's comparison
+u_next          = $03A2     ; 3
+u_slot          = $03A5
+u_page          = $03A6
+u_count         = $03A7
+u_cur           = $03A8
+u_pend          = $03A9
+u_dig           = $03AA     ; 3
+u_keep          = $03AD
+
+u_list          = $6E00     ; $60 item ids (menus and the battle ITEM list)
+u_gains         = $6AAC     ; 5: which stats went up (read by the level-up messages)

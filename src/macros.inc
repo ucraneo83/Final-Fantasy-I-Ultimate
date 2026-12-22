@@ -37,5 +37,5 @@
 .macro FARJSR lbl
     JSR FarJsr
     .WORD lbl
-    .BYTE .BANKBYTE(lbl)
+    .BYTE <.BANK(lbl)
 .endmacro
