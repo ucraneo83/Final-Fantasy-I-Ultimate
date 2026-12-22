@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 3 (2026-12-22), `ff1-ult.nes` CRC32 `E9D30B81`. When something looks wrong, a
+Build 4 (2026-12-22), `ff1-ult.nes` CRC32 `7235BDA5`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -8,18 +8,31 @@ screenshot and the save file (`.sav`) are enough.
 |---|---|
 | Every dialogue, page by page, on the screen | 281 texts, 393 pages |
 | Who says what at each step of the story (people with several texts) | 42 cases |
-| Every name in full on every screen (battle, bag, equip, magic, shops) | 835 checks |
-| Formulas against the real GBA code | 0 different |
+| Every name in full on every screen (battle, bag, equip, magic, shops) | 839 checks |
+| Formulas, and all weapons and armor, against the real GBA code | 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
 | Rules, chests, shops, saves, bug fixes | done |
 | Save, power off, go on: overworld, canoe, ship, airship, town, dungeons up to 5 maps deep; the way back out | done |
 | Buying and selling any amount, with little and with much gil, full and empty bags | 8 shops |
 | SELECT in Equip: nothing in the bag is better, nothing is lost | 32 characters |
+| What the shops show while browsing: change, arrow, who can use it, who can learn | 8 gear and 5 magic shops |
+| Every item in the menu and in battle: effect, used up, not used up without effect | 43 items |
+| What monsters leave, at the chance of the GBA | 49 monsters |
+| Equip in battle: numbers, spells that were cast before, bag, turn | 40 changes |
+| Saves of build 3: bag and worn gear | 4 saves |
 | Config, play time, Order, battle cursor | done |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 3)
+## Please try (new in build 4)
+1. **Shops**: is it clear now who can use a weapon or armor, and who gets better?
+2. **Magic shops**: the spell first, then the character.
+3. **Items**: the new list with descriptions; use some in the menu and in battle.
+4. **Equip in battle**: change a weapon, then attack.
+5. **Your save of build 3**: is everything still in the bag?
+6. **Dash**: only in towns and dungeons.
+
+## Still good to try from build 3
 1. **Save in a dungeon**, switch off, go on: same place? Then walk out, or use Teleport and Exit.
 2. **Shops**: buy several at once, sell from the bag, look at the numbers for each character.
 3. **Equip, SELECT**: do you agree with the gear it picks?

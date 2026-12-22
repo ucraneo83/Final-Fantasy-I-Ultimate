@@ -21,15 +21,15 @@ numbers and the short words of the interface only.
 
 ## Names (bank 0A)
 - Up to 15 letters, no icons. "Full-Life" is "FullLife": the magic menus have 8 letters.
-- Tent, Cabin, House are Sleeping Bag, Tent, Cottage; they still restore what they do on
-  the NES.
+- Item numbers: 1-$11 key items, $16 items, $41 weapons, $81 armor, all in the GBA's order;
+  spells have numbers of their own (`SpellName`). Descriptions: bank 13.
 
 ## Screens
 - Battle: boxes as wide as their text, on two lines that do not touch; the monsters and
-  Attack / Magic / Items / Flee. Items has the potions (DRINK is gone) and the gear that
-  casts a spell, with the spell below. Magic lists only known spells, in two columns.
+  Attack / Magic / Items / Equip / Flee. Items has the items that work in battle and the gear
+  that casts a spell, with the spell below. Magic lists only known spells, in two columns.
 - Shops: name, level of a spell and price on one line, below the shopkeeper.
-- Items: two columns and pages. Equip: one column, left and right turn pages.
+- Items: 16 lines and pages, with the description of the item at the cursor. Equip: one column, left and right turn pages.
 - Status: HP and MP too. Party creation, title, intro, bridge scene (6 pages) and ending
   (20 pages) have the texts of the GBA; the credits are the NES's.
 - The letters are the NES's plus : " * ( ) & + ; and a dash; the "g" is redrawn.

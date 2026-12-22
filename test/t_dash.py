@@ -1,5 +1,5 @@
-"""Dash (B held): twice the speed, and the map drawn is the same as walking, on
-the overworld (foot, canoe, ship, airship) and on all 61 maps."""
+"""Dash (B held): twice the speed on all 61 maps, and the map drawn is the same as
+walking. Not on the overworld (foot, canoe, ship, airship)."""
 import random
 from common import *
 
@@ -44,7 +44,7 @@ base = Game(level=20, items="canoe:1")
 patch(base, "OWCanMove", (0x18, 0x60))
 patch(base, "CanPlayerMoveSM", (0x18, 0x60))
 if "speed" not in ARGS or 1:
-    for v, name, want in ((1, "foot", (16, 8)), (2, "canoe", (16, 8)), (4, "ship", (8, 4)), (8, "airship", (4, 4))):
+    for v, name, want in ((1, "foot", (16, 16)), (2, "canoe", (16, 16)), (4, "ship", (8, 8)), (8, "airship", (4, 4))):
         t = []
         for dash in (0, 1):
             g = base.clone(); g.w(0x42, v), g.w(0x46, v)

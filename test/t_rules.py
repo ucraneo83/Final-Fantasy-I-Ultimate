@@ -2,6 +2,7 @@
 python3 test/t_rules.py [-v] [name of one part]
 """
 import random
+import struct
 from common import *
 import mksave
 
@@ -14,6 +15,8 @@ BAG = 0x6020
 def world(**k):
     k.setdefault("level", 10)
     return Game(**k)
+
+IDMAP = open(os.path.join(ROOT, "src/gba/idmap.bin"), "rb").read()
 
 def alive(g, n=400):
     """run on: the game must still be running on the map"""
@@ -46,8 +49,8 @@ def new_game():
         b, r = CH(c), start[16 * (g.r(CH(c)) % 6):]
         check([g.r16(b + 0xC), g.r16(MP(c) + 2)] == [r[0] | r[1] << 8, r[2] | r[3] << 8] and [g.r(b + 0x10 + k) for k in range(5)] == list(r[4:9]) and
               [g.r(b + 0x18), g.r(b + 0x1C)] == [r[12] | 0x80, r[13] | 0x80] and g.r16(b + 0x16) == 14, f"new game: character {c} (class {g.r(b)}) starts as in Dawn of Souls")
-    check(not any(g.r(BAG + i) for i in range(0x1C, 0xD0)), "new game: the bag is empty")
-    check(bytes(g.r(0x60F0 + i) for i in range(4)) == b"FF1\2", "new game: format mark")
+    check(not any(g.r(BAG + i) for i in range(0x16, 0xC7)), "new game: the bag is empty")
+    check(bytes(g.r(0x60F0 + i) for i in range(4)) == b"FF1\3", "new game: format mark")
     g.press("start"), g.step(80), g.press("b"), g.step(60)
     check(alive(g), "new game: menu opens and closes")
 
@@ -122,16 +125,16 @@ def saves():
             for k in range(8):
                 v = g.r(CH(c) + 0x18 + k)
                 if v:
-                    gear[(v & 0x7F) + (0x1B if k == 0 else 0x43)] = gear.get((v & 0x7F) + (0x1B if k == 0 else 0x43), 0) + 1
+                    gear[(v & 0x7F) + (0x40 if k == 0 else 0x80)] = gear.get((v & 0x7F) + (0x40 if k == 0 else 0x80), 0) + 1
                     ok.append(v & 0x80 and k not in (1, 2, 3))
         want = {}
-        for part, off in (("weapons", 0x1B), ("armor", 0x43)):
+        for part, off in (("weapons", 0x1B), ("armor", 0x43)):         # (numbers of the NES)
             for it in kw[part].split(","):
                 i = int(it.split(":")[1].rstrip("*")) + off
-                want[i] = want.get(i, 0) + 1
-        have = {i: g.r(BAG + i) + gear.get(i, 0) for i in range(0x1C, 0x6C) if g.r(BAG + i) + gear.get(i, 0)}
+                want[IDMAP[i]] = want.get(IDMAP[i], 0) + 1
+        have = {i: g.r(BAG + i) + gear.get(i, 0) for i in range(0x41, 0xC7) if g.r(BAG + i) + gear.get(i, 0)}
         check(all(ok) and have == want and sum(gear.values()) == 9, f"original save: all gear is there, {sum(gear.values())} pieces still on")
-        check([g.r(BAG + 25), g.r(BAG + 22), g.r(BAG + 1), g.r24(0x601C)] == [20, 3, 1, 12345], "original save: items and gold")
+        check([g.r(BAG + 0x16), g.r(BAG + 0x25), g.r(BAG + 1), g.r24(0x601C)] == [20, 3, 1, 12345], "original save: items and gold")
     # save at the inn, continue: the same data
     g.w16(CH(0) + 0xA, 5), g.w16(MP(1), 3)
     g.shop(51), g.step(150)
@@ -141,7 +144,7 @@ def saves():
     h = Game(sav=sav)
     a, b = sav[0x400:0x800], bytes(h.wram[0x000:0x400])
     diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xF7, 0xF8, 0xF9, 0xFA, 0xFD, 0xFE, 0xFF)]   # (the time played, the checksum)
-    check(sav[0x4F0:0x4F4] == b"FF1\2" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
+    check(sav[0x4F0:0x4F4] == b"FF1\3" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
 
 def house():
     g = world(classes="0,3,4,5", level=20, items="house:2", spells="all")
@@ -153,29 +156,39 @@ def house():
     check(m[1:] == [g.r16(MP(c) + 2) for c in (1, 2, 3)] and m[1] > 1, f"house: the MP are full in the saved game ({m})")
 
 # ---------------------------------------------------------------- bag
+def gil_text(g):
+    s, a = "", g.sym["dlg_item"]
+    while g.r(a):
+        c = g.r(a)
+        s += chr(48 + c - 0x80) if c < 0x8A else " " if c == 0xFF else chr(97 + c - 0xA4)
+        a += 1
+    return s
+
 def chests():
     g = world(items="heal:20")
     S = g.sym
-    t = PRG[0x3100:0x3200]
-    prices = PRG[0x37C00:]
+    C = open(os.path.join(ROOT, "src/gba/chests.bin"), "rb").read()
+    old = PRG[0x3100:0x3200]
+    t = [C[i] if C[256 + i] == 255 else 0x100 for i in range(256)]
+    same = sum(old[i] < 0x6C and IDMAP[old[i]] == t[i] or old[i] >= 0x6C and t[i] == 0x100 for i in range(256))
+    check(same >= 230, "chests: %d of 256 have what they had in the original, the rest what the GBA has" % same)
     ok = True
     for i in range(256):
         g.w(S["game_flags"] + i, 0)
         n = t[i]
-        g0, b0 = g.r24(0x601C), g.r(BAG + n) if n < 0x6C else 0
+        g0, b0 = g.r24(0x601C), g.r(BAG + n) if n < 0x100 else 0
         g.w(0x45, i), g.w(0x7D, 0)
         a, *_ = g.sub("OpenTreasureChest")
-        if n < 0x6C:
+        if n < 0x100:
             good = g.r(BAG + n) == b0 + 1 and g.r24(0x601C) == g0
         else:
-            good = g.r24(0x601C) == g0 + (prices[2 * n] | prices[2 * n + 1] << 8)
+            good = g.r24(0x601C) == g0 + (C[i] | C[256 + i] << 8) and gil_text(g) == "%d gil" % (C[i] | C[256 + i] << 8)
         good &= a == 0xF0 and g.r(S["game_flags"] + i) & 4 and g.r(0x7D) == (1 if n < 0x16 else 2)
         if not good:
             check(False, f"chest {i:02X}: item {n:02X}, text {a:02X}, sound {g.r(0x7D)}")
         ok &= bool(good)
-    check(ok, "all 256 chests give what they gave in the original, weapons and armor to the bag")
-    g.w(BAG + 0x20, 99)
-    i = t.index(0x20) if 0x20 in t else next(k for k in range(256) if 0x1C <= t[k] < 0x6C)
+    check(ok, "all 256 chests give what is in them, gil with the right text")
+    i = next(k for k in range(256) if 0x41 <= t[k] < 0xC7)
     g.w(BAG + t[i], 99), g.w(S["game_flags"] + i, 0), g.w(0x45, i)
     a, *_ = g.sub("OpenTreasureChest")
     check(a == 0xF1 and g.r(BAG + t[i]) == 99 and not g.r(S["game_flags"] + i) & 4, "a chest with a 100th piece stays closed")
@@ -183,18 +196,18 @@ def chests():
 def smith():
     g = world(items="adamant:1")
     S = g.sym
-    n0 = g.r(BAG + 0x1C + 0x26)
+    n0 = g.r(BAG + 0x41 + 0x26)
     g.sub("Talk_Smith")
-    check(g.r(BAG + 0x1C + 0x26) == n0 + 1 and g.r(BAG + 7) == 0, "the smith's Xcalbur goes to the bag")
+    check(g.r(BAG + 0x41 + 0x26) == n0 + 1 and g.r(BAG + 7) == 0, "the smith's Xcalbur goes to the bag")
 
 def shops():
     g = world(classes="0,3,4,5", weapons="0:1,0:2,0:3,0:4,1:5,1:6,1:7,2:8,3:9*", gold=50000)
-    bag = lambda: {i: g.r(BAG + i) for i in range(0x1C, 0x6C) if g.r(BAG + i)}
+    bag = lambda: {i: g.r(BAG + i) for i in range(0x41, 0xC7) if g.r(BAG + i)}
     b0 = bag()
     g.shop(1), g.step(150)
     g.press("a", 3, 120), g.press("down", 3, 30), g.press("a", 3, 120), g.press("a", 3, 120)
     b1 = bag()
-    check(b1[0x1D] == b0[0x1D] + 1 and g.r24(0x601C) == 49996, "shop: a weapon goes to the bag")
+    check(b1[0x42] == b0.get(0x42, 0) + 1 and g.r24(0x601C) == 49996, "shop: a weapon goes to the bag")
     g.press("b", 3, 60), g.press("down", 3, 30), g.press("a", 3, 120)
     for _ in range(5):
         g.press("down", 3, 60)
@@ -231,14 +244,16 @@ def equip():
     g = world()
     S = g.sym
     where = PRG.find(bytes(g.rom(0x10, S["ClassBit"] + i) for i in range(24)), 0x38000, 0x3C000)
-    w2 = PRG.find(bytes(g.rom(0x10, S["WeaponPermissions"] + i) for i in range(160)), 0x38000, 0x3C000)
-    check(where > 0 and w2 > 0, "who can equip what: the tables of the original")
+    old = PRG.find(struct.pack("<5H", 0x0DE7, 0x028A, 0x0400, 0x02CB, 0x074D), 0x38000, 0x3C000)
+    now = lambda i: g.rom(0x10, S["WeaponPermissions"] + 2 * i) | g.rom(0x10, S["WeaponPermissions"] + 2 * i + 1) << 8
+    same = all(now(IDMAP[0x1C + i] - 0x41) == PRG[old + 2 * i] | PRG[old + 2 * i + 1] << 8 for i in range(80))
+    check(where > 0 and old > 0 and same, "who can equip what: the tables of the original")
     for seed in range(6):
         random.seed(seed)
         g = world(classes=("0,1,2,3", "4,5,6,7", "8,9,10,11")[seed % 3], level=30)
-        for i in range(0x1C, 0x6C):
+        for i in range(0x41, 0xC7):
             g.w(BAG + i, random.randrange(3))
-        n = lambda: [g.r(BAG + i) + sum(1 for c in range(4) for k in range(5) if g.r(CH(c) + (0x18 if k == 0 else 0x1B + k)) == ((i - (0x1B if k == 0 else 0x43)) & 0x7F | 0x80) and (k == 0) == (i < 0x44)) for i in range(0x1C, 0x6C)]
+        n = lambda: [g.r(BAG + i) + sum(1 for c in range(4) for k in range(5) if g.r(CH(c) + (0x18 if k == 0 else 0x1B + k)) == ((i - (0x40 if k == 0 else 0x80)) & 0x7F | 0x80) and (k == 0) == (i < 0x81)) for i in range(0x41, 0xC7)]
         n0 = n()
         g.press("start"), g.step(60), g.press("down"), g.press("down"), g.press("a"), g.step(30), g.press("a"), g.step(150)
         worn = 0
@@ -285,8 +300,8 @@ def magic_menu():
 def heal_potion():
     g = world(classes="0,3,4,5", level=20, items="heal:3")
     g.w16(CH(0) + 0xA, 10)
-    g.press("start"), g.step(60), g.press("a"), g.step(60), g.press("a"), g.step(60), g.press("a"), g.step(100), g.press("a"), g.step(100)
-    check(g.r16(CH(0) + 0xA) == 60 and g.r(BAG + 25) == 2, f"menu: HEAL potion gives 50 HP ({g.r16(CH(0) + 0xA) - 10})")
+    g.press("start"), g.step(60), g.press("a"), g.step(60), g.press("a"), g.step(60), g.press("a"), g.step(100)
+    check(g.r16(CH(0) + 0xA) == 60 and g.r(BAG + 0x16) == 2, f"menu: HEAL potion gives 50 HP ({g.r16(CH(0) + 0xA) - 10})")
 
 def class_change():
     g = world(classes="0,1,2,5", level=20, spells="all", weapons="0:4*,3:2*")

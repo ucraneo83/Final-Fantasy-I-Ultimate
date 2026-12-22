@@ -18,9 +18,9 @@
 .import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
-.import FarJsr
-.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_SaveInfo, SMBack
-.export ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
+.import FarJsr, SpellName, LoadSpellPrice
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_SaveInfo, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc
+.export MagicStatus, ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
 
@@ -41,7 +41,7 @@ lut_ShopStrings:
 ;;  LUT containing shop data  [$8300 :: 0x38310]
 
 lut_ShopData:
-  .INCBIN "bin/0E_8300_shopdata.bin"
+  .INCBIN "gba/shops.bin"          ; stock of Dawn of Souls (tools/dos_data.py)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -253,11 +253,21 @@ PrintCharStat:
     JMP PrintNumber_1Digit
 
 @Stat2Digit:       ; same as below routines -- but 1 byte, 2 digits
+    CMP #ch_luck-ch_stats
+    PHP
     CLC
     ADC char_index
     TAX
     LDA ch_stats, X
-    STA tmp
+    PLP
+    BCS :++             ; (luck: the gear adds none)
+      ADC ch_stats+ch_bonus-ch_str, X       ; Ultimate: with what the gear adds
+      BPL :+
+        LDA #0
+    : CMP #100
+      BCC :+
+        LDA #99
+  : STA tmp
     JMP PrintNumber_2Digit
 
 @Stat3Digit:
@@ -4092,6 +4102,10 @@ EnterShop:
     STA joy_a
 
     JSR LoadShopCHRPal     ; load up the CHR and palettes (and the shop type)
+    FARJSR U_ShopTiles     ; Ultimate: the arrows
+    LDA #0
+    STA sh_lookon
+    STA sh_delay
     JSR DrawShop           ; draw the shop
 
     LDA shop_type              ; use the shop type to get the entry point for this shop
@@ -4114,22 +4128,26 @@ EnterShop:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-  MagicShop_Exit:
-    RTS
-
-  MagicShop_CancelPurchase:
-    LDA #$25
-    JSR DrawShopDialogueBox      ; "too bad... something else?" dialogue
-    JMP MagicShop_Loop           ; jump ahead to loop
-
+;;    Ultimate: first the spell, then who learns it. While choosing, the box at the
+;;  left says who can (U_ShopLook).
 
 EnterShop_Magic:
+    LDA #$0D
+    JSR DrawShopDialogueBox      ; "what would you like" dialogue
+  MagicShop_List:
+    JSR LoadShopInventory
+    JSR ShopSelectBuyMagic
+    BCC :+
+      RTS                        ; B: leave the shop
+  : LDX cursor
+    LDA item_box, X
+    STA sh_item
     LDA #$17
     JSR DrawShopDialogueBox      ; "Who will learn the spell" dialogue
-
-  MagicShop_Loop:
+    LDA #2
+    STA sh_lookon                ; (the party stays as it is)
     JSR ShopLoop_CharNames       ; Have the player select a party member
-    BCS MagicShop_Exit           ; if they pressed B, exit the shop
+    BCS MagicShop_List           ; B: back to the spells
 
     LDA cursor                   ; otherwise, get their selection
     ROR A
@@ -4137,48 +4155,94 @@ EnterShop_Magic:
     ROR A
     AND #$C0                     ; shift and mask to get the char index
     STA shop_charindex           ; record it
+    LDA sh_item
+    STA shop_curitem
+    JSR MagicShop_AssertLearn    ; (goes to MagicShop_Loop if it can't be learnt)
 
-    JSR ShopSelectBuyMagic       ; now have them select the spell to buy from the
-                                 ;   shop inventory
-    BCS MagicShop_Loop           ; if they press B, restart the loop
-
-    LDX cursor                   ; otherwise get the cursor in X
-    LDA item_box, X              ; use it to get the item ID they selected
-    STA shop_curitem             ; record that as the current item
-
-    JSR MagicShop_AssertLearn    ; assert that the selected character can learn
-                                 ;  this spell.
-
-                                 ; code only reaches here if the character
-                                 ; can learn the spell.  If they can't
-                                 ; AssertLearn jumps back to the magic loop.
-    JSR DrawShopBuyItemConfirm   ; Draw item price and confirmation dialogue
-    JSR ShopLoop_YesNo           ; Give the player the yes/no option
-
-    BCS MagicShop_CancelPurchase ; cancel purchase if they pressed B
-    LDA cursor
-    BNE MagicShop_CancelPurchase ; or if they selected "No"
-
-    JSR Shop_CanAfford           ; check to make sure they can afford the purchase
-    BCC @FinalizePurchase        ; if yes... finalize the purchase
-
-      LDA #$10                   ; ... otherwise
+    LDX sh_item
+    DEX
+    TXA
+    JSR LoadSpellPrice
+    LDA tmp
+    STA shop_curprice
+    LDA tmp+1
+    STA shop_curprice+1
+    JSR Shop_CanAfford
+    BCC :+
+      LDA #$10
       JSR DrawShopDialogueBox    ; "you can't afford it" dialogue
-      JMP MagicShop_Loop         ; keep looping
-
-  @FinalizePurchase:
-    JSR ShopPayPrice             ; subtract the item price from party GP
+      JMP MagicShop_Loop
+  : JSR ShopPayPrice             ; subtract the item price from party GP
     LDX shop_charindex           ; get the empty slot in X
     LDA shop_spell               ; get the adjusted spell ID
     STA ch_spells, X             ; add this spell to char's magic list
-    JMP EnterShop_Magic          ; and re-enter the shop
+    LDA #$13
+    JSR DrawShopDialogueBox      ; "Thank you, what else?" dialogue
+  MagicShop_Loop:
+    LDA #100                     ; (time to read it)
+    STA sh_delay
+    JMP MagicShop_List
+
+;;  MagicStatus: can character X learn spell A?  A = 0 yes, 1 no, 2 not yet (level u_ma),
+;;  3 knows it, 4 no place on that level
+MagicStatus:
+    STA tmp+2
+    STX tmp+5
+    LDA ch_class, X
+    ASL A
+    TAX
+    LDA lut_MagicPermisPtr, X
+    STA tmp
+    LDA lut_MagicPermisPtr+1, X
+    STA tmp+1
+    LDA tmp+2
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    LDA tmp+2
+    AND #7
+    TAX
+    LDA (tmp), Y
+    AND lut_BIT, X
+    BEQ :+
+      LDA #1
+      RTS
+  : INX                         ; the spell as it is kept in the list
+    STX tmp+3
+    LDA tmp+2
+    LSR A
+    AND #$1C
+    ORA tmp+5
+    TAX
+    LDA tmp+3
+    CMP ch_spells, X
+    BEQ @Known
+    CMP ch_spells+1, X
+    BEQ @Known
+    CMP ch_spells+2, X
+    BEQ @Known
+    LDA ch_spells, X
+    BEQ @Free
+    LDA ch_spells+1, X
+    BEQ @Free
+    LDA ch_spells+2, X
+    BEQ @Free
+      LDA #4
+      RTS
+  @Known:
+      LDA #3
+      RTS
+  @Free:
+    LDX tmp+5
+    LDA tmp+2
+    FARJSR U_SpellOK
+    LDA #0
+    BCS :+
+      LDA #2
+  : RTS
 
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Enter Equip Shop  [$A3AC :: 0x3A3BC]
-;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EnterShop_Equip:
@@ -4205,6 +4269,8 @@ EnterShop_Equip:
 
     LDA #$0D
     JSR DrawShopDialogueBox     ; "what would you like" dialogue
+    LDA #0
+    STA sh_delay
 
   @BuyMore:
     JSR ShopSelectBuyItem       ; have the player select something
@@ -4213,9 +4279,13 @@ EnterShop_Equip:
     PHA
     JSR LoadShopInventory       ; (the strings overwrite it)
     PLA
+    CMP #1
+    BEQ @BuyMore                ; (B: just back to the list)
     TAX
-    LDA @Answers, X             ; "What else?", "Too bad...", "You can't afford it", "You can't carry more"
+    LDA @Answers, X             ; "What else?", "You can't afford it", "You can't carry more"
     JSR DrawShopDialogueBox
+    LDA #100                    ; (time to read it)
+    STA sh_delay
     JMP @BuyMore
   @Answers: .byte $13, $25, $10, $0C
 
@@ -4260,10 +4330,11 @@ ShopAmount:
     LDX cursor
     LDA item_box, X
     STA sh_item
-    LDA #$11
-    JSR DrawShopDialogueBox         ; "How many?"
-    LDA sh_item
-    JSR LoadPrice
+    LDX #2                          ; (the party stays as it is)
+    LDY sh_lookon
+    BEQ :+
+      STX sh_lookon
+  : JSR LoadPrice
     LDX tmp
     LDY tmp+1
     STX sh_price
@@ -4709,6 +4780,7 @@ ClinicBuildNameString:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ShopFrame:
+    INC framecounter
     JSR ClearOAM               ; clear OAM
     JSR DrawShopPartySprites   ; draw the party sprites
     JSR DrawShopCursor         ; and the cursor
@@ -4903,7 +4975,7 @@ ShopSellPage:
       LDA shop_type
       CMP #$06
       BCC @Loop
-        LDX #item_tent-items           ; the item shops: tents and potions
+        LDX #I_POTION                  ; the item shops: all items
         LDA #TCITYPE_WEPSTART
         STA u_cur
   @Loop:
@@ -4970,6 +5042,14 @@ ShopSelectBuyMagic:                 ; (spells: with their level)
     STA u_idx
 
 ShopSelect:
+    LDA #$FF                        ; look at the party with the first item
+    STA sh_last
+    LDX #0
+    LDA shop_type
+    CMP #4
+    BCS :+
+      INX
+  : STX sh_lookon
     LDA #$02
     JSR DrawShopBox                 ; the box of the list
     LDA #0
@@ -4977,18 +5057,42 @@ ShopSelect:
   @Loop:
     LDX cursor_max
     LDA item_box, X
-    BEQ @Done
-    STA shop_curitem
+    BNE :+
+      JMP @Done
+  : STA shop_curitem
+    LDX shop_type
+    DEX
+    DEX
+    CPX #2
+    BCC @Spell                      ; (shop types 2 and 3)
     LDA #$02                        ; the name
     LDY #10
     JSR @DrawPart
     LDA u_idx
     BNE @Count
-      LDA shop_curitem
-      CMP #MG_START
-      BCC :+
-        SBC #MG_START               ; the level of a spell: "L3"
-        LSR A
+      LDA #$03                      ; the price
+      LDY #25
+      JSR @DrawPart
+      JMP @Next
+  @Spell:
+        SEC
+        SBC #1
+        PHA
+        JSR SpellName
+        LDA #<u_name
+        STA text_ptr
+        LDA #>u_name
+        STA text_ptr+1
+        LDY #10
+        JSR @DrawText
+        PLA
+        PHA
+        JSR LoadSpellPrice
+        JSR PrintNumber_5Digit
+        LDY #25
+        JSR @DrawText
+        PLA
+        LSR A                       ; its level: "L3"
         LSR A
         LSR A
         CLC
@@ -5000,10 +5104,7 @@ ShopSelect:
         STA str_buf+$12
         LDY #20
         JSR @DrawAt
-    : LDA #$03                      ; the price
-      LDY #25
-      JSR @DrawPart
-      JMP @Next
+        JMP @Next
   @Count:                           ; "x12" of the bag
       LDX shop_curitem
       LDA items, X
@@ -5029,7 +5130,8 @@ ShopSelect:
     INC cursor_max
     LDA cursor_max
     CMP #5
-    BCC @Loop
+    BCS @Done
+      JMP @Loop
   @Done:
     LDA #$03
     JSR LoadShopBoxDims
@@ -5043,16 +5145,17 @@ ShopSelect:
     LDA #0
     STA str_buf+$12
   @DrawAt:                          ; str_buf+$10 at column Y, line cursor_max
+    LDA #<(str_buf+$10)
+    STA text_ptr
+    LDA #>(str_buf+$10)
+    STA text_ptr+1
+  @DrawText:
     STY dest_x
     LDA cursor_max
     ASL A
     CLC
     ADC #$13
     STA dest_y
-    LDA #<(str_buf+$10)
-    STA text_ptr
-    LDA #>(str_buf+$10)
-    STA text_ptr+1
     JMP DrawShopComplexString
 
 
@@ -5183,7 +5286,12 @@ ShopLoop_CharNames:
 
 
 CommonShopLoop_Cmd:
-    LDA #0
+    LDA sh_lookon
+    CMP #2
+    BEQ :+
+      LDA #0
+      STA sh_lookon
+  : LDA #0
     STA u_idx                   ; (no pages)
     LDA #<lut_ShopCurs_Cmd     ; get the pointer to the desired cursor position LUT
     STA text_ptr               ;  put the pointer in (text_ptr).  Yes, I know... 
@@ -5222,7 +5330,11 @@ CommonShopLoop_List:
     LDA (text_ptr), Y    ; read it
     STA shopcurs_y       ; and record it
 
-    JSR ShopFrame        ; now that cursor position has been recorded... do a frame
+    LDA sh_lookon
+    CMP #1
+    BNE :+
+      FARJSR U_ShopLook  ; Ultimate: what the item at the cursor does for everybody
+  : JSR ShopFrame        ; now that cursor position has been recorded... do a frame
 
     LDA joy_b
     BNE @B_Pressed       ; check to see if A or B have been pressed
@@ -5342,6 +5454,108 @@ DrawShopCursor:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawShopPartySprites:
+    LDA shop_type
+    CMP #4
+    BCC :+
+      JMP @AtCounter
+  :
+    LDX #0                      ; Ultimate: two by two, with what they could do with the item
+  @Char:
+    STX sh_char
+    LDA @PosX, X
+    STA spr_x
+    LDA @PosY, X
+    STA spr_y
+    TXA
+    LSR A
+    ROR A
+    ROR A
+    PHA
+    JSR DrawOBSprite
+    PLA
+    TAX
+    LDY ch_ailments, X
+    LDX sh_char
+    LDA sh_lookon
+    BEQ @Next
+    CPY #0
+    BNE @Next                   ; (the sick only crouch)
+    LDA sh_look, X
+    BEQ @Crouch
+    CMP #LOOK_UP
+    BEQ @Cheer
+    CMP #LOOK_LEARN
+    BNE @Mark
+  @Cheer:                       ; it is of use: arms up and down
+    LDA framecounter
+    AND #$10
+    BEQ @Mark
+    LDA #$0E
+    BNE @Pose
+  @Crouch:
+    LDA #$14
+  @Pose:
+    STA tmp
+    LDA sprindex
+    SEC
+    SBC #24
+    TAY
+    LDX #6
+  : LDA oam+1, Y
+    CLC
+    ADC tmp
+    STA oam+1, Y
+    INY
+    INY
+    INY
+    INY
+    DEX
+    BNE :-
+  @Mark:
+    LDX sh_char
+    LDA sh_look, X
+    TAY
+    LDA @Tiles, Y
+    BEQ @Next
+    LDX sprindex
+    STA oam+1, X
+    LDA #2
+    STA oam+2, X
+    LDA spr_x
+    CLC
+    ADC #17
+    STA oam+3, X
+    LDA framecounter            ; (up and down with the arms)
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #1
+    CPY #LOOK_UP
+    BEQ :+
+      LDA #0
+  : EOR #$FF
+    SEC
+    ADC spr_y
+    CLC
+    ADC #6
+    STA oam, X
+    TXA
+    CLC
+    ADC #4
+    STA sprindex
+  @Next:
+    LDX sh_char
+    INX
+    CPX #4
+    BEQ :+
+      JMP @Char
+  : RTS
+  @PosX:  .byte $B0, $D0, $B0, $D0
+  @PosY:  .byte $38, $38, $58, $58
+  @Tiles: .byte 0, $80, $82, $81, $83, 0
+
+  @AtCounter:
     LDA #$98
     STA spr_x
     LDA #$38
@@ -5468,53 +5682,6 @@ DrawShopDialogueBox:
 
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Shop Buy Item Confirm  [$AA65 :: 0x3AA75]
-;;
-;;    This routine draws the 'are you sure you want to buy this' confirmation
-;;  dialogue text for the shopkeeper after you select an item to buy.  This
-;;  text involves printing the price of the item... and the game does a very weird
-;;  way of getting the text for the item.  Rather than just building a string in
-;;  a temp buffer and calling DrawComplexString... it modifies the existing
-;;  string in str_buf (the string that was used to draw the shop inventory)
-;;
-;;    Each item in str_buf consists of 8 bytes:  "02 XX 01 FF FF 03 XX 01" where
-;;  'XX' is the ID of this item.  (02 is the control code to indicate the item
-;;  name is to be drawn, and 03 is the control code to indicate the price is
-;;  to be drawn, and 01 is a double line break).
-;;
-;;    Rather than repeat '03 XX' in RAM somewhere, the game will calculate the
-;;  position of the 03 XX bytes in that string and point to it!  It will then
-;;  stick a null terminator after the price.
-;;
-;;    The shop inventory string starts at str_buf+$10 rather than str_buf, because
-;;  str_buf is shared with item_box, which is still needed to hold the shop inventory.
-;;  Also, the 03 XX bytes are 5 bytes into the string for the item.... and as said before
-;;  each item has 8 bytes in the string.  So the formula for finding the price in that
-;;  string is:  (cursor * 8) + str_buf+$15
-;;
-;;    This routine also fills shop_curitem and shop_curprice with the selected item
-;;  and its price.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawShopBuyItemConfirm:
-    LDX cursor
-    LDA item_box, X
-    STA shop_curitem
-    LDA #$0E
-    JSR DrawShopDialogueBox   ; the text without the price
-    LDA shop_curitem
-    JSR LoadPrice
-    LDA tmp
-    STA shop_curprice
-    LDA tmp+1
-    STA shop_curprice+1
-    JSR PrintNumber_5Digit
-    JMP DrawShopComplexString
-
-
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5592,7 +5759,7 @@ MagicShop_AssertLearn:
 
     LDA shop_curitem    ; get the item ID of the spell we're to learn
     SEC
-    SBC #$B0            ; subtract $B0 to convert it to magic ID (magic starts at item $B0)
+    SBC #1              ; (the shops count from 1)
     STA tmp+2           ; store magic ID in tmp+2 for future use
 
     AND #$07            ; get low 3 bits.  This will indicate the bit to use for permissions
@@ -5951,9 +6118,9 @@ lut_BIT:
 ;;
 
 
-lut_ShopBox_X:    .BYTE $01,$0B,$09,$02,$15
+lut_ShopBox_X:    .BYTE $00,$0B,$09,$02,$15
 lut_ShopBox_Y:    .BYTE $04,$02,$11,$11,$02
-lut_ShopBox_Wd:   .BYTE $09,$09,$16,$07,$0A
+lut_ShopBox_Wd:   .BYTE $0A,$09,$16,$07,$0A
 lut_ShopBox_Ht:   .BYTE $0C,$04,$0C,$0A,$04
 
 
@@ -6368,9 +6535,6 @@ MagicMenu_Loop:
 
   @HaveMP:
     LDA mp_required             ; the spell, 0-63
-    CLC
-    ADC #MG_START
-
     CMP #MG_CURE             ; just keep CMPing with every spell you can cast out of battle
     BNE :+                   ;  until we find a match
       JMP UseMagic_CURE      ;  then jump to that spell's routine
@@ -6767,6 +6931,8 @@ ResumeItemMenu:
 
     LDA #$03
     JSR DrawItemTitleBox           ; draw the "ITEM" title box
+    LDA #$08
+    JSR DrawMainItemBox            ; Ultimate: and the box of the descriptions
     JSR TurnMenuScreenOn_ClearOAM  ; clear OAM and turn the screen on
 
     PLP                    ; pull the previously pushed C (C set if no inventory)
@@ -6780,8 +6946,29 @@ ResumeItemMenu:
     STA cursor         ; clear the current cursor position       
     STA joy            ; clear joy data
     STA joy_prevdir    ; and previous joy directionals
+    STA descboxopen
+    LDA #$FF
+    STA sh_last
 
 ItemMenu_Loop:
+    LDX cursor              ; Ultimate: say what the item at the cursor is
+    CPX sh_last
+    BEQ :+
+      STX sh_last
+      LDA #8                ; (when the cursor rests)
+      STA sh_delay
+  : LDA sh_delay
+    BEQ @Told
+    DEC sh_delay
+    BNE @Told
+      LDX cursor
+      LDA u_list, X
+      CMP #I_POTION
+      BCS :+
+        LDA #TCITYPE_GPSTART    ; (the key items when they are chosen: now only blanks)
+    : STA sh_item
+      JSR DescribeItem
+  @Told:
     JSR ClearOAM            ; clear OAM
     JSR DrawItemMenuCursor  ; draw the cursor where it needs to be
     JSR MenuFrame           ; do a frame
@@ -6798,9 +6985,14 @@ ItemMenu_Loop:
 
   @APressed:
     JSR PlaySFX_MenuSel        ; play the menu selection sound effect
+    LDA #0
+    STA sh_delay
     LDX cursor                 ; put the cursor in X
-    LDA item_box, X            ; get the selected item, and put it in A
-    ASL A                      ; double it (2 bytes per pointer)
+    LDA u_list, X              ; get the selected item, and put it in A
+    CMP #I_POTION
+    BCC :+
+      JMP UseItem_Item
+  : ASL A                      ; double it (2 bytes per pointer)
     TAX                        ;   and stick it in X
     LDA @ItemJumpTable, X      ; load the address to jump to from our jump table
     STA tmp                    ; and put it in (tmp)
@@ -6821,8 +7013,7 @@ ItemMenu_Loop:
 
  @ItemJumpTable:
   .WORD UseItem_Bad, UseItem_Lute, UseItem_Crown, UseItem_Crystal, UseItem_Herb, UseItem_Key, UseItem_TNT, UseItem_Adamant, UseItem_Slab, UseItem_Ruby
-  .WORD UseItem_Rod, UseItem_Floater, UseItem_Chime, UseItem_Tail, UseItem_Cube, UseItem_Bottle, UseItem_Oxyale, UseItem_Canoe, UseItem_Bad, UseItem_Bad
-  .WORD UseItem_Bad, UseItem_Bad, UseItem_Tent, UseItem_Cabin, UseItem_House, UseItem_Heal, UseItem_Pure, UseItem_Soft, UseItem_Bad, UseItem_Bad
+  .WORD UseItem_Rod, UseItem_Floater, UseItem_Chime, UseItem_Tail, UseItem_Cube, UseItem_Bottle, UseItem_Oxyale, UseItem_Canoe
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -6980,76 +7171,193 @@ UseItem_Floater:
     JSR DrawItemDescBox     ; can't use... so just draw lame description text
     JMP ItemMenu_Loop       ;  and return to loop
 
-
-;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  UseItem_Tent  [$B284 :: 0x3B294]
+;;  The items of Dawn of Souls  (Ultimate).  A = item, $16 and on
 ;;
-;;;;;;;;;;;;;;;;;;;;
 
-UseItem_Tent:
-    LDA mapflags            ; ensure we're on the overworld
-    LSR A                   ;  shift SM flag into C
-    BCS @CantUse            ;  if set (in standard map), can't use tent here
+DescribeItem:                   ; what item sh_item is, in the box at the bottom
+    LDA #1
+    STA menustall
+    LDA descboxopen             ; (another text is in the box: wipe it)
+    BEQ :+
+      LDA #$08
+      JSR DrawMainItemBox
+      LDA #0
+      STA descboxopen
+  : FARJSR U_ItemDesc
+    RTS
 
-    DEC item_tent           ; otherwise... remove 1 tent from the inventory
-    LDA #30
-    JSR MenuRecoverPartyHP  ; give 30 HP to the whole party
-    LDA #$1A
-    JSR MenuSaveConfirm     ; and bring up confirm save screen (with description text $1A)
-    JMP EnterItemMenu       ; then re-enter item menu (need to re-enter, because screen needs full redrawing)
-
-  @CantUse:
-    LDA #$1B                ; if we can't use, just print description text
-    JSR DrawItemDescBox
-    JMP ItemMenu_Loop       ; and return to loop
-
-;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UseItem_Cabin  [$B2A1 :: 0x3B2B1]
-;;
-;;;;;;;;;;;;;;;;;;;;
-
-UseItem_Cabin:
-    LDA mapflags            ; exactly the same as tents... except....
-    LSR A
-    BCS @CantUse
-    DEC item_cabin          ; remove cabins from inventory instead of tents
-    LDA #60                 ;  recover 60 HP instead of 30
-    JSR MenuRecoverPartyHP
-    LDA #$1C                ; and use different description strings
-    JSR MenuSaveConfirm
-    JMP EnterItemMenu
-  @CantUse:
-    LDA #$1D                ; another different description string
-    JSR DrawItemDescBox
+ItemMenu_Again:                 ; after a question: the description comes back
+    LDA #0
+    STA joy_a
+    STA joy_b
+    LDA #$FF
+    STA sh_last
     JMP ItemMenu_Loop
 
-;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UseItem_House  [$B2BE :: 0x3B2CE]
-;;
-;;;;;;;;;;;;;;;;;;;;
+UseItem_Item:
+    STA sh_item
+    CMP #I_EXIT
+    BEQ @Exit
+    CMP #I_MEGALIXIR
+    BEQ @Party
+    CMP #I_BAG
+    BCC @OneOrNone
+    CMP #I_COTTAGE+1
+    BCS :+
+      JMP @Rest
+  :
+    CMP #I_GAPPLE               ; (what is left before it works only in battle)
+    BCS @One
+  @Describe:                    ; not here
+    JSR PlaySFX_Error
+    JMP ItemMenu_Loop
+  @OneOrNone:
+    CMP #I_EYEDROPS
+    BEQ @Describe
+    CMP #I_ECHOGRASS
+    BEQ @Describe
+  @One:
+    JMP UseItem_OnOne
 
-UseItem_House:
-    LDA mapflags            ; make sure we're on the overworld
-    LSR A                   ;  Get SM flag, and shift it into C
-    BCS @CantUse            ;  if set (not on overworld), can't use house here
+  @Exit:                        ; out of the dungeon
+    LDA mapflags
+    LSR A
+    BCC @Describe
+    LDA #$36
+    JSR DrawItemDescBox         ; "Leave this place?"
+    JSR MenuWaitForBtn
+    LDA joy
+    AND #$80
+    BNE :+
+      JMP ItemMenu_Again
+  : JSR PlaySFX_MenuSel
+    DEC items+I_EXIT
+    JMP UseMagic_DoEXIT
 
-    DEC item_house          ; otherwise... remove a house from our inventory
-    LDA #120
-    JSR MenuRecoverPartyHP  ; give the whole party 120 HP
-    LDA #$1E
+  @Party:                       ; Megalixir
+    LDA #$35
+    JSR DrawItemDescBox         ; "Use it on the whole party?"
+    JSR MenuWaitForBtn
+    LDA joy
+    AND #$80
+    BNE :+
+      JMP ItemMenu_Again
+  : LDA #0
+    STA sh_char                 ; how many needed it
+    TAX
+  : TXA
     PHA
-    JSR MenuRecoverPartyMP      ; recover MP, before the game is saved
-    PLA
-    JSR MenuSaveConfirm         ; bring up the save confirmation screen.  (description text $1E)
-    JMP EnterItemMenu         ; then, whether they saved or not, re-enter item menu
+    LDA sh_item
+    FARJSR U_UseItem
+    BCS :+
+      INC sh_char
+  : PLA
+    CLC
+    ADC #$40
+    TAX
+    BNE :--
+    LDA sh_char
+    BNE :+
+      JSR PlaySFX_Error
+      JMP ItemMenu_Again
+  : DEC items+I_MEGALIXIR
+    JSR ItemJingle
+    JSR DrawItemTargetMenu
+    JSR MenuWaitForBtn_SFX
+    JMP EnterItemMenu
 
-  @CantUse:
-    LDA #$1F
-    JSR DrawItemDescBox     ; if you can't use the house... just print description text ($1F)
-    JMP ItemMenu_Loop       ; and return to loop
+  @Rest:                        ; Sleeping Bag 100 HP, Tent 200 HP and 100 MP, Cottage all
+    LDA mapflags
+    LSR A
+    BCC :+
+      JMP @Describe
+  : LDX sh_item
+    DEC items, X
+    LDA @RestHP-I_BAG, X
+    STA u_dmg
+    LDA @RestHP2-I_BAG, X
+    STA u_dmg+1
+    JSR MenuRecoverPartyHP_16
+    LDA #$1A
+    LDX sh_item
+    CPX #I_BAG
+    BEQ :+
+      JSR RestMP
+      LDA #$1E
+  : JSR MenuSaveConfirm         ; and bring up confirm save screen
+    JMP EnterItemMenu           ; then re-enter item menu (need to re-enter, because screen needs full redraw)
+  @RestHP:  .byte <100, <200, <999
+  @RestHP2: .byte >100, >200, >999
+
+RestMP:                         ; 100 MP for everybody, or all of them
+    CPX #I_COTTAGE
+    BNE :+
+      JMP MenuRecoverPartyMP
+  : LDX #0
+  @Loop:
+    LDA ch_ailments, X
+    BEQ :+
+    CMP #3
+    BNE @Skip
+  : LDA ch_curmp16, X
+    CLC
+    ADC #100
+    STA ch_curmp16, X
+    BCC :+
+      INC ch_curmp16+1, X
+  : LDA ch_curmp16, X
+    CMP ch_maxmp16, X
+    LDA ch_curmp16+1, X
+    SBC ch_maxmp16+1, X
+    BCC @Skip
+      LDA ch_maxmp16, X
+      STA ch_curmp16, X
+      LDA ch_maxmp16+1, X
+      STA ch_curmp16+1, X
+  @Skip:
+    TXA
+    CLC
+    ADC #$40
+    TAX
+    BNE @Loop
+    RTS
+
+UseItem_OnOne:                  ; choose on whom, again and again while there are some
+    JSR DrawItemTargetMenu
+    LDA #$20
+    JSR DrawItemDescBox         ; "Use it on whom?"
+  @Loop:
+    JSR ItemTargetMenuLoop
+    BCS UseItem_Exit
+    LDA cursor
+    ROR A
+    ROR A
+    ROR A
+    AND #$C0
+    TAX
+    LDA sh_item
+    FARJSR U_UseItem
+    BCC :+
+      JSR PlaySFX_Error
+      JMP @Loop
+  : JSR ItemJingle
+    LDX sh_item
+    DEC items, X
+    JSR DrawItemTargetMenu
+    LDX sh_item
+    LDA items, X
+    BNE :+
+      JSR MenuWaitForBtn_SFX
+      JMP EnterItemMenu
+  : LDA #$20
+    JSR DrawItemDescBox
+    JMP @Loop
+UseItem_Exit:
+    JMP EnterItemMenu          ; re-enter item menu (item menu needs to be redrawn)
+
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7086,111 +7394,6 @@ MenuSaveConfirm:
     SEC                       ;  before setting C (to indicate game has been saved)
     RTS                       ;  and exiting
 
-
-;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UseItem_Heal  [$B301 :: 0x3B311]
-;;
-;;    Back to UseItem routines
-;;
-;;;;;;;;;;;;;;;;;;;;
-
-  ;; can't make these labels local because UseItem_Pure hijacks one of the labels ;_;
-
-UseItem_Heal:
-    JSR DrawItemTargetMenu     ; Draw the item target menu (need to know who to use this heal potion on)
-    LDA #$20
-    JSR DrawItemDescBox        ; open up the description box with text ID $20
-
-  _UseItem_Heal_Loop:
-    JSR ItemTargetMenuLoop     ; run the item target loop.
-    BCS UseItem_Exit           ; if B was pressed (C set), exit this menu
-
-    LDA cursor                 ; otherwise... A was pressed.
-    ROR A                      ;  get the cursor (target character)
-    ROR A                      ;  left shift by 6 (make char index:  $40, $80, $C0)
-    ROR A
-    AND #$C0                   ; mask out relevent bits
-    TAX                        ; and put in X
-
-    LDA ch_ailments, X         ; check their OB ailments
-    CMP #$01
-    BEQ _UseItem_Heal_CantUse  ; if dead... can't use
-    CMP #$02
-    BEQ _UseItem_Heal_CantUse  ; if stone... can't use
-
-    LDA #50                     ; otherwise.. can use!  50 HP, as in Dawn of Souls
-    STA u_dmg
-    LDA #0
-    STA u_dmg+1
-    JSR MenuRecoverHP_Abs       ;   recover the HP of the target (index is still in X).  Can use _Abs version
-    JSR DrawItemTargetMenu     ;   because we already checked the ailments
-    JSR MenuWaitForBtn_SFX     ; then redraw the menu to reflect the HP change, and wait for the user to press a button
-
-    DEC item_heal              ; then remove a heal potion from the inventory
-
-UseItem_Exit:
-    JMP EnterItemMenu          ; re-enter item menu (item menu needs to be redrawn)
-
-  _UseItem_Heal_CantUse:       ; can't make this local because of stupid UseItem_Pure hijacking the above label
-    JSR PlaySFX_Error          ; play the error sound effect
-    JMP _UseItem_Heal_Loop     ; and keep looping until they select a legal target or escape with B
-
-;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UseItem_Pure  [$B338 :: 0x3B348]
-;;
-;;;;;;;;;;;;;;;;;;;;
-
-UseItem_Pure:
-    JSR DrawItemTargetMenu     ; draw target menu
-    LDA #$21
-    JSR DrawItemDescBox        ; print relevent description text (ID=$21)
-  @Loop:
-    JSR ItemTargetMenuLoop     ; do the target menu loop
-    BCS UseItem_Exit           ; if they pressed B (C set), exit
-
-    LDA #$03                   ; otherwise, put "poison" OB ailment
-    STA tmp                    ;   in tmp as our ailment to cure
-    JSR CureOBAilment          ; then try to cure it
-    BCS @CantUse               ; if we couldn't... can't use this item
-
-    DEC item_pure              ; if we could... remove one from the inventory
-    JSR DrawItemTargetMenu     ; redraw the target menu to reflect the changes
-    JSR MenuWaitForBtn_SFX     ; then wait for the player to press a button
-    JMP EnterItemMenu          ; before re-entering the item menu (redrawing item menu)
-
-  @CantUse:
-    JSR PlaySFX_Error          ; if can't use... give the error sound effect
-    JMP @Loop                  ;  and keep looping
-
-;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UseItem_Soft  [$B360 :: 0x3B370]
-;;
-;;;;;;;;;;;;;;;;;;;;
-
-UseItem_Soft:
-    JSR DrawItemTargetMenu     ; this is all EXACTLY the same as UseItem_Pure.  Except...
-    LDA #$22
-    JSR DrawItemDescBox        ; different description text ID
-  @Loop:
-    JSR ItemTargetMenuLoop
-    BCS UseItem_Exit
-
-    LDA #$02                   ; cure "stone" ailment
-    STA tmp
-    JSR CureOBAilment
-    BCS @CantUse
-
-    DEC item_soft              ; remove soft from inventory
-    JSR DrawItemTargetMenu
-    JSR MenuWaitForBtn_SFX
-    JMP EnterItemMenu
-
-  @CantUse:
-    JSR PlaySFX_Error
-    JMP @Loop
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7338,11 +7541,11 @@ DrawItemTargetMenu:
     STA box_x
     LDA #$1E
     STA box_wd
-    LDA #$08
+    LDA #$0B
     STA box_ht
     JSR DrawBox          ; draw it
 
-    JSR @DrawBoxBody                ; draw the box body
+    JSR @DrawBoxBody ; draw the box body
     JMP TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the screen back on.  then exit
 
     RTS     ; useless RTS -- impossible to reach
@@ -7352,11 +7555,20 @@ DrawItemTargetMenu:
   ;;    so I figured I might as well make it local
 
  @DrawBoxBody:
-    LDX #0*2         ; X is ID of string to draw (*2).  Start with string 0 (max hp)
     LDA #$04
-    STA dest_x       ; draw this string at $04,$11
-    LDA #$11
+    STA dest_x
+    LDA #$14
     STA dest_y
+    LDX #4*2         ; Ultimate: max MP, MP and the word
+    JSR @DrawString
+    DEC dest_y
+    LDX #5*2
+    JSR @DrawString
+    DEC dest_y
+    LDX #6*2
+    JSR @DrawString
+    DEC dest_y       ; $04,$11
+    LDX #0*2         ; X is ID of string to draw (*2).  Start with string 0 (max hp)
     JSR @DrawString  ; draw it
 
     DEC dest_y       ; dec Y coord ($04,$10)
@@ -7380,10 +7592,17 @@ DrawItemTargetMenu:
 
 
  @lut_str_pointertable:
-  .WORD @str_charmaxhp, @str_charcurhp, @str_ailmentblurb, @str_name
+  .WORD @str_charmaxhp, @str_charcurhp, @str_ailmentblurb, @str_name, @str_maxmp, @str_mp, @str_mpword
 
   ; These strings all use stat control codes ($10-$13).  See DrawComplexString
   ;  description for details
+
+ @str_maxmp:
+  .BYTE $7A,$10,$2D,$FF,$FF,$FF,$7A,$11,$2D,$FF,$FF,$FF,$7A,$12,$2D,$FF,$FF,$FF,$7A,$13,$2D,$00
+ @str_mp:
+  .BYTE $FF,$10,$2C,$FF,$FF,$FF,$FF,$11,$2C,$FF,$FF,$FF,$FF,$12,$2C,$FF,$FF,$FF,$FF,$13,$2C,$00
+ @str_mpword:
+  .BYTE "MP     MP     MP     MP", 0
 
  @str_charmaxhp:                    ; "/999   /999   /999   /999"
   .BYTE $7A,$10,$06,$FF,$FF,$FF     ; "/999   "  <- character 0's max HP
@@ -7507,10 +7726,6 @@ EnterStatusMenu:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-MenuRecoverPartyHP:             ; A = HP for everybody
-    STA u_dmg
-    LDA #0
-    STA u_dmg+1
 MenuRecoverPartyHP_16:          ; (u_dmg = HP)
     LDX #$00
     JSR MenuRecoverHP           ; recover HP for each character
@@ -7552,7 +7767,9 @@ MenuRecoverHP_Abs:
       STA ch_curhp, X
       LDA ch_maxhp+1, X
       STA ch_curhp+1, X
-  : LDA #$57
+  : 
+ItemJingle:
+    LDA #$57
     STA music_track             ; play music track $57 (the little gain HP jingle)
     LDA #%00110000              ; set vol for sq2 to zero
     STA $4004
@@ -7582,7 +7799,16 @@ MoveItemMenuCurs:
     LDA joy                   ; get current joy data
     AND #$0F                  ; mask out the directional bits
     CMP joy_prevdir           ; see if any bits have changed (button has been pressed/released)
-    BEQ MoveItemMenuCurs_Exit ; if there was no change, there's nothing to do here, just exit
+    BNE @New
+      CMP #0                  ; held down: again and again
+      BEQ MoveItemMenuCurs_Exit
+      DEC sh_total
+      BNE MoveItemMenuCurs_Exit
+      LDX #5
+      BNE :+
+  @New:
+      LDX #24
+  : STX sh_total
     STA joy_prevdir           ; write the new value back so that the joy changes are recorded
     LDX cursor
     LSR A
@@ -7593,38 +7819,35 @@ MoveItemMenuCurs:
     BCS @Down
     LSR A
     BCC MoveItemMenuCurs_Exit
-      DEX                     ; up: to the end of the column from the first line
       DEX
-      BPL @Done
+      CPX #$FF
+      BNE @Done
       LDX cursor_max
-      LDA cursor
-      EOR cursor_max
-      LSR A                   ; (C = clear if the last entry is in the other column)
-      BCS :+
-        DEX
-    : DEX
-      BPL @Done
-      BMI MoveItemMenuCurs_Exit
-  @Down:
-      INX
-      INX
-      CPX cursor_max
-      BCC @Done
-      LDA cursor
-      AND #1
-      TAX
+      DEX
       JMP @Done
-  @Right:
+  @Down:
       INX
       CPX cursor_max
       BCC @Done
       LDX #0
       BEQ @Done
-  @Left:
-      DEX
-      BPL @Done
+  @Right:                     ; the next page, or its last entry
+      TXA
+      CLC
+      ADC #16
+      TAX
+      CPX cursor_max
+      BCC @Done
       LDX cursor_max
       DEX
+      JMP @Done
+  @Left:
+      TXA
+      SEC
+      SBC #16
+      TAX
+      BCS @Done
+      LDX #0
   @Done:
     TXA
     EOR cursor                ; is it on another page?
@@ -7634,7 +7857,7 @@ MoveItemMenuCurs:
       LDA #1
       STA menustall
       FARJSR U_DrawItemPage
-  : JMP CloseDescBox_Sfx  ; close the description box, play the menu move sound effect, and exit
+  : JMP PlaySFX_MenuMove  ; play the menu move sound effect, and exit
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -8063,22 +8286,15 @@ DrawMainMenuCursor:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawItemMenuCursor:
-    LDA cursor                  ; two columns, 8 lines
-    LSR A
-    PHP
-    AND #$07
+    LDA cursor                  ; 16 lines
+    AND #$0F
     ASL A
     ASL A
     ASL A
-    ASL A
-    CLC
-    ADC #$30
+    ADC #$28
     STA spr_y
-    LDA #$00
-    PLP
-    BCC :+
-      LDA #$78
-  : STA spr_x
+    LDA #$08
+    STA spr_x
     JMP DrawCursor
 
 

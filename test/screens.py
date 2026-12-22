@@ -16,7 +16,7 @@ def game():
     s = g.sym
     for i in list(range(1, 0x12)):            # every key item
         g.w(s["items"] + i, 1)
-    for i in range(0x1C, 0x6C):
+    for i in range(0x41, 0xC7):
         g.w(s["items"] + i, 1 + i % 5)
     return g
 

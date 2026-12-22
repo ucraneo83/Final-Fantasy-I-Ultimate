@@ -7,19 +7,29 @@
 .include "variables.inc"
 .include "macros.inc"
 .include "Constants.inc"
+.include "text.inc"
 
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
 .export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
-.export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleList, U_BattleMagicList
+.export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
 
-.import BattleRNG_L, ItemName, FarJsr
+.import BattleRNG_L, ItemName, SpellName, FarJsr
+.import U_Avail, GetStats, Preview
 .import BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
 
 .segment "BANK_10"
 
-u_wep:      .incbin "bin/0C_8000_weapondata.bin"    ; 8 bytes: hit, damage, crit, spell, element, category
-u_arm:      .incbin "bin/0C_8140_armordata.bin"     ; 4 bytes: evade penalty, defense, resist, spell
+u_wep:      .incbin "gba/weapons.bin"               ; 8 bytes: hit, damage, crit, spell, element, category
+u_arm:      .incbin "gba/armor.bin"             ; 4 planes: weight, defense, resist, spell
+NARM        = 70
+u_bonus:    .incbin "gba/bonus.bin"             ; 6 planes: number, evade, str, agi, int, vit
+NBONUS      = (* - u_bonus) / 6
+u_oldid:    .incbin "gba/idmap.bin"             ; the number of each item of the original
+u_chest:    .incbin "gba/chests.bin"
+u_drops:    .incbin "gba/drops.bin"
+u_items:    .incbin "gba/items.bin"             ; 4 bytes: kind, where, power (2)
+; 4 bytes: evade penalty, defense, resist, spell
 u_exp:      .incbin "gba/exp.bin"
 u_growth:   .incbin "gba/growth.bin"
 u_clsacc:   .incbin "gba/clsacc.bin"
@@ -29,7 +39,7 @@ u_start:    .incbin "gba/start.bin"
 u_mpcost:   .incbin "gba/mpcost.bin"
 u_enemyint: .incbin "gba/enemyint.bin"
 u_magic:    .incbin "gba/magic.bin", 0, $200        ; the 64 spells
-u_mark:     .byte $46,$46,$31,2                     ; "FF1", format 2
+u_mark:     .byte $46,$46,$31,3                     ; "FF1", format 3
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Dice and arithmetic
@@ -167,6 +177,7 @@ WepPtr:
 ;;  stats and the gear in use  (0x1591C, 0x159B4, 0x15ACC, 0x15F44)
 U_Recalc:
     STX u_char
+    JSR GearBonus
     LDA #0
     STA u_t         ; defense
     STA u_t+1       ; evade penalty
@@ -177,21 +188,17 @@ U_Recalc:
     LDA ch_armor, X
     AND #$7F
     BEQ @NoPiece
-      SEC
-      SBC #1
-      ASL A
-      ASL A
       TAY
       CLC
       LDA u_t
-      ADC u_arm+1, Y
+      ADC u_arm+NARM-1, Y
       STA u_t
       CLC
       LDA u_t+1
-      ADC u_arm, Y
+      ADC u_arm-1, Y
       STA u_t+1
       LDA u_t+2
-      ORA u_arm+2, Y
+      ORA u_arm+2*NARM-1, Y
       STA u_t+2
   @NoPiece:
     INX
@@ -208,13 +215,13 @@ U_Recalc:
     BNE @DefDone
       LDA ch_armor, X
       BNE @HeadHands
-      LDA ch_vit, X
+      JSR EffVit
       LSR A
       JMP @BodyBonus
   @BlackBelt:
     LDA ch_armor, X
     BNE @HeadHands
-      LDA ch_vit, X
+      JSR EffVit
       LSR A
       LSR A
       STA u_t+3
@@ -234,9 +241,9 @@ U_Recalc:
     LDA u_t
     STA ch_absorb, X
 
-    CLC                         ; evade = base + agility - weight of the armor
-    LDA ch_baseevade, X
-    ADC ch_agil, X
+    JSR EffAgi                  ; evade = base + agility - weight of the armor
+    CLC
+    ADC ch_baseevade, X
     STA u_t
     LDA #0
     ADC #0
@@ -244,9 +251,18 @@ U_Recalc:
     SEC
     LDA u_t
     SBC u_t+1
-    TAY
+    STA u_t
     LDA u_t+3
     SBC #0
+    STA u_t+3
+    CLC                         ;  + what the gear adds
+    LDA u_t+4
+    ADC u_t
+    STA u_t
+    LDA u_t+6
+    ADC u_t+3
+    LDY u_t
+    CMP #0
     BPL :+
       LDY #0                    ; below 0
       LDA #0
@@ -255,7 +271,7 @@ U_Recalc:
   : TYA
     STA ch_evade, X
 
-    LDA ch_str, X
+    JSR EffStr
     LSR A
     STA u_t
     LDA #0
@@ -287,16 +303,16 @@ U_Recalc:
     BEQ @Master
     CMP #CLS_BB
     BNE @AtkDone
-      LDA ch_vit, X             ; 3/4 of the vitality
+      JSR EffVit             ; 3/4 of the vitality
       LSR A
       LSR A
       STA u_t+3
-      LDA ch_vit, X
+      JSR EffVit
       SEC
       SBC u_t+3
       JMP @AddFist
   @Master:
-    LDA ch_vit, X
+    JSR EffVit
   @AddFist:
     CLC
     ADC u_t
@@ -305,9 +321,9 @@ U_Recalc:
     LDA u_t
     STA ch_dmg, X
 
+    JSR EffAgi
     CLC
-    LDA ch_basehit, X
-    ADC ch_agil, X
+    ADC ch_basehit, X
     BCS @HitMax
     ADC u_t+1
     BCC :+
@@ -318,7 +334,7 @@ U_Recalc:
 
   @EighthIfEmpty:
     BNE :+
-      LDA ch_vit, X
+      JSR EffVit
       LSR A
       LSR A
       LSR A
@@ -326,6 +342,106 @@ U_Recalc:
       ADC u_t
       STA u_t
   : RTS
+
+;;  a stat of character X with what the gear adds, 0-99
+EffStr:
+    LDA ch_str, X
+    CLC
+    ADC ch_bonus, X
+    JMP Eff
+EffAgi:
+    LDA ch_agil, X
+    CLC
+    ADC ch_bonus+1, X
+    JMP Eff
+EffInt:
+    LDA ch_int, X
+    CLC
+    ADC ch_bonus+2, X
+    JMP Eff
+EffVit:
+    LDA ch_vit, X
+    CLC
+    ADC ch_bonus+3, X
+Eff:
+    BPL :+
+      LDA #0
+  : CMP #100
+    BCC :+
+      LDA #99
+  : CMP #0
+    RTS
+
+;;  ch_bonus and u_t+4, u_t+6 (evade) = the sum of the gear of character X.  X kept
+GearBonus:
+    LDA #0
+    STA ch_bonus, X
+    STA ch_bonus+1, X
+    STA ch_bonus+2, X
+    STA ch_bonus+3, X
+    STA u_t+4
+    STA u_t+6
+    LDA ch_weapons, X
+    AND #$7F
+    BEQ :+
+      CLC
+      ADC #TCITYPE_WEPSTART-1
+      JSR @Add
+  : LDY #0
+  @Armor:
+    STY u_t+5
+    TYA
+    CLC
+    ADC u_char
+    TAX
+    LDA ch_armor, X
+    LDX u_char
+    AND #$7F
+    BEQ :+
+      CLC
+      ADC #TCITYPE_ARMSTART-1
+      JSR @Add
+  : LDY u_t+5
+    INY
+    CPY #4
+    BNE @Armor
+    RTS
+
+  @Add:
+    LDY #NBONUS-1
+  : CMP u_bonus, Y
+    BEQ :+
+    DEY
+    BPL :-
+    RTS
+  : CMP #TCITYPE_ARMSTART
+    BCS :+
+      LDA u_bonus+NBONUS, Y     ; (signed for a weapon)
+      BPL :+
+        DEC u_t+6
+  : CLC
+    LDA u_t+4
+    ADC u_bonus+NBONUS, Y
+    STA u_t+4
+    BCC :+
+      INC u_t+6
+  : CLC
+    LDA ch_bonus, X
+    ADC u_bonus+2*NBONUS, Y
+    STA ch_bonus, X
+    CLC
+    LDA ch_bonus+1, X
+    ADC u_bonus+3*NBONUS, Y
+    STA ch_bonus+1, X
+    CLC
+    LDA ch_bonus+2, X
+    ADC u_bonus+4*NBONUS, Y
+    STA ch_bonus+2, X
+    CLC
+    LDA ch_bonus+3, X
+    ADC u_bonus+5*NBONUS, Y
+    STA ch_bonus+3, X
+    RTS
 
 ;;  base class (0-5) of character X in A
 BaseClass:
@@ -656,7 +772,7 @@ SetMark:
     RTS
 
 ClearBag:
-    LDX #bag_first
+    LDX #I_POTION
     LDA #0
   : STA items, X
     INX
@@ -693,7 +809,45 @@ U_Convert:
     BPL :-
     RTS
   @Old:
-    JSR ClearBag
+    LDA save_mark               ; a save of the first builds: only the numbers changed
+    CMP u_mark
+    BNE @NES
+    LDA save_mark+2
+    CMP u_mark+2
+    BNE @NES
+    LDA save_mark+3
+    CMP #2
+    BNE @NES
+      JSR @Numbers
+      LDX #0
+    @Worn:
+      STX u_char
+      LDY #4
+    : LDA ch_armor, X
+      AND #$7F
+      BEQ :+
+        JSR @NewArmor
+        ORA #$80
+        STA ch_armor, X
+    : INX
+      DEY
+      BNE :--
+      LDX u_char
+      JSR U_Recalc
+      TXA
+      CLC
+      ADC #$40
+      TAX
+      BCC @Worn
+      JMP SetMark
+  @NES:
+    LDA #0
+    LDX #$1C
+  : STA items, X
+    INX
+    CPX #<(unsram+$100-items)
+    BNE :-
+    JSR @Numbers
     LDX #0
   @Char:
     STX u_char
@@ -734,6 +888,33 @@ U_Convert:
     TAX
     BCC @Char
     JMP SetMark
+
+  @NewArmor:                    ; A = the new number of armor A (1-40).  X, Y kept
+    STY u_keep
+    TAY
+    LDA u_oldid+$43, Y
+    SEC
+    SBC #TCITYPE_ARMSTART-1
+    LDY u_keep
+    RTS
+
+  @Numbers:                     ; the counts of the items go to their new places
+    LDX #$6B
+  : LDA items, X
+    STA u_list-$16, X
+    LDA #0
+    STA items, X
+    DEX
+    CPX #$16
+    BCS :-
+    LDX #$6B
+  : LDY u_oldid, X
+    LDA u_list-$16, X
+    STA items, Y
+    DEX
+    CPX #$16
+    BCS :-
+    RTS
 
   @PerLevel:                    ; A * levels gained + u_t, up to 255
     STA u_ma
@@ -785,6 +966,9 @@ U_Convert:
       JSR U_BagAdd
       JMP @NextItem
   @IsArmor:
+    LDA u_idx
+    JSR @NewArmor
+    STA u_idx
     LDA u_t, Y
     BPL @ArmBag
       LDX u_idx
@@ -794,7 +978,8 @@ U_Convert:
       TAX
       LDA ch_armor, X
       BNE @ArmBag
-        LDA u_t, Y
+        LDA u_idx
+        ORA #$80
         STA ch_armor, X
         BNE @NextItem
   @ArmBag:
@@ -924,10 +1109,10 @@ U_Convert:
     RTS
 
 u_armtype:                      ; body armor, shield, helmet, gloves
-    .res 16, 0
-    .res 9, 1
-    .res 7, 2
-    .res 8, 3
+    .res 27, 0
+    .res 14, 1
+    .res 16, 2
+    .res 13, 3
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Magic points and levels
@@ -944,10 +1129,12 @@ U_SpellOK:
     ASL A
     ORA u_t+7
     TAY
+    LDA u_magiclv, Y
+    STA u_ma                    ; (the level it takes)
     LDA ch_level, X
     CLC
     ADC #1
-    CMP u_magiclv, Y
+    CMP u_ma
     RTS
 
 ;;  U_CanCast: C set if character X can cast spell A now (level and MP)
@@ -1214,7 +1401,7 @@ Caster:
 Stats:
     BPL @Enemy
       JSR CharIndex
-      LDA ch_int, X
+      JSR EffInt
       STA u_int
       LDA ch_luck, X
       STA u_luck
@@ -1512,78 +1699,9 @@ U_ItemSpell:
       RTS
   @Armor:
     SBC #TCITYPE_ARMSTART
-    ASL A
-    ASL A
     TAY
-    LDA u_arm+3, Y
-    RTS
-
-;;  U_BattleItems: u_list = the gear that casts a spell, first what the
-;;  character btlcmd_curchar has on, then the bag's.  u_count = how many
-U_BattleItems:
-    LDA #0
-    STA u_count
-    STA u_kind
-    LDA #3
-    STA u_pgmask
-    LDX #0                      ; the potions that nobody has asked for yet
-    LDA btl_potion_heal
-    BEQ :+
-      LDA #item_heal-items
-      STA u_list, X
-      INX
-  : LDA btl_potion_pure
-    BEQ :+
-      LDA #item_pure-items
-      STA u_list, X
-      INX
-  : STX u_count
-    LDA btlcmd_curchar
-    JSR CharIndex
-    LDA ch_weapons, X
-    LDY #TCITYPE_WEPSTART-1
-    JSR @Own
-    LDA #4
-    STA u_t
-  : LDA ch_armor, X
-    LDY #TCITYPE_ARMSTART-1
-    JSR @Own
-    INX
-    DEC u_t
-    BNE :-
-    LDX #bag_first
-  @Bag:
-    LDA items, X
-    BEQ :+
-      TXA
-      JSR @Try
-  : INX
-    CPX #bag_stop
-    BNE @Bag
-    RTS
-
-  @Own:
-    AND #$7F
-    BEQ @TryDone
-    STY u_t+1
-    CLC
-    ADC u_t+1
-  @Try:                         ; item A: if it casts, and is not in the list yet
-    STA u_itemid
-    JSR U_ItemSpell
-    BEQ @TryDone
-    LDY #0
-  : CPY u_count
-    BEQ :+
-    LDA u_list, Y
-    CMP u_itemid
-    BEQ @TryDone
-    INY
-    BNE :-
-  : LDA u_itemid
-    STA u_list, Y
-    INC u_count
-  @TryDone:
+    LDA u_arm+3*NARM, Y
+    CMP #0
     RTS
 
 ;;  the box of both menus, empty, in the message buffer
@@ -1759,13 +1877,35 @@ U_DrawBattleList:
 
   @Item:                        ; item A
     STA u_itemid
-    JSR ItemName
-    LDY #1
-    JSR @PutName
+    CMP #0
+    BEQ @None
+      JSR ItemName
+      LDY #1
+      JSR @PutName
+      JMP @Named
+  @None:                        ; an empty slot; in the list of gear: take it off
+    LDX #0
+    LDA u_kind
+    LSR A
+    BCS :+
+      LDX #@Remove-@Empty
+  : LDY #1
+  : LDA @Empty, X
+    BEQ @Named
+    STA ($88), Y
+    INX
+    INY
+    BNE :-
+  @Empty:  .byte "--", 0
+  @Remove: .byte "Remove", 0
+  @Named:
+    LDA u_kind
+    BNE @Equip
     LDX u_itemid
     CPX #TCITYPE_WEPSTART
-    BCS @Gear
-      LDA btl_potion_heal-(item_heal-items), X
+    BCC :+
+      JMP @Gear
+    : JSR U_Avail
       LDX #0
       JSR U_Dec3
       LDY #18
@@ -1775,12 +1915,95 @@ U_DrawBattleList:
       LDA u_dig+2
       STA ($88), Y
       RTS
+  @Equip:
+    LSR A
+    BCC @Numbers
+      LDA u_idx                 ; the name of the slot
+      ASL A
+      ASL A
+      ASL A
+      TAX
+      LDY #$23
+    : LDA @Slots, X
+      BEQ :+
+      STA ($88), Y
+      INX
+      INY
+      BNE :-
+    : RTS
+  @Slots:
+    .byte "Weapon", 0, 0, "Armor", 0, 0, 0, "Shield", 0, 0, "Helmet", 0, 0, "Gloves", 0, 0
+  @Numbers:                     ; "ATK 10>25  ACC 28>30": what the gear would change
+    LDA u_cur
+    PHA
+    LDA u_idx
+    STA u_cur
+    JSR GetStats
+    JSR @Keep
+    JSR Preview
+    PLA
+    STA u_cur
+    LDX #0
+    LDA u_slot
+    BEQ :+
+      LDX #2
+  : LDY #$21
+    JSR @One
+    INX
+    LDY #$2C
+  @One:
+    STX u_t+7
+    TXA
+    ASL A
+    ASL A
+    TAX
+    LDA #3
+    STA u_t+6
+  : LDA @Stats, X
+    STA ($88), Y
+    INX
+    INY
+    DEC u_t+6
+    BNE :-
+    LDX u_t+7
+    LDA u_stats+4, X            ; now
+    JSR @Three
+    LDA #$D4                    ; (arrow)
+    STA ($88), Y
+    INY
+    LDX u_t+7
+    LDA u_stats, X              ; with it
+    JSR @Three
+    LDX u_t+7
+    RTS
+  @Three:
+    STY u_t+5
+    LDX #0
+    JSR U_Dec3
+    LDY u_t+5
+    LDX #0
+  : LDA u_dig, X
+    STA ($88), Y
+    INY
+    INX
+    CPX #3
+    BNE :-
+    RTS
+  @Keep:
+    LDX #3
+  : LDA u_stats, X
+    STA u_stats+4, X
+    DEX
+    BPL :-
+    RTS
+  @Stats: .byte "ATK", 0, "ACC", 0, "DEF", 0, "EVA", 0
+
   @Gear:
     LDA u_itemid
     JSR U_ItemSpell
-    CLC
-    ADC #MG_START-1
-    JSR ItemName
+    SEC
+    SBC #1
+    JSR SpellName
     LDY #$23
     BNE @PutName
 
@@ -1790,9 +2013,9 @@ U_DrawBattleList:
     TAX
     LDA ch_spells, X            ; (1-64 in battle)
     STA u_slot
-    CLC
-    ADC #MG_START-1
-    JSR ItemName
+    SEC
+    SBC #1
+    JSR SpellName
     LDY u_col
     INY
     JSR @PutName
@@ -1847,3 +2070,5 @@ SpellCost:
     RTS
 
 .export SpellCost, CharIndex
+
+.export AddMaxHP, AddMaxMP, CharIndex, Div16, u_chest, u_items, u_drops

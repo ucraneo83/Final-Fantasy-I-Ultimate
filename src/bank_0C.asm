@@ -16,7 +16,7 @@ BANK_THIS = $0C
 
 .import FarJsr
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
-.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_DrawBattleList, U_BattleMagicList
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_DrawBattleList, U_BattleMagicList
 
 .segment "BANK_0C"
 
@@ -36,21 +36,7 @@ BANK_THIS = $0C
 ;;  byte 7:  palette
 
 lut_WeaponData:
-    .INCBIN "bin/0C_8000_weapondata.bin"
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Armor data!  [$8140 :: 0x30150]
-;;
-;;  4 bytes per weapon, 40 weapons ($A0 bytes total)
-;;
-;;  byte 0:  Evade penality
-;;  byte 1:  Absorb boost
-;;  byte 2:  Elemental defense
-;;  byte 3:  Spell cast
-
-lut_ArmorData:
-    .INCBIN "bin/0C_8140_armordata.bin"
+    .INCBIN "gba/weapons.bin"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -88,9 +74,8 @@ lut_MagicBattleMessages:
   .BYTE $00, $00, $00, $00,  $00, $00, $16, $15,    $00, $1F, $00, $00,  $00, $00, $4D, $00     ; enemy attacks
   .BYTE $00, $00, $15, $00,  $00, $00, $00, $00,    $00, $00
 
+  .BYTE 1, 1, 1, 79, 79, 79, 80, 80, 0, 81, 82, 10, 2, 83       ; the items: Potion ... Speed Drink
 
-  ; unused padding:
-  .BYTE $00, $00, $00, $00
   
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -138,6 +123,7 @@ lut_EnemyAi:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ExitBattle:
+    FARJSR U_BattleEnd              ; Ultimate: the tonics wear off
     JSR ReSortPartyByAilment        ; rearrange party to put sick/dead members in the back
     JSR BattleFadeOut               ; Fade to black
     
@@ -150,17 +136,6 @@ ExitBattle:
     BNE WaitFrames_BattleResult
     
     
-; Unused space -- looks like old code from above ExitBattle routine -- like from a previous assembly
-;   that didn't get overwritten
-  .BYTE $A0                     ; ?
-  .BYTE $A9, $78                ; LDA #$78
-  .BYTE $8D, $86, $6B           ; STA btl_result
-  .BYTE $D0, $29                ; BNE somewhere (WaitFrames_BattleResult?)
-  .BYTE $F2, $38, $60, $20      ; ?
-  
-  
-.align $100
-
 BankC_CrossBankJumpList:
 
 ExitBattle_L:                   JMP ExitBattle                  ; $9000
@@ -342,16 +317,9 @@ UndoCharacterBattleCommand:
       
     ; Then see if this char originally wanted to drink a potion.  If they did, we DEC'd a potion QTY counter
     ;   which we need to INC now to undo that.
-  : LDA btl_charcmdconsumetype, Y
-    CMP #$02                ; will be 02 for DRINK commands
-    BEQ :+
-      BNE @Done             ; if they didn't DRINK, just exit
-      
-  : LDX btl_charcmdconsumeid, Y     ; if they did, get the index of the potion they drank
-    INC btl_potion_heal, X          ; INC the potion counter
-    LDA #$00
-    STA btl_charcmdconsumetype, Y   ; then clear the consumable marker.
-    
+  : LDA #$00                        ; (Ultimate: U_Avail counts what the others have asked for)
+    STA btl_charcmdconsumetype, Y   ; clear the consumable marker.
+
   @Done:
     RTS
     
@@ -367,10 +335,11 @@ UndoCharacterBattleCommand:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Battle_AfterFadeIn:
-    LDA item_heal           ; prep potion counts
-    STA btl_potion_heal
-    LDA item_pure
-    STA btl_potion_pure
+    LDX #8                  ; Ultimate: remember the monsters, for what they drop
+  : LDA btl_enemyIDs, X
+    STA bt_ids, X
+    DEX
+    BPL :-
     
     LDY #$1C
     LDA #$00
@@ -626,7 +595,6 @@ CancelBattleAction:
 
 Battle_MainMenu_APressed:
     LDA btlcurs_y               ; use the selected row to index the sub menu jump table
-    AND #$03
     ASL A
     TAY
     LDA lut_BattleSubMenu, Y
@@ -646,6 +614,7 @@ lut_BattleSubMenu:
   .WORD BattleSubMenu_Fight
   .WORD BattleSubMenu_Magic
   .WORD BattleSubMenu_Item
+  .WORD BattleSubMenu_Equip
   .WORD BattleSubMenu_Run
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -742,60 +711,49 @@ BattleSubMenu_Magic:
     LDY #$03
     LDA ($80), Y                    ; get the target for this spell (stored as semi-flags:  01,02,04,08,10,20 are valid values)
     
-  @CheckTarget_01:
-    LSR A                           ; shift out low bit
-    BCC @CheckTarget_02             ; if set (target=01 -- target all enemies)...
-      LDY #$FF
-      LDA #$40                      ;  command = 40 xx FF  (where xx = spell index)
-      LDX $6B7D
-      JMP SetCharacterBattleCommand ; set command and exit
-  
-  @CheckTarget_02:                  ; target 02 = target one enemy
-    LSR A
-    BCC @CheckTarget_04
-      JSR SelectEnemyTarget         ; puts target in Y
-      CMP #$02
-      BNE :+                        ; if they pressed B to exit
-        JMP BattleSubMenu_Magic     ; redo magic submenu from the beginnning
-    : LDA #$40
-      LDX $6B7D
-      JMP SetCharacterBattleCommand ; command = 40 xx TT  (xx = spell, TT = enemy target)
-    
-  @CheckTarget_04:                  ; target 04 = target self
-    LSR A
-    BCC @CheckTarget_08     
-      LDA btlcmd_curchar            ; use cur char
-      ORA #$80                      ; OR with 80 to indicate targetting a player character
-      TAY
-      LDA #$40
+    JSR PickTarget
+    BCS :+
+      LDA #$40                      ; command = 40 xx TT  (xx = spell, TT = target)
       LDX $6B7D
       JMP SetCharacterBattleCommand
-    
-  @CheckTarget_08:                  ; target 08 = target whole party
+  : JMP BattleSubMenu_Magic         ; B: redo magic submenu from the beginnning
+
+;;  Y = target for the kind of target A (01 all enemies, 02 one, 04 self, 08 the party,
+;;  10 one of the party).  C set = B was pressed
+PickTarget:
+    LDY #$FF
     LSR A
-    BCC @Target_10
-      LDA #$40
-      LDY #$FE                      ; 'FE' targets party
-      LDX $6B7D
-      JMP SetCharacterBattleCommand ; 40 xx FE
-
-  @Target_10:                       ; target 10 = target one player
-    LDA btlcmd_curchar
-    JSR SelectPlayerTarget          ; get a player target?
-    CMP #$02                        ; did they press B to exit
-    BNE :+
-      JMP BattleSubMenu_Magic       ; if yes, jump back to magic submenu
-  : LDA btlcurs_y
+    BCS @Done
+    LSR A
+    BCC :+
+      JSR SelectEnemyTarget
+      CMP #$02
+      BEQ @Back
+      BNE @Done
+  : LSR A
+    BCC :+
+      LDA btlcmd_curchar
+      BPL @Player
+  : LSR A
+    BCC :+
+      LDY #$FE
+      BNE @Done
+  : LDA btlcmd_curchar
+    JSR SelectPlayerTarget
+    CMP #$02
+    BEQ @Back
+    LDA btlcurs_y
     AND #$03
-    ORA #$80                        ; otherwise, put the player target in Y
+  @Player:
+    ORA #$80
     TAY
-    LDA #$40
-    LDX $6B7D
-    JMP SetCharacterBattleCommand   ; 40 xx TT
+  @Done:
+    CLC
+    RTS
+  @Back:
+    SEC
+    RTS
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  BattleSubMenu_Run   (Ultimate)
 
 BattleSubMenu_Run:
     LDA btlcmd_curchar
@@ -828,55 +786,72 @@ BattleSubMenu_Item:
 
   : LDX u_cur
     LDA u_list, X
-    LDY btlcmd_curchar
+    STA $6856             ; the item
     CMP #TCITYPE_WEPSTART
-    BCC @Potion
+    BCS @Gear
+      FARJSR U_ItemAttack
+      JMP :+
+  @Gear:
+      FARJSR U_ItemSpell            ; the spell it casts
+      TAX
+      DEX                           ; DEX to make it 0-based
+      TXA
+  : STA $6B7D                       ; the attack
+    JSR GetPointerToMagicData
+    STA $80
+    STX $81
+    LDY #MAGDATA_TARGET
+    LDA ($80), Y
+    JSR PickTarget
+    BCS BattleSubMenu_Item          ; B: back to the list
 
-    STA btl_charcmditem, Y      ; record it in command buffer as item being used
-    FARJSR U_ItemSpell          ; the spell it casts
-    TAX
-    DEX                         ; DEX to make it 0-based
-    LDY btlcmd_curchar          ; Y=cur char -- default to targetting yourself
+    LDX btlcmd_curchar
+    LDA $6856
+    CMP #TCITYPE_WEPSTART
+    BCS :+
+      STA btl_charcmdconsumeid, X
+      LDA #$02                      ; 02 = an item that is used up
+      STA btl_charcmdconsumetype, X
+      LDX $6B7D
+      LDA #$08
+      JMP SetCharacterBattleCommand
+  : STA btl_charcmditem, X          ; record it in command buffer as item being used
+    LDX $6B7D
     LDA #$10
     JMP SetCharacterBattleCommand
 
-  @Potion:
-    SEC
-    SBC #item_heal-items        ; 0 = Potion, 1 = Antidote
-    STA $6856
-    LDA btlcmd_curchar
-    JSR SelectPlayerTarget
+;;  Equip (Ultimate): change gear, as often as one likes; the turn is not used up
+BattleSubMenu_Equip:
+    FARJSR U_EqSlots
+    JSR MenuSelection_List          ; which slot
+    PHA
+    LDA #$01
+    JSR UndrawNBattleBlocks_L
+    PLA
     CMP #$02
-    BEQ BattleSubMenu_Item      ; B: back to the list
+    BNE :+
+      JMP CancelBattleAction
+  : FARJSR U_EqGear                 ; what can go there
+    LDA u_count
+    BNE :+
+      JSR DoNothingMessageBox
+      JMP BattleSubMenu_Equip
+  : JSR MenuSelection_List
+    PHA
+    LDA #$01
+    JSR UndrawNBattleBlocks_L
+    PLA
+    CMP #$02
+    BEQ BattleSubMenu_Equip
+    LDA btlcmd_curchar
+    JSR PrepCharStatPointers
+    FARJSR U_EqPut
+    BCS BattleSubMenu_Equip
+    LDA btlcmd_curchar
+    JSR LoadOneCharacterIBStats
+    FARJSR U_EqAfter
+    JMP BattleSubMenu_Equip
 
-    LDY btlcmd_curchar
-    LDA #$02
-    STA btl_charcmdconsumetype, Y   ; 02 = potion
-    LDX $6856
-    TXA
-    STA btl_charcmdconsumeid, Y
-    DEC btl_potion_heal, X      ; one less for the characters that follow
-    LDA btlcurs_y               ; get target
-    AND #$03
-    ORA #$80                    ; OR with 80 to indicate it's a player target
-    TAY                         ; put in Y (for SetCharacterBattleCommand)
-    TXA
-    CLC
-    ADC #$40                    ; X=40 for Potion / 41 for Antidote
-    TAX
-    LDA #$08
-    JMP SetCharacterBattleCommand
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DoNothingMessageBox  [$96FE :: 0x3170E]
-;;
-;;    Draw the "Nothing" message box that appears when you select an empty
-;;  menu.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DoNothingMessageBox:
     LDA #$04                    ; Draw the "Nothing" combat box
@@ -1490,28 +1465,76 @@ DrawWeaponGraphicRow:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 PrepAndGetBattleMainCommand:
-    LDY #$10
-    : LDA lut_MainCombatBoxCursorPos-1, Y   ; -1 because Y is 1-based
-      STA btlcurs_positions-1, Y
-      DEY
-      BNE :-
     LDX btlcmd_curchar              ; Ultimate: on the command used last, if Config says so
     LDA cfg_flags
     AND #2
     BEQ :+
       LDA mem_cmd, X
-      AND #3
-  : JSR MenuSelection_At
+      CMP #5
+      BCC :+
+        LDA #0
+  : STA btlcurs_y
+  @Loop:
+    LDA btl_drawflagsA              ; draw the cursor
+    ORA #$10
+    STA btl_drawflagsA
+    LDA #$80
+    STA btlcursspr_x
+    LDA btlcurs_y
+    ASL A
+    ASL A
+    ASL A
+    ADC #$A6
+    STA btlcursspr_y
+    JSR UpdateSprites_BattleFrame
+    JSR DoFrame_WithInput
+    CMP btlinput_prevstate
+    BNE @Changed
+      JSR UpdateInputDelayCounter
+      BEQ @Loop
+      LDA #$03
+      BNE :+
+  @Changed:
+      LDA #$05
+  : STA inputdelaycounter
+    LDA btl_input
+    STA btlinput_prevstate
+    AND #$03
+    BNE @Pressed
+    LDX btlcurs_y
+    LDA btl_input
+    AND #$20                        ; down
+    BNE @Down
+    LDA btl_input
+    AND #$10                        ; up
+    BEQ @Loop
+      DEX
+      BPL @Set
+      LDX #4
+      BNE @Set
+  @Down:
+      INX
+      CPX #5
+      BNE @Set
+      LDX #0
+  @Set:
+    STX btlcurs_y
+    JMP @Loop
+  @Pressed:
+    PHA
+    JSR BattleClearVariableSprite   ; erase the cursor sprite
+    JSR BattleFrame
+    PLA
     CMP #$02
     BEQ :+
       LDX btlcmd_curchar
+      LDY btlcurs_y
       PHA
       TYA
       STA mem_cmd, X
       PLA
   : RTS
 
-    
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  SelectPlayerTarget  [$9A3A :: 0x31A4A]
@@ -1890,6 +1913,12 @@ MenuSelection_List:
     LDA cfg_flags
     AND #2
     BEQ :+
+    LDA u_kind
+    AND #3
+    BEQ @Memory
+      LDA #0                ; (the lists of Equip start at the top)
+      BEQ :+
+  @Memory:
       LDA mem_list, Y
       CMP u_count
       BCC :+
@@ -1987,9 +2016,13 @@ MenuSelection_List:
 
   @ButtonPressed:
     PHA
-    JSR ListMemory
-    LDA u_cur
-    STA mem_list, Y
+    LDA u_kind
+    AND #3
+    BNE :+
+      JSR ListMemory
+      LDA u_cur
+      STA mem_list, Y
+  :
     JSR BattleClearVariableSprite   ; erase the cursor sprite
     JSR BattleFrame
     PLA
@@ -2044,9 +2077,7 @@ CharIndexToX:
 
 MenuSelection_2x4:
     LDA #$00
-MenuSelection_At:                   ; start on row A
     STA btlcurs_y
-    LDA #$00
     STA btlcurs_x
     
   @MainLoop:
@@ -2544,23 +2575,6 @@ lut_CharMagicData:
   .WORD ch_magicdata + $80
   .WORD ch_magicdata + $C0
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  lut_MainCombatBoxCursorPos  [$9F75 :: 0x31F85]
-;;
-;;    Pixel positions to draw the cursor sprite for the main combat menu.
-
-lut_MainCombatBoxCursorPos:
-;         X    Y
-  .BYTE $80, $9E    ; Attack
-  .BYTE $80, $AE    ; Magic
-  .BYTE $80, $BE    ; Items
-  .BYTE $80, $CE    ; Flee
-  .BYTE $80, $9E    ; (the same again: the 2x4 menu has two columns)
-  .BYTE $80, $AE
-  .BYTE $80, $BE
-  .BYTE $80, $CE
-  
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  lut_PlayerTargetCursorPos  [$9F85 :: 0x31F95]
@@ -3463,9 +3477,12 @@ Battle_DoPlayerTurn:
       PHA                           ; push command index
       
       LDY @playerid
-      LDX btl_charcmdconsumeid, Y   ; get the potion they're using in X (0=heal, 1=pure)
-      DEC item_heal, X              ; actually remove the potion from their inventory
-      
+      LDX btl_charcmdconsumeid, Y   ; the item
+      LDA items, X
+      BEQ @NoneLeft
+        DEC items, X                ; actually remove it from their inventory
+    @NoneLeft:
+
       PLA
       TAY                           ; restore command index
       
@@ -4844,28 +4861,6 @@ GetPointerToWeaponData:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  GetPointerToArmorData  [$AC14 :: 0x32C24]
-;;
-;;  in:    A = armor index
-;;  out:  XA = pointer to that armor's data
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-GetPointerToArmorData:
-    LDX #$04
-    JSR MultiplyXA      ; 4 bytes per armor, so mulitply index by 4
-    CLC
-    ADC #<lut_ArmorData
-    PHA
-    TXA
-    ADC #>lut_ArmorData
-    TAX
-    PLA
-    
-    RTS
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
 ;;  GetCharOBPointers  [$AC23 :: 0x32C33]
 ;;
 ;;    Gets OB stat pointers for 2 characters.
@@ -5284,8 +5279,11 @@ LoadOneCharacterIBStats:
     LDY #btlch_wepplt
     STA (btl_ib_charstat_ptr), Y
     
-    LDY #ch_vit - ch_stats      ; Unarmed: the crit rate is the vitality
+    LDY #ch_bonus+3 - ch_stats  ; Unarmed: the crit rate is the vitality
     LDA (btl_ob_charstat_ptr), Y
+    LDY #ch_vit - ch_stats
+    CLC
+    ADC (btl_ob_charstat_ptr), Y
     LDY #btlch_critrate
     STA (btl_ib_charstat_ptr), Y
     
@@ -5956,27 +5954,24 @@ DrawCombatBox_Attack:
     
     ; source = magic
     LDA btl_attackid        ; see if the attack type is magic or a special attack
-    CMP #$42
-    BCS :+                  ; if it's magic...
-      CLC
-      ADC #MG_START         ; add MG_START to the index to convert from a magic index to an item index.
-  : JMP @Print   
+    JMP @Print              ; (Ultimate: spells have names of their own)
     
   @NotMagic:
     CMP #$01                ; if source=1, it's a DRINK
     BNE :+                          ; for drinks....
-      LDA btl_attackid              ; ... get the item ID for heal/pure potions
-      SEC                           ; subtract $40 because drink effects start at $40 -- get 0 for heal, 1 for pure
-      SBC #$40 - (item_heal - items); but then add item_heal-items to convert to the item ID for the heal potion/pure potion
-      BNE @Print                    ; (always branch)
-      
+      LDA btl_attacker
+      AND #$03
+      TAX
+      LDA btl_charcmdconsumeid, X
+      JMP @Print
+
     ; Reach here if the source=item
   : LDA btl_attacker
     AND #$03
     TAX
     LDA btl_charcmditem, X          ; get the item ID from the cmd buffer
-    
-    
+
+
   @Print:
     STA $6D25                       ; write item ID
     LDA #$0E
@@ -6158,22 +6153,15 @@ BtlMag_PrintMagicMessage:
       JSR Battle_ShowIneffective    ; if not, just show the 'Ineffective' message and exit
       JMP @Exit
       
-  : LDA btl_attackid               ; otherwise, get the attack type
-    CMP #$42                        ; if >= $42, it indicates an enemy attack
+  : LDX btl_attackid               ; otherwise, get the attack type
+    CPX #ATTACK_ITEMS
+    BCS :+
+    CPX #$42                        ; if >= $42, it indicates an enemy attack
     BCC :+                          ;   These messages are printed elsewhere, so just delay and exit
-      JSR RespondDelay              ;   Note that instead of BCC and these calls, it could just "BCS @DelayAndExit"
-      JMP @Exit                     ;   and save 6 bytes.  Whatev.
-      
-  : LDX btl_attackid               ; attack type in X
-    CPX #$40                        ; if >= $40, it is either a heal potion ($40), or a pure potion ($41)
-    BCC :+
-      CPX #$40                      ; if pure potion, just delay and exit (message already printed)
-      BNE @DelayAndExit             ;   note that this could be removed if the CMP #$42 above changed to CMP #$41
-      
-      LDA #BTLMSG_HPUP              ; if heal potion, print the "HP up" message
-      BNE @PrintMessage
-      
-    ; reaches here if it's a legit spell ($00-$3F) -- value in X
+      JSR RespondDelay
+      JMP @Exit
+
+    ; reaches here if it's a legit spell ($00-$3F) or an item -- value in X
   : LDA lut_MagicBattleMessages, X  ; Get the desired message to print
     BEQ @DelayAndExit               ; if 0, don't print anything.  Instead, just delay and exit
     
@@ -7739,6 +7727,7 @@ BtlMag_PerformSpellEffect:
         .WORD BtlMag_Effect_RemoveResist
     .WORD BtlMag_Effect_InflictAilment2
         .WORD BtlMag_Effect_Potion      ; 13: fixed HP
+        .WORD BtlMag_Effect_ItemMP, BtlMag_Effect_ItemBoth, BtlMag_Effect_ItemMaxHP, BtlMag_Effect_ItemMaxMP, BtlMag_Effect_ItemAcc
 
 
 
@@ -7849,9 +7838,29 @@ BtlMag_Effect_LowerMorale:
 
 ;;  Effect 13: potion, a fixed number of HP
 
+BtlMag_Effect_ItemMP:
+    LDABRA 0, BtlMag_Effect_Item
+BtlMag_Effect_ItemBoth:
+    LDABRA 1, BtlMag_Effect_Item
+BtlMag_Effect_ItemMaxHP:
+    LDABRA 2, BtlMag_Effect_Item
+BtlMag_Effect_ItemMaxMP:
+    LDABRA 3, BtlMag_Effect_Item
+BtlMag_Effect_ItemAcc:
+    LDA #4
+BtlMag_Effect_Item:                 ; (Ultimate: Ether, Elixir, tonics)
+    FARJSR U_ItemFx
+    BCC :+
+      JMP BtlMag_MarkSpellConnected
+  : JMP BtlMag_Miss
+
 BtlMag_Effect_Potion:
     LDX #0
     LDA btlmag_effectivity
+    CMP #255                        ; X-Potion: all of them
+    BNE :+
+      LDX #3
+  :
     JMP BtlMag_AddHP
 
 ;;  Effects 06, 07: recover HP
@@ -7875,7 +7884,9 @@ BtlMag_AddHP:                           ; XA more HP, up to the maximum
     LDX #MATHBUF_MAGDEFENDERMAXHP
     LDY #MATHBUF_MAGDEFENDERHP
     JSR MathBuf_Compare                 ; Compare current HP with max HP
-    BCC BtlMag_Miss                     ; if hp < maxhp, just exit
+    BCS BtlMag_SetHPToMax               ; if hp < maxhp, just exit
+    RTS
+
     ; <- flow into
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

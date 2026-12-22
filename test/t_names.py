@@ -72,7 +72,7 @@ def main():
         texts = ["9 Hits!"]
         if a != 0xFF:
             r = prg[ai + 16 * a:ai + 16 * a + 16]
-            texts += [NAMES["I%02X" % (0xB0 + x)] for x in r[2:10] if x != 0xFF] + [NAMES["A%02X" % x] for x in r[11:15] if x != 0xFF]
+            texts += [NAMES["S%02X" % x] for x in r[2:10] if x != 0xFF] + [NAMES["A%02X" % x] for x in r[11:15] if x != 0xFF]
         for t in sorted(set(texts)):
             g = g0.clone()
             box(g, 0, D.tiles(nm))
@@ -95,27 +95,28 @@ def main():
         b = buffer(h)
         for i in range(4):
             check(bytes(D.tiles(NAMES["M%02X" % (m + i)])) in b[2 + 2 * i], "roster: " + NAMES["M%02X" % (m + i)])
-        check(bytes(D.tiles("Attack")) in b[2] and bytes(D.tiles("Flee")) in b[8], "commands")
+        check(bytes(D.tiles("Attack")) in b[3] and bytes(D.tiles("Equip")) in b[6] and bytes(D.tiles("Flee")) in b[7], "commands")
     # ---- the bag in the item menu, two orders so that everybody is in both columns
     for skip in (0, 1):
         g = Game(classes="0,3,4,5", level=20, items="heal:%d" % (99 if skip else 1))
-        ids = [i for i in list(range(1, 0x12)) + list(range(0x16, 0x1C)) if not (skip and i == 1)]
-        for i in range(1, 0x1C):
+        ids = [i for i in list(range(1, 0x12)) + list(range(0x16, 0x41)) if not (skip and i == 1)]
+        for i in range(1, 0x41):
             g.w(S["items"] + i, (99 if skip else 7) if i >= 0x16 else 1) if i in ids else g.w(S["items"] + i, 0)
         g.press("start"), g.wait(60), g.press("a"), g.wait(60)
         seen = {i for i in ids if find(g, NAMES["I%02X" % i])}
         check(not frames_ok(g), "frame of the item box, page 1 %s" % frames_ok(g))
-        g.press("left"), g.wait(40)
-        seen |= {i for i in ids if find(g, NAMES["I%02X" % i])}
-        check(not frames_ok(g), "frame of the item box, page 2 %s" % frames_ok(g))
+        for page in range(2, 5):
+            g.press("right"), g.wait(60)
+            seen |= {i for i in ids if find(g, NAMES["I%02X" % i])}
+            check(not frames_ok(g), "frame of the item box, page %d %s" % (page, frames_ok(g)))
+            if page == 3:
+                check(any(r.count(bytes([0x89, 0x89]) if skip else bytes([0x87])) for r in screen(g)), "numbers")
         check(seen == set(ids), "item menu: missing " + ", ".join(NAMES["I%02X" % i] for i in ids if i not in seen))
-        last = "I1B"
-        check(any(r.count(bytes([0x89, 0x89]) if skip else bytes([0x87])) for r in screen(g)), "numbers")
     # ---- gear in the equip lists, by a class that can wear it
-    left = set(range(0x1C, 0x6C))
+    left = set(range(0x41, 0xC7))
     for cl in range(12):
         g = Game(classes="%d,0,0,0" % cl, level=20)
-        for i in range(0x1C, 0x6C):
+        for i in range(0x41, 0xC7):
             g.w(S["items"] + i, 1)
         g.press("start"), g.wait(60), g.press("down"), g.wait(8), g.press("down"), g.wait(8), g.press("a"), g.wait(12), g.press("a"), g.wait(90)
         for slot in range(5):
@@ -123,7 +124,7 @@ def main():
             for _ in range(slot):
                 h.press("down"), h.wait(8)
             h.press("a"), h.wait(40)
-            for _ in range(4):
+            for _ in range(6):
                 left -= {i for i in left if find(h, NAMES["I%02X" % i])}
                 h.press("right"), h.wait(30)
             check(not frames_ok(h), "frames of the equip screen, class %d slot %d %s" % (cl, slot, frames_ok(h)))
@@ -137,7 +138,7 @@ def main():
                 for k in range(3):
                     v = base + 1 + (k + off) % 4
                     g.w(S["ch_spells"] + 4 * lv + k, v)
-                    want.append(NAMES["I%02X" % (0xB0 + 8 * lv + v - 1)])
+                    want.append(NAMES["S%02X" % (8 * lv + v - 1)])
             g.press("start"), g.wait(60), g.press("down"), g.wait(8), g.press("a"), g.wait(12), g.press("a"), g.wait(90)
             miss = [w for w in want if not find(g, w)]
             check(not miss and not frames_ok(g), "magic menu: %s %s" % (miss, frames_ok(g)))
@@ -157,8 +158,9 @@ def main():
         ty = g.r(S["shop_type"])
         if ty in (4, 5) or not inv:
             continue
-        g.press("a"), g.wait(60)
-        miss = [NAMES["I%02X" % x] for x in inv if not find(g, NAMES["I%02X" % x])]
+        if ty not in (2, 3):
+            g.press("a"), g.wait(60)
+        miss = [w for w in [NAMES["S%02X" % (x - 1) if ty in (2, 3) else "I%02X" % x] for x in inv] if not find(g, w)]
         check(not miss and not frames_ok(g), "shop %d: %s %s" % (i, miss, frames_ok(g)))
     print("%s  t_names.py: %d checks, %d failed" % ("FAIL" if bad else "PASS", n, bad))
     sys.exit(bad > 0)

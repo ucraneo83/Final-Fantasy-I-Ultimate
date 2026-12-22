@@ -12,6 +12,7 @@
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
 .import FarJsr
+.import U_BattleEnd, U_Drops, ItemName
 .import U_LevelUp, U_CheckLevel, U_NextExp
 
 .segment "BANK_0B"
@@ -555,6 +556,7 @@ GameOver:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EndOfBattleWrapUp:
+    FARJSR U_BattleEnd              ; Ultimate: the tonics wear off (before the levels)
     LDA #$00
     STA btl_combatboxcount          ; clear combat box count
     
@@ -601,6 +603,56 @@ EndOfBattleWrapUp:
     JSR WaitForAnyInput                         ; wait for input
     JSR RespondDelay_UndrawAllCombatBoxes       ; then delay, and undraw
     
+    FARJSR U_Drops              ; Ultimate: "Found Potion!"
+    LDA #0
+    STA u_idx
+  @Drop:
+    LDX u_idx
+    CPX u_count
+    BEQ @NoMore
+      LDA u_list, X
+      JSR ItemName
+      LDX #0
+    : LDA @Found, X
+      STA u_list+$10, X
+      INX
+      CPX #6
+      BNE :-
+      LDY #0
+    : LDA u_name, Y
+      CMP #$FF                  ; up to the spaces after the name
+      BNE :+
+        LDA u_name+1, Y
+        CMP #$FF
+        BEQ :++
+        LDA #$FF
+    : CMP #0
+      BEQ :+
+      STA u_list+$10, X
+      INX
+      INY
+      CPY #NAME_LEN
+      BNE :--
+    : LDA #$C4                  ; !
+      STA u_list+$10, X
+      LDA #0
+      STA u_list+$11, X
+      LDA #4
+      LDX #<(u_list+$10)
+      LDY #>(u_list+$10)
+      JSR DrawCombatBox_L
+      INC btl_combatboxcount
+      LDA u_idx
+      PHA
+      JSR WaitForAnyInput
+      JSR RespondDelay_UndrawAllCombatBoxes
+      PLA
+      STA u_idx
+      INC u_idx
+      JMP @Drop
+  @Found: .BYTE $8F, $B2, $B8, $B1, $A7, $FF          ; "Found "
+  @NoMore:
+
     LDA #$00                    ; award XP to all 4 party members
     JSR LvlUp_AwardAndUpdateExp
     LDA #$01

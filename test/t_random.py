@@ -10,13 +10,13 @@ CH, MP, BAG = lambda c: 0x6100 + 64 * c, lambda c: 0x6320 + 64 * c, 0x6020
 SHOW = "-v" in ARGS
 
 def pieces(g):
-    n = [g.r(BAG + i) for i in range(0x6C)]
+    n = [g.r(BAG + i) for i in range(0xC7)]
     for c in range(4):
         for k in range(8):
             v = g.r(CH(c) + 0x18 + k)
             if v:
-                n[(v & 0x7F) + (0x1B if k == 0 else 0x43)] += 1
-    return n[0x1C:]
+                n[(v & 0x7F) + (0x40 if k == 0 else 0x80)] += 1
+    return n[0x41:]
 
 def bad(g, n0):
     for c in range(4):
@@ -27,15 +27,18 @@ def bad(g, n0):
         if any(g.r(b + 0x18 + k) for k in (1, 2, 3)):
             return f"character {c}: gear in an unused slot"
     if pieces(g) != n0:
-        return "weapons or armor changed: " + str([(hex(i + 0x1C), a, b) for i, (a, b) in enumerate(zip(n0, pieces(g))) if a != b])
+        return "weapons or armor changed: " + str([(hex(i + 0x41), a, b) for i, (a, b) in enumerate(zip(n0, pieces(g))) if a != b])
     if g.badvram[0]:
         return f"vram written at the wrong time {g.badvram}"
 
 def play(seed):
     R = random.Random(seed)
     g = Game(classes=",".join(str(R.randrange(12)) for _ in range(4)), level=R.randrange(1, 51), spells="all", items="heal:50,pure:50,soft:20,tent:9,cabin:9,house:9")
+    o = 0x10 * 0x4000 + (g.sym["u_drops"] & 0x3FFF)
+    for k in range(256):                            # (no drops: the pieces are counted)
+        g.prg[o + k] = 0
     S = g.sym
-    for i in range(0x1C, 0x6C):
+    for i in range(0x41, 0xC7):
         g.w(BAG + i, R.choice((0, 0, 1, 2)))
     for c in range(4):
         g.w(CH(c) + 0x26, R.randrange(99))
