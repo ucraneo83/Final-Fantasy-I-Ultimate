@@ -6,6 +6,8 @@
 
 .import CallMinimapDecompress, UpdateJoy_L, CallMusicPlay_L, DrawPalette_L, WaitForVBlank_L
 
+.import FarJsr
+
 .segment "BANK_09"
 
  .INCBIN "bin/bank_09_data.bin"

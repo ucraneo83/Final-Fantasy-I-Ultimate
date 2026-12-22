@@ -811,3 +811,16 @@ mapdata         = $7000   ; must be on $1000 byte bound (ie:  pretty much unmova
 
 mm_decorchr     = $7000   ; $300 bytes -- should be on page bound, shared
 mm_titlechr     = $7300   ; $280 bytes -- should be on page bound, shared
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  FF1 Ultimate
+
+prg_bank        = $F2   ; the bank that is at $8000 now (SwapPRG)
+prg_tmp         = $F3
+far_ptr         = $FB   ; 2 bytes, FarJsr only
+
+; $0340-$03BF and $6E00-$6EFF are not used by the original game (test/ram_free.py)
+far_a           = $0340
+far_x           = $0341
+far_y           = $0342
+far_p           = $0343
