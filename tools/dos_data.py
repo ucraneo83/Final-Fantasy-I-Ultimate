@@ -10,6 +10,10 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soc
+import soc_monsters
+
 NES_SHA1 = "e8f34d93576048528be4cb736f292edb431083e0"
 GBA_SHA1 = "6472695d"
 
@@ -309,6 +313,18 @@ def main():
                     assert pic[0][e] in (0, kind), (i, e)
                     pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
     put("pictures.bin", b"".join(pic))
+
+    # Soul of Chaos: the floors (tools/soc.py), and 4 things for each of the 4 floors with chests + the last one
+    soc.build(gba, prg, put)
+    items = b""
+    for k in range(4):
+        o = struct.unpack_from("<I", gba, 0x21B3F4 + 4 * k)[0] & 0xFFFFFF
+        items += bytes(gear(*gba[o + 4 * i:o + 4 * i + 2]) for i in range(4))
+    put("soc_items.bin", items + bytes([gear(*gba[G_CHEST + 4 * 0xFC:G_CHEST + 4 * 0xFC + 2])]))
+
+    # ... and its monsters: 8 formations for each floor of the caves, the forest, the desert, and the last floor
+    rows = [struct.unpack_from("<8H", gba, b + 16 * f) for b in (0x217CF4, 0x217C54, 0x217F34) for f in range(4)]
+    soc_monsters.build(gba, prg, put, element, gear, pic, rows + [struct.unpack_from("<8H", gba, 0x217E34)], (128, 129, 130, 131))
 
     # the names that "Auto-Name" gives, the ones of up to 4 letters
     def letters(o):

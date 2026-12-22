@@ -11,6 +11,7 @@
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
+.import FarJsr, U_SocMore
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
 .import AddMaxHP, AddMaxMP, u_enemyagi, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
@@ -544,15 +545,27 @@ U_Drops:
     LDX u_idx
     LDA bt_ids, X
     CMP #$80
-    BCS @Next
+    BCC @Go547
+      JMP @Next
+  @Go547:
     LDY u_row
     LDA btl_enemystats+en_exp, Y    ; the ones that ran away are worth nothing
     ORA btl_enemystats+en_exp+1, Y
     ORA btl_enemystats+en_gp, Y
     ORA btl_enemystats+en_gp+1, Y
-    BEQ @Next
+    BNE :+
+    LDA btl_battletype          ; (but a boss of Soul of Chaos cannot run, and gives nothing else)
+    CMP #4
+    BEQ :+
+      JMP @Next
+  : LDX u_idx
     LDA bt_ids, X               ; defeated: for the bestiary
-    TAY
+    LDY soc_btl
+    BEQ :+
+    CMP #SOC_MONSTERS
+    BCS :+
+      ORA #$80                  ; (Soul of Chaos: 128 and on)
+  : TAY
     LSR A
     LSR A
     LSR A
@@ -564,13 +577,29 @@ U_Drops:
     ORA bestiary, X
     STA bestiary, X
     LDX u_idx
-    LDA bt_ids, X
+    LDY bt_ids, X
+    LDA soc_btl
+    BEQ @Rom
+    CPY #SOC_MONSTERS
+    BCS @Rom
+      LDA #3
+      FARJSR U_SocMore
+      BEQ @None
+      STA u_col
+      LDA #2
+      FARJSR U_SocMore
+      JMP @Roll
+  @None:
+    JMP @Next
+  @Rom:
+    TYA
     ASL A
     TAY
     LDA u_drops+1, Y
-    BEQ @Next
+    BEQ @None
     STA u_col
     LDA u_drops, Y
+  @Roll:
     STA u_itemid
     LDA #100
     LDX #0
@@ -740,6 +769,14 @@ U_TurnOrder:
       BPL :+
         LDA #0                  ; (nobody: last)
         BEQ @Set
+    : LDY soc_btl
+      BEQ :+
+      CMP #SOC_MONSTERS
+      BCS :+
+        TAY
+        LDA #1
+        FARJSR U_SocMore
+        JMP @Add
     : TAX
       LDA u_enemyagi, X
   @Add:

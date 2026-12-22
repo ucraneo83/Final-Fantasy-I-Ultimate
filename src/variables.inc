@@ -958,4 +958,23 @@ LOOK_LEARN      = 5
 cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
 bestiary        = $6E80     ; 25: a bit for each monster that was defeated
 
+  ; Soul of Chaos.  Kept in the save (7 bytes):
+soc_seed        = $6E99     ; 2: the order of the floors and the chests of this visit follow from it
+soc_floor       = $6E9B     ; 0 = the entrance, 1... = how deep
+soc_open        = $6E9C     ; the chests of this floor that were opened
+soc_boss        = $6E9D     ; 1-4 = the boss that was defeated in this visit
+soc_more        = $6E9E     ; 2: free
+  ; and only to work with:
+soc_set         = $6EA0     ; tileset: 0 = caves, 1 = forest, 2 = desert
+soc_bit         = $6EA1
+soc_here        = $6EA2
+soc_r           = $6EA3     ; 2
+soc_t           = $6EA5     ; 7
+soc_btl         = $6EAC     ; 1 = a battle with the monsters of Soul of Chaos
+soc_stat        = $6EB0     ; 4 * 20: the numbers of the (new) monsters of the formation
+soc_pals        = $6E72     ; 8: colours of the formation
+soc_gfx         = $6E7A     ; 4: its pictures: small, small, large, large: page + $10 second + $20 large
+SOC_MONSTERS    = 67
+soc_p           = tmp+8     ; pointer
+
 NNAMES          = 25        ; names of the GBA that fit in 4 letters

@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 6 (2026-12-22), `ff1-ult.nes` CRC32 `CECB1DBB`. When something looks wrong, a
+Build 7 (2026-12-22), `ff1-ult.nes` CRC32 `BE6AF4E7`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -23,6 +23,11 @@ screenshot and the save file (`.sav`) are enough.
 | Three files: save, load, replace, damaged file, inn with and without an empty file | 20 checks |
 | Inn in Cornelia as played: through the door, sleep, switch off, load, walk, go in again | 7 checks |
 | Battle boxes: every edge, with every monster's name; nothing in the last lines | 128 monsters |
+| Earthgift Shrine on foot: 8 whole visits, every chest, a save on every floor | done |
+| Its four bosses: words, fight to the end, loot, barred door, way out | 4 of 4 |
+| Its 26 formations fought to the end, HP and intelligence as in the GBA ROM | 26 of 26 |
+| The battles that come by themselves: only the ones of that floor and depth | 4 visits |
+| The order of its floors | all 24 come |
 | A save made by build 4 itself, loaded here | 0 different |
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
@@ -30,7 +35,15 @@ screenshot and the save file (`.sav`) are enough.
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 6)
+## Please try (new in build 7)
+1. **Earthgift Shrine**: from Cornelia west, the cave at the foot of the mountains (Lich must be
+   defeated). Talk to the dwarf before and after that.
+2. **The floors**: forest, desert (the stairs are at the oasis), caves. Do they look right on your screen?
+3. **The bosses** of B5: your level against the GBA's numbers (4,000 to 5,000 HP). Too hard, too easy?
+4. **Save on a floor**, switch off, load: the same place, and the open chests stay open.
+5. Which of the monsters' colours do you not like?
+
+## Still good to try from build 6
 1. **Battle**: is every box whole on your screen now, names, damage and messages?
 2. **Inn**: sleep, switch off, load: at the door of the inn, in town.
 3. **New game**: SELECT changes only the selected character.

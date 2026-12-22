@@ -74,6 +74,8 @@ EXTRA = [
     ("DANCE_CANAL", [0x118]), ("DANCE_DANCE", [0x119]),
     ("SAGE_SHIP", [0x250]), ("SAGE_CRYSTAL", [0x257]), ("SAGE_CANOE", [0x251]), ("SAGE_AIRSHIP", [0x252]),
     ("SAGE_CRESCENT", [0x256]), ("SAGE_DRAGON", [0x253]), ("SAGE_TAIL", [0x255]),
+    ("SHRINE_SHUT", [0x280]), ("SHRINE_OPEN", [0x281]), ("SHRINE_SEAL", [0x3FB]), ("SHRINE_BOSS1", [0x288]), ("SHRINE_BOSS2", [0x289]),
+    ("SHRINE_BOSS3", [0x28A]), ("SHRINE_BOSS4", [0x28B]),
 ]
 # talk data of map objects that say something else than on the NES: (object, byte, dialogue)
 TALKDATA = [(0x74, 1, 0x9D)]
@@ -322,7 +324,7 @@ def names(rom, put):
     for i in range(12):
         item[0xF0 + i] = s(G_CLASS + 4 * i)
     attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26)]
-    monster = [s(G_MONSTER + 4 * i) for i in range(128)]
+    monster = [s(G_MONSTER + 4 * i) for i in range(195)]
     assert (item[1], item[ITEM], item[ITEM + 15], item[WEP + 38], item[ARM + 64], spell[4], spell[63], item[0xFB]) == \
         ("Lute", "Potion", "Sleeping Bag", "Excalibur", "Protect Ring", "Fire", "Kill", "Black Wizard"), item
     data, where = bytearray(), {}
@@ -345,7 +347,7 @@ def names(rom, put):
         pi[i] = add(rom.p[o:rom.p.index(0, o)])
     assert len(data) <= 0x3500
     bank = data + b"\xff" * (0x3500 - len(data))
-    for l, size in ((pm, 256), (pa, 256), (pi, 512), (ps, 128)):
+    for l, size in ((pm[:128], 256), (pa, 256), (pi, 512), (ps, 128), (pm[128:], 134)):
         bank += struct.pack("<%dH" % len(l), *l).ljust(size, b"\xff")
     put("names.bin", bank)
     put("names_plain.txt", "\n".join(["I%02X %s" % x for x in enumerate(item)] + ["S%02X %s" % x for x in enumerate(spell)] + ["A%02X %s" % x for x in enumerate(attack)]
@@ -605,7 +607,7 @@ PLACES = [58, 98, 7, 106, 47, 71, 17, 112, 56, 6, 88, 77, 31, 1, 41, 66, 85, 85,
 
 def menus(rom, put):
     st = Strings(rom)
-    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES], 21, 1)
+    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES] + ["Earthgift Shrine"], 21, 1)
     st.add("shoptext", SHOP, 7, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
     d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops
