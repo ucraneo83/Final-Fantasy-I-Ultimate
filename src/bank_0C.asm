@@ -1484,7 +1484,7 @@ PrepAndGetBattleMainCommand:
     ASL A
     ASL A
     ASL A
-    ADC #$A6
+    ADC #$9E
     STA btlcursspr_y
     JSR UpdateSprites_BattleFrame
     JSR DoFrame_WithInput
@@ -4476,9 +4476,13 @@ DrawCharacterStatus:
     LDA $2002                   ; clear toggle
     
             ; remember at this point, btl_stringoutputbuf contains our "<name><ailment>" string
-    LDY #$00                    ; draw top row of char's name (all blank spaces)
-    JSR DrawStatusRow           ;   see DrawStatusRow for more details
-    LDY #$01
+    LDA $88                     ; Ultimate: not the row above the name: it is the edge of its box
+    CLC
+    ADC #$20
+    STA $88
+    BCC :+
+      INC $89
+  : LDY #$01
     JSR DrawStatusRow           ; draw bottom row of char's name (their actual name)
     LDY #$08
     JSR DrawStatusRow           ; draw top row of ailment/status (all blank spaces)

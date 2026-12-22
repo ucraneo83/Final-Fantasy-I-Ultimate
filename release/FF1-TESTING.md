@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 5 (2026-12-22), `ff1-ult.nes` CRC32 `11A0039F`. When something looks wrong, a
+Build 6 (2026-12-22), `ff1-ult.nes` CRC32 `CECB1DBB`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -21,6 +21,8 @@ screenshot and the save file (`.sav`) are enough.
 | Equip in battle: numbers, spells that were cast before, bag, turn | 40 changes |
 | Saves of build 3: bag and worn gear | 4 saves |
 | Three files: save, load, replace, damaged file, inn with and without an empty file | 20 checks |
+| Inn in Cornelia as played: through the door, sleep, switch off, load, walk, go in again | 7 checks |
+| Battle boxes: every edge, with every monster's name; nothing in the last lines | 128 monsters |
 | A save made by build 4 itself, loaded here | 0 different |
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
@@ -28,13 +30,17 @@ screenshot and the save file (`.sav`) are enough.
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 5)
+## Please try (new in build 6)
+1. **Battle**: is every box whole on your screen now, names, damage and messages?
+2. **Inn**: sleep, switch off, load: at the door of the inn, in town.
+3. **New game**: SELECT changes only the selected character.
+
+## Still good to try from build 5
 1. **Your save of build 4**: it should be File 1. Keep a copy first.
 2. **Save to File 2 and 3**, load each one, and rest at an inn: does it save to the right file?
 3. **Battles**: fast characters act first more often now. Does it feel right?
 4. **Config, Bestiary** after some battles: pictures, numbers, left and right.
 5. **Items, SELECT** (key items) and **Magic, SELECT** (forget a spell).
-6. **New game**: SELECT for names, START to go on.
 
 ## Still good to try from build 4
 1. **Shops**: is it clear now who can use a weapon or armor, and who gets better?

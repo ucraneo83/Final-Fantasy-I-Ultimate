@@ -149,6 +149,37 @@ def files():
     check(g.r(SY["cursor"]) == 1, "no file: the cursor is on New Game")
 
 
+def inn():
+    """through the door of the inn in Cornelia, like a player"""
+    g = Game(classes="0,3,4,5", level=10, gold=1000)
+    g.warp(1), g.wait(200)
+    town = g.r(SY["cur_map"])
+    M = [g.r(0x7000 + k) for k in range(4096)]
+    prop = lambda k: (g.r(SY["tileset_prop"] + 2 * k), g.r(SY["tileset_prop"] + 2 * k + 1))
+    doors = [(k % 64, k // 64) for k, m in enumerate(M) if prop(m & 0x7F)[0] == 3 and 51 <= prop(m & 0x7F)[1] <= 60]
+    check(len(doors) >= 1, "an inn in map %d: %s" % (town, doors))
+    x, y = doors[0]
+    g.w(SY["sm_scroll_x"], (x - 7) & 63), g.w(SY["sm_scroll_y"], (y - 7 + 1) & 63)
+    g.w(SY["sm_player_x"], x), g.w(SY["sm_player_y"], (y + 1) & 63)
+    tap(g, "start", 80, "b", 120)                       # (the menu: the map is drawn again there)
+    g.press("up", hold=8), g.wait(200)
+    s = screen(g)
+    check(any(bytes(D.tiles("Inn")) in bytes(r) for r in s), "in the inn")
+    tap(g, "a", 90)
+    check(bytes(D.tiles("30 gil")) in b"".join(bytes(r) for r in screen(g)), "30 gil, in one line")
+    tap(g, "a", 200)
+    check(g.r24(0x601C) == 970, "the inn takes 30 gil")
+    tap(g, "a", 60, "b", 200)
+    h = Game(sav=bytes(battery(g)))
+    h.wait(100)
+    at = lambda q: (q.r(SY["mapflags"]) & 1, q.r(SY["cur_map"]), (q.r(SY["sm_scroll_x"]) + 7) & 63, (q.r(SY["sm_scroll_y"]) + 7) & 63)
+    check(at(h) == (1, town, x, y) and h.r24(0x601C) == 970, "loaded: at the door of the inn, not outside of the town: %s" % (at(h),))
+    h.press("down", hold=8), h.wait(60)
+    check(at(h) == (1, town, x, (y + 1) & 63) and h.badvram[0] == 0, "and one can walk: %s" % (at(h),))
+    h.press("up", hold=8), h.wait(200)
+    check(any(bytes(D.tiles("Inn")) in bytes(r) for r in screen(h)), "and go in again")
+
+
 def keyitems():
     g = Game(items="lute:1,crown:1,heal:5")
     tap(g, "start", 60, "a", 90)
@@ -180,38 +211,40 @@ def forget():
 
 def names():
     ok = set(open(os.path.join(ROOT, "src/gba/autonames.bin"), "rb").read()[4 * k:4 * k + 4] for k in range(25))
-    seen = set()
-    for t in range(5):
+    none, seen = b"\xFF" * 4, set()
+    for t in range(4):
         g = Game(sav=False)
+        n = lambda: [bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for k in range(4)) for c in range(4)]
         g.step(300 + 7 * t), g.press("start"), g.step(100)
-        tap(g, "a", 150, 13 * t + 1, "select", 60)
-        n = [bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for k in range(4)) for c in range(4)]
-        check(len(set(n)) == 4 and set(n) <= ok, "automatic names: %s" % n)
-        seen |= set(n)
-        tap(g, "start", 60, "start", 60, "start", 60, "start", 60)
+        tap(g, "a", 150)
+        check(n() == [none] * 4 and g.r(SY["char_index"]) == 0, "no names before SELECT")
+        tap(g, "start", 60)
+        check(g.r(SY["char_index"]) == 0, "START does nothing without a name")
+        for c in range(4):
+            for _ in range(1 + (c + t) % 3):
+                a = n()
+                tap(g, 13 * t + 1, "select", 40)
+                b = n()
+                check(b[c] in ok and b[c] not in a and [b[k] for k in range(4) if k != c] == [a[k] for k in range(4) if k != c], "SELECT: only this character, a new name each time")
+                g.wait(90)
+                check(n() == b and g.r(SY["char_index"]) == 16 * c, "and one press, one name")
+            tap(g, "start", 60)
+        seen |= set(b)
         tap(g, "a", 400)
-        m = [bytes(g.r(CH(c) + 2 + k) for k in range(4)) for c in range(4)]
-        check(m == n and g.r(SY["cur_file"]) == 0 and g.r24(0x601C) == 500, "and the game starts with them")
+        check([bytes(g.r(CH(c) + 2 + k) for k in range(4)) for c in range(4)] == b and g.r(SY["cur_file"]) == 0 and g.r24(0x601C) == 500, "the game starts with them")
+        check(g.badvram[0] == 0, "names: no writes to the screen at a wrong time")
     check(len(seen) > 8, "different ones each time (%d)" % len(seen))
-    # nothing happens by itself, one press gives one set of names, and START needs a name
+    # it always ends: a framecounter of 255 once went round for ever
     g = Game(sav=False)
     g.step(300), g.press("start"), g.step(100), tap(g, "a", 150)
-    n = lambda: bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for c in range(4) for k in range(4))
-    check(set(n()) == {0xFF} and g.r(SY["char_index"]) == 0, "no names before SELECT")
-    tap(g, "start", 60)
-    check(g.r(SY["char_index"]) == 0, "START does nothing without a name")
-    tap(g, "select", 40)
-    a = n()
-    g.wait(120)
-    check(n() == a and g.r(SY["char_index"]) == 0, "one press, one set of names")
-    # it always ends: a framecounter of 255 once went round for ever
     ends = True
     for st in range(0, 256, 5):
         for fc in (127, 255):
-            g.w(SY["btl_rngstate"], st), g.w(SY["framecounter"], fc)
-            g.sub("U_AutoNames")
-            ends &= len({n()[4 * c:4 * c + 4] for c in range(4)}) == 4
-    check(ends, "always four different names")
+            g.w(SY["btl_rngstate"], st), g.w(SY["framecounter"], fc), g.w(SY["char_index"], 16 * (st & 3))
+            a = n()
+            g.sub("U_AutoName")
+            ends &= n()[st & 3] in ok and n()[st & 3] not in a
+    check(ends, "it always finds a name that nobody has")
 
 
 def beasts():
@@ -271,7 +304,7 @@ def order():
     check(pos[0] < pos[1] < pos[2] < pos[3], "agility 99, 60, 20, 1: average places %s" % [round(p / 300, 1) for p in pos])
 
 
-for f in (files, keyitems, forget, names, beasts, order):
+for f in (files, inn, keyitems, forget, names, beasts, order):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

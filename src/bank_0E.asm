@@ -19,7 +19,7 @@
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
 .import FarJsr, SpellName, LoadSpellPrice
-.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoNames, U_Forget
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoName, U_Forget
 .export PrintNumber_5Digit, MagicStatus, ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
@@ -2885,13 +2885,17 @@ DoPartyGen_OnCharacter:
       LDA joy_a
       BEQ :+
         JMP DoNameInput             ; if A was pressed, do name input
-    : LDA joy_select                ; Ultimate: names for everybody
+    : LDA joy_select                ; Ultimate: a name for this one
       BEQ :+
         LDA #0
         STA joy_select              ; (once for each press)
         JSR PlaySFX_MenuSel
-        FARJSR U_AutoNames
-        JMP DoPartyGen_OnCharacter
+        FARJSR U_AutoName
+        LDA #1                      ; (drawn while the screen is on)
+        STA menustall
+        LDX char_index
+        JSR PtyGen_DrawOneText
+        JMP @MainLoop
     : LDA joy_start                 ; the next one, if this one has a name
       BEQ :+
         LDA #0
@@ -5738,7 +5742,30 @@ DrawInnClinicConfirm:
     STA tmp+2                 ; 5digit print number needs 3 bytes... so just set high byte to zero
 
     JSR PrintNumber_5Digit    ; print it
+    LDY #0
+    LDX #0
+  : LDA (text_ptr), Y         ; Ultimate: "30 gil", without the blanks before the number (not in str_buf: the price is there)
+    INY
+    CMP #$FF
+    BEQ :-
+    CMP #0
+    BEQ :+
+      STA u_name, X
+      INX
+      BNE :-
+  : LDY #0
+  : LDA @Gil, Y
+    STA u_name, X
+    INX
+    INY
+    CPY #5
+    BNE :-
+    LDA #<u_name
+    STA text_ptr
+    LDA #>u_name
+    STA text_ptr+1
     JMP DrawShopComplexString ; and draw it
+  @Gil: .byte $FF, $AA, $AC, $AF, 0       ; " gil"
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5905,20 +5932,15 @@ MagicShop_ComeBackEnd:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Save in menu  (Ultimate)
+;;  MarkPlace  (Ultimate)
 ;;
-;;    Save from the main menu, anywhere. Inside of a map the save also gets the
-;;  place there, and the maps on the way back to the overworld.
+;;    The place inside of a map, and the maps on the way back to the overworld, for the save
+;;  (menu and inn). Only the save has it: SaveGame wipes the mark afterwards.
 
-SaveInMenu:
-    LDA #1
-    FARJSR U_FileScreen         ; to which file?
-    BCC :+
-      RTS
-  :
+MarkPlace:
     LDA mapflags
     LSR A
-    BCC @Write                  ; on the overworld: nothing more to write down
+    BCC @Exit                   ; on the overworld: nothing more to write down
       LDA cur_map
       STA sm_map
       LDA sm_scroll_x
@@ -5957,11 +5979,24 @@ SaveInMenu:
       STY sm_levels
       LDA #SM_MARK
       STA sm_mark
-  @Write:
+  @Exit:
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  Save in menu  (Ultimate)
+;;
+;;    Save from the main menu, anywhere. Inside of a map the save also gets the
+;;  place there, and the maps on the way back to the overworld.
+
+SaveInMenu:
+    LDA #1
+    FARJSR U_FileScreen         ; to which file?
+    BCC :+
+      RTS
+  :
     JSR SaveGame
     FARJSR U_FileSaved          ; show it as it is now
-    LDA #0
-    STA sm_mark                 ; (only the save has it)
     JSR MenuWaitForBtn_SFX
     LDA #0
     STA joy_a
@@ -5989,7 +6024,10 @@ SaveGame:
     LDA vehicle
     STA unsram_vehicle
 
+    JSR MarkPlace          ; Ultimate: the inn too keeps the place in the town
     FARJSR U_SaveCurrent   ; to the file in use, or the first empty one
+    LDA #0
+    STA sm_mark
     BCC :+
       RTS                  ; (C set: all three have other games)
   :
