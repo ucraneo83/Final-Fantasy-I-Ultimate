@@ -123,3 +123,12 @@ there is none it is not saved there (the inn says so). A damaged file counts as 
 - Inside the game: "FF1" and a format number at $60F0 (3: new item numbers; 2, of builds
   1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the time played; $6324 and
   on ($A5 = inside of a map): the place and the maps on the way back.
+
+## Items: only those of the normal game
+108 of the 177 items, weapons and armor can be found: exactly the ones that Dawn of Souls has in the shops, chests and
+monsters of its normal game (`test/t_sources.py`). The rest it keeps for its extra dungeons, which are not in this
+game; they keep their names and numbers, but nobody has them. (Excalibur comes from the smith.)
+
+## People and rooms
+While the party is in a room the people outside walk on. In the original they stand still, and one who happens to be
+at the door locks the party in.

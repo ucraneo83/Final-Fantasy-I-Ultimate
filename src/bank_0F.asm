@@ -22,7 +22,6 @@
 
 
 .import lut_SpellPrices, U_Chest
-.import U_SocEnter, U_SocMap, U_SocDress, U_SocTileset, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocBossCHR, U_SocTravel, U_SocBoard, U_SocAfter
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
@@ -143,7 +142,7 @@ GameStart:
     JSR SwapPRG_L
     JSR NewGamePartyGeneration      ; create a new party
     FARJSR U_NewGame                ;   and set their starting stats
-    LDX #31                         ; (the bestiary, and soc_seed... behind it)
+    LDX #24
     LDA #0
     STA cur_file
   : STA bestiary, X
@@ -174,8 +173,12 @@ GameStart:
 
     LDA sm_mark                     ; saved inside of a map?
     CMP #SM_MARK
-    BEQ ResumeInMap
-    JMP DoOverworld
+    BNE :+
+      LDA sm_map            ; (a save of builds 7 and 8, inside of one of the dungeons that are not in the
+      BPL ResumeInMap       ;  game any more: in front of its cave)
+      LDA #0
+      STA sm_mark
+  : JMP DoOverworld
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -230,10 +233,7 @@ ResumeInMap:
     LDX sm_map
     STX cur_map
     LDA lut_Tilesets, X
-    CPX #$80
-    BCC :+
-      LDA #2                    ; Soul of Chaos
-  : STA cur_tileset
+    STA cur_tileset
     JMP DoStandardMap
 
     
@@ -460,11 +460,6 @@ DoOWTransitions:
     AND #$3F                ;  remove the teleport/battle bits, leaving just the teleport ID
     TAX                     ;  put the ID in X for indexing
 
-    CPX #SOC_TELE           ; Soul of Chaos
-    BNE :+
-      FARJSR U_SocEnter
-      JMP @EnterMap
-  :
     LDA lut_EntrTele_X, X   ; get the X coord, and subtract 7 from it to get the scroll
     SEC
     SBC #7
@@ -487,7 +482,6 @@ DoOWTransitions:
     LDA #0                  ; clear the inroom flag (enter maps outside of rooms)
     STA inroom
 
-  @EnterMap:
     JSR DoStandardMap       ; then JSR to the standard map code.  This JSR will only return
     OWBack = *              ;  if/when the player warps out of the map.  At which point...
     JMP DoOverworld         ; we jump to reload and start the overworld all over again.
@@ -740,25 +734,6 @@ LoadOWTilesetData:
     DEX                 ; and decrement overall loop counter
 
     BNE @Loop           ; and keep looping until that expires ($400 iterations)
-
-    LDX #0              ; Soul of Chaos: tile $7C (not used) is a cave like $2F, with teleport 30
-  : LDA tsa_ul+$2F, X
-    STA tsa_ul+$7C, X
-    TXA
-    CLC
-    ADC #$80
-    TAX
-    BNE :-
-    LDA tsa_dl+$2F
-    STA tsa_dl+$7C
-    LDA tsa_dr+$2F
-    STA tsa_dr+$7C
-    LDA tsa_attr+$2F
-    STA tsa_attr+$7C
-    LDA #$0E
-    STA tileset_prop+2*$7C
-    LDA #$80 | SOC_TELE
-    STA tileset_prop+2*$7C+1
 
     RTS                 ; then exit
 
@@ -2190,33 +2165,11 @@ StandardMapLoop:
       JMP @VictoryLoop
 
 :   JSR ReenterStandardMap  ; if this was just a normal battle, reenter the map
-    BIT cur_map
-    BPL :+
-      FARJSR U_SocAfter     ; Soul of Chaos: one of them comes back
-      BCC :+
-        PHA
-        LDA #0
-        STA dlgsfx
-        STA dlg_nextf
-        STA dlgflg_reentermap
-        LDA #1
-        STA dlg_hi
-        TYA
-        PHA
-        JSR DrawSMSprites
-        PLA
-        STA btlformation
-        LDX #TP_BATTLEMARKER
-        STX tileprop
-        PLA
-        JSR SMDialogue
-  :
     JMP StandardMapLoop     ; and resume the loop
 
 
   @TeleOrWarp:              ; code reaches here if we're teleporting or warping
     BNE @Teleport           ; if property flags = TP_TELE_WARP, this is a warp...
-  @Out:
       JSR ScreenWipe_Close  ; ... so just close the screen with a wipe and RTS.  This RTS
       RTS                   ;   will either go to the overworld loop, or to one "layer" up in this SM loop
 
@@ -2225,13 +2178,6 @@ StandardMapLoop:
     BNE SM_ExitTeleport     ;    or exit teleport (to overworld map)
 
   @NormalTeleport:        ; normal teleport!
-    BIT cur_map             ; Soul of Chaos: the next floor takes the place of this one
-    BPL :+
-      FARJSR U_SocStep
-      BCC @Out
-      JSR ScreenWipe_Close
-      JMP DoStandardMap
-  :
     LDA sm_scroll_x       ;  push the scroll (player position), inroom flags,
     PHA                   ;  map, and tileset to the stack
     LDA sm_scroll_y       ; This stuff is all recorded on the stack for
@@ -2319,9 +2265,7 @@ SM_ExitTeleport:
 
 ProcessSMInput:  
     LDA joy_a              ; see if user pressed the A button
-    BNE :+
-      JMP SMCheckStart     ; if not, skip ahead to check Start button.  Otherwise...
-  :
+    BEQ @CheckStart        ; if not, skip ahead to check Start button.  Otherwise...
 
  ;;
  ;; A button pressed
@@ -2340,11 +2284,6 @@ ProcessSMInput:
       LDA facing               ; use the direction the player is facing
       JSR GetSMTargetCoords    ;  as the direction to get SM target coords
 
-      JSR OnWorld              ; Soul of Chaos: a floor with an airship
-      BNE :+
-        FARJSR U_SocBoard
-        BCS @Boarded
-  :
       JSR CanTalkToMapObject   ; see if there's a map object at those target coords
       STX talkobj              ; store the index to that object (if any) in talkobj
       PHP                      ; back up the C flag (whether or not there was an object to talk to)
@@ -2360,26 +2299,11 @@ ProcessSMInput:
         LDA #0
         STA tileprop        ; clear tile properties (prevent unwanted teleport/battle)
 
-        BIT cur_map         ; Soul of Chaos: a text of its own, and perhaps a battle
-        BPL :+
-          FARJSR U_SocTalk
-          INC dlg_hi
-          BCC @DialogueBox
-            STY btlformation
-            LDX #TP_BATTLEMARKER
-            STX tileprop
-            BNE @DialogueBox
-      :
         LDA #BANK_TALKTOOBJ ; swap to bank containing TalkToObject routine
         JSR SwapPRG_L
         JSR TalkToObject    ; then talk to this object.
         JMP @DialogueBox
 
-      @Boarded:
-        LDA #0
-        STA tileprop
-        JSR SocMusic
-        JMP SMNoDialogue
 
       @TalkToTile:          ; if there was no object to talk to....
         JSR TalkToSMTile    ; ... talk to the SM tile instead (open TC or just get misc text)
@@ -2390,11 +2314,10 @@ ProcessSMInput:
      ;; text ID we need to draw
 
     @DialogueBox:
-SMDialogue:                     ; (Soul of Chaos comes here too)
       CMP #0
       BNE :+
         LDX dlg_hi
-        BEQ SMNoDialogue      ; dialogue 0: no box
+        BEQ @NothingToSay     ; dialogue 0: no box
     : JSR DrawDialogueBox     ; draw the dialogue box and containing text
 
       JSR WaitForVBlank_L       ; wait a frame
@@ -2407,7 +2330,7 @@ SMDialogue:                     ; (Soul of Chaos comes here too)
 
       JSR ShowDialogueBox       ; actually show the dialogue box.  This routine exits once the box closes
 
-SMNoDialogue:
+    @NothingToSay:
       LDA dlgflg_reentermap     ; check the reenter map flag
       BEQ :+
         JMP ReenterStandardMap  ; ... and reenter map if set
@@ -2420,7 +2343,7 @@ SMNoDialogue:
 
   ;; if A button wasn't pressed, it jumps here to check for Start
 
-SMCheckStart:
+@CheckStart:
     LDA joy_start      ; check to see if Start pressed
     BEQ @CheckSelect   ; if not... jump ahead to check select.  Otherwise....
 
@@ -2490,26 +2413,8 @@ SMCheckStart:
 
 CanPlayerMoveSM:
     JSR GetSMTargetCoords      ; get target coords (coords which player is attempting to move to)
-    JSR OnWorld                ; Soul of Chaos: by ship and airship
-    BNE @OnFoot
-      LDA soc_vnext
-      CMP #8
-      BEQ :+
-        JSR IsObjectInPath
-        BCS @CantMove
-    : FARJSR U_SocTravel
-      CMP #1
-      BCC @CantMove
-      BNE @Properties
-        LDA #0
-        STA tileprop
-        STA tileprop+1
-        CLC
-        RTS
-  @OnFoot:
     JSR IsObjectInPath         ; see if a map object is in their path
     BCS @CantMove              ; if yes... path is blocked -- can't move
-  @Properties:
 
     JSR GetSMTileProperties        ; otherwise, get the properties of the tile they're moving to
     LDA tileprop
@@ -2900,15 +2805,6 @@ TalkToSMTile:
     RTS
 
   @TreasureChest:             ; if the tile is a treasure chest
-    BIT cur_map
-    BPL :+
-      FARJSR U_SocChest         ; Soul of Chaos
-      BCS @Empty
-        JMP OpenChest_Item
-  @Empty:
-      LDA #DLGID_EMPTYTC
-      RTS
-  :
     LDX tileprop+1            ; put the chest ID in X
     LDA game_flags, X         ; get the game flag associated with that chest
     AND #GMFLG_TCOPEN         ;   to see if the chest has already been opened
@@ -2933,11 +2829,6 @@ TalkToSMTile:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadSMTilesetData:
-    BIT cur_map
-    BPL :+
-      FARJSR U_SocTileset       ; Soul of Chaos
-      RTS
-  :
     LDA #BANK_SMINFO          ; swap to bank containing desired info
     JSR SwapPRG_L
 
@@ -3378,14 +3269,6 @@ SMMove_Battle:
     CMP battlerate         ; if that number is >= the battle rate for this map...
     BCS @Done              ;  ... then there's no battle
 
-      LDA #TP_BATTLEMARKER
-      STA tileprop
-      BIT cur_map
-      BPL :+
-        FARJSR U_SocBattle    ; Soul of Chaos
-        CLC
-        RTS
-    :
       LDA cur_map             ; otherwise, begin a random encounter
       CLC                     ;  get the current map, and add 8*8 to it to get past the
       ADC #8*8                ;  overworld domains.
@@ -3819,10 +3702,6 @@ PrepStandardMap:
     LDA @lut_TilesetMusicTrack, X ; use it to get the music track tied to this tileset
     STA music_track               ; play it
     STA dlgmusic_backup           ; and record it so it can be restarted later by the dialogue box
-    JSR OnWorld
-    BNE :+
-      JSR SocMusic                ; (Soul of Chaos: by ship, ...)
-  :
 
     LDA #DOWN
     STA facing              ; start the player facing downward
@@ -3840,12 +3719,6 @@ PrepStandardMap:
     JSR SwapPRG_L
     LDX cur_map                 ; use current map to index the rate LUT
     LDA lut_BattleRates+1, X    ; get this map's rate (+1 because first entry is for overworld [unused])
-    CPX #$80
-    BCC :+
-      LDA soc_floor             ; Soul of Chaos: like the caves; none at the entrance
-      BEQ :+
-        LDA #8
-  :
     STA battlerate              ; and record it
 
     JMP GetSMTilePropNow        ; then get the properties of the current tile, and exit
@@ -4088,7 +3961,6 @@ StartMapMove:
     BCS @Dash            ; if in a SM, keep that speed
 
     LDA vehicle          ; otherwise (OW), get current vehicle
-  @Vehicle:
     CMP #$02
     BCC @Exit            ; if vehicle is < 2 (on foot), speed remains 1
 
@@ -4097,11 +3969,6 @@ StartMapMove:
     RTS
 
   @Dash:                 ; Ultimate: B held doubles the speed, in towns and dungeons
-    JSR OnWorld          ; (Soul of Chaos: a ship and an airship have their own)
-    BNE :+
-      LDA soc_veh
-      BNE @Vehicle
-  :
     LDA cfg_flags        ; (or without it: Config)
     LSR A
     LDA joy
@@ -4274,15 +4141,6 @@ ScrollUpOneRow:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadStandardMap:
-    BIT cur_map
-    BPL :+
-      FARJSR U_SocMap           ; Soul of Chaos: where it is
-      LDA tmp+5
-      JSR SwapPRG_L
-      JSR @Unpack
-      FARJSR U_SocDress         ; the chests
-      RTS
-  :
     LDA #BANK_STANDARDMAPS
     JSR SwapPRG_L     ; swap to bank containing start of standard maps
     LDA cur_map       ; get current map ID
@@ -4304,7 +4162,6 @@ LoadStandardMap:
     ORA #BANK_STANDARDMAPS ; Add standard map bank (use ORA to avoid unwanted carry from above ROLs)
     STA tmp+5              ; put bank number in temp ram for future reference
     JSR SwapPRG_L          ; swap to desired bank
-  @Unpack:
     LDA #<mapdata
     STA tmp+2
     LDA #>mapdata     ; set destination pointer to point to mapdata (start of decompressed map data in RAM).
@@ -4372,30 +4229,6 @@ LoadOWMapRow:
     LDA #<mapdata    ;   the row will be decompressed to $7x00-$7xFF
     STA tmp+2        ;   where 'x' is the low 4 bits of the row number
                      ;  (tmp+2) is now our dest pointer for the row
-
-    JSR DecompressMap
-    LDX #SOC_CAVES-1  ; Soul of Chaos: its caves are not on the map of the original
-  : LDA lut_SocCaveY, X
-    CMP mapdraw_y
-    BNE :+
-      AND #$0F
-      ORA #>mapdata
-      STA tmp+3
-      LDY #0
-      STY tmp+2
-      LDY lut_SocCaveX, X
-      LDA #$7C
-      STA (tmp+2), Y
-  : DEX
-    BPL :--
-    RTS
-
-.export lut_SocCaveX, lut_SocCaveY
-lut_SocCaveX: .byte 134, 95     ; Earthgift Shrine, Hellfire Chasm
-lut_SocCaveY: .byte 141, 60
-SOC_CAVES = 2
-SOC_TELE = 30                   ; the teleport number of these caves
-
 
            ; no RTS or JMP -- code seamlessly runs into DecompressMap
 
@@ -5292,7 +5125,7 @@ DlgNextPage:
 
 PrepDialogueBoxAttr:
     LDX #$0E               ; Loop from $E to 1
-    JSR SocBoxAttr               ; and set attributes to use palette set 3
+    LDA #$FF               ; and set attributes to use palette set 3
   @Loop:
       STA draw_buf_attr, X
       DEX
@@ -5488,12 +5321,6 @@ lut_2xNTRowStartHi:    .BYTE  $20,$20,$20,$20,$21,$21,$21,$21,$22,$22,$22,$22,$2
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ShowDialogueBox:
-    SEC
-    JSR SocBoxPalette      ; Soul of Chaos: outdoors the map needs all four palettes
-    JSR @Show
-    CLC
-    JMP SocBoxPalette
-  @Show:
     LDA #3
     STA tmp+2              ; reset the 3-step counter for WaitScanline
 
@@ -7122,7 +6949,6 @@ lut_NTRowStartHi:
 OpenTreasureChest:
     LDX tileprop+1           ; put chest index in X
     FARJSR U_Chest           ; what is in it: A = item, or $FF = gil (its name is in dlg_item)
-OpenChest_Item:
     STA dlg_itemid           ; record that as the item id so it can be printed in the dialogue box
     CMP #TCITYPE_GPSTART
     BCS @Gold
@@ -7139,14 +6965,7 @@ OpenChest_Item:
     INC dlgsfx               ; 2: the normal jingle
   @KeyItem:
     INC dlgsfx               ; 1: the key item fanfare
-    BIT cur_map
-    BPL :+
-      LDA soc_open           ; Soul of Chaos
-      ORA soc_bit
-      STA soc_open
-      LDA #DLGID_TCGET
-      RTS
-  : LDX tileprop+1
+    LDX tileprop+1
     LDA game_flags, X        ; mark this chest as open
     ORA #GMFLG_TCOPEN
     STA game_flags, X
@@ -8554,134 +8373,9 @@ ConvertOWToSprite:
 
 
 DrawSMSprites:
-    JSR OnWorld                   ; Soul of Chaos: a floor with ship and airship
-    BEQ DrawWorldSprites
     LDY #1
     JSR DrawPlayerMapmanSprite    ; draw the player mapman sprite (on foot -- no ship/airship/etc)
     JMP UpdateAndDrawMapObjects   ; then update and draw all map objects, and exit!
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DrawWorldSprites (Ultimate): the floors of Soul of Chaos that are a world.  The vehicles
-;;  have the pictures of the first 6 map objects
-
-DrawWorldSprites:
-    LDA move_speed
-    BNE :+
-      LDX soc_vnext
-      CPX soc_veh
-      BEQ :+
-        STX soc_veh
-        JSR SocMusic
-  : LDY soc_veh
-    BNE :+
-      INY
-  : JSR DrawPlayerMapmanSprite
-    LDA soc_veh
-    CMP #4
-    BEQ :+
-      LDX soc_shipx
-      LDY soc_shipy
-      LDA #$20
-      JSR @Draw
-  : LDA soc_veh
-    CMP #8
-    BEQ :+
-      LDX soc_airx
-      LDY soc_airy
-      LDA #$38
-      JSR @Draw
-  : JMP UpdateAndDrawMapObjects
-  @Draw:                          ; vehicle A at X, Y
-    CPX #$FF
-    BEQ @Exit
-    STA tmp+2
-    TXA
-    SEC
-    SBC sm_scroll_x
-    AND #$3F
-    CLC
-    ADC ow_scroll_x
-    TAX
-    TYA
-    SEC
-    SBC sm_scroll_y
-    AND #$3F
-    CLC
-    ADC ow_scroll_y
-    TAY
-    JSR ConvertOWToSprite
-    BCS @Exit
-    LDA #0
-    STA tmp
-    JMP Draw2x2Vehicle_Set
-  @Exit:
-    RTS
-
-;;  SocBoxPalette: outdoors the map needs all four palettes, so the text box shares one: in the desert
-;;  the last, else the first (black, green, grey, white), whose grey turns blue.
-;;  C set = for the box, clear = as it was
-
-SocBoxPalette:
-    BIT cur_map
-    BPL @Exit
-    LDX soc_set
-    LDY @Which, X
-    BEQ @Exit
-    LDA soc_r
-    LDX soc_r+1
-    BCC :+
-      LDA cur_pal, Y            ; (nothing else needs soc_r while the box is there)
-      STA soc_r
-      LDA cur_pal+1, Y
-      STA soc_r+1
-      LDA #$01
-      LDX #$30
-  : STA cur_pal, Y
-    TXA
-    STA cur_pal+1, Y
-    JSR WaitForVBlank_L
-    LDA #>oam
-    STA $4014
-    JSR DrawMapPalette
-    JSR SetSMScroll
-    JMP CallMusicPlay_NoSwap
-  @Exit:
-    RTS
-  @Which: .byte 0, 2, 14, 0, 0, 2
-
-SocBoxAttr:                     ; the attribute of the box.  X kept
-    BIT cur_map
-    BPL :+
-    LDA soc_set
-    CMP #1
-    BEQ :++
-    CMP #SET_WORLD
-    BEQ :++
-  : LDA #$FF
-    RTS
-  : LDA #0
-    RTS
-
-;;  Z set on a floor of Soul of Chaos that is a world.  Changes A only
-OnWorld:
-    LDA cur_map
-    BPL :+
-    LDA soc_set
-    CMP #SET_WORLD
-    RTS
-  : LDA #1
-    RTS
-
-;;  the music of the vehicle
-SocMusic:
-    LDX soc_veh
-    LDA @Track, X
-    STA music_track
-    STA dlgmusic_backup
-    RTS
-  @Track: .byte $44, 0, $44, 0, $45, 0, 0, 0, $46
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9430,14 +9124,6 @@ LoadMapObjects:
     ADC #>lut_MapObjects  ;  add the pointer to the LUT to the high byte to get the final source pointer
     STA tmp+13            ;  tmp+12 now points to "lut_MapObjects + (cur_map * $30)"
 
-    BIT cur_map           ; Soul of Chaos: its own list, at u_list
-    BPL :+
-      FARJSR U_SocObjects
-      LDA #<u_list
-      STA tmp+12
-      LDA #>u_list
-      STA tmp+13
-  :
     LDA #BANK_OBJINFO     ; swap to the bank containing map object information
     JSR SwapPRG_L
 
@@ -9481,10 +9167,7 @@ LoadSingleMapObject:
     LDY #0                  ; reset Y to zero so we can start copying the rest of the object info
     TAX                     ; put object ID in X for indexing
     LDA game_flags, X       ; get the object's visibility flag
-    BIT cur_map
-    BPL :+
-      LDA #1                ; (Soul of Chaos: what is in the list is visible)
-  : AND #$01                ; isolate it
+    AND #$01                ; isolate it
     BEQ :+                  ;   if the object is invisible, replace the ID with zero (no object)
       TXA                   ;   otherwise, restore the raw ID into A (unchanged)
 :   STA (tmp+14), Y         ; record raw ID (or 0 if sprite is invisible) as the 'to-use' object ID
@@ -9810,23 +9493,11 @@ LoadTilesetAndMenuCHR:
     ASL A             ; * 8 (8 rows of tiles per tileset)
     ORA #$80          ; set high byte of src pointer to $80+(tileset * 8)
     STA tmp+1
-    BIT cur_map       ; Soul of Chaos: outdoors it has its own
-    BPL :+
-      LDX soc_set
-      LDY @SocCHR, X
-      BEQ :+
-        LDA #<.BANK(soc_chr)
-        JSR SwapPRG_L
-        LDA #<soc_chr
-        STA tmp
-        STY tmp+1
-  : LDA #0            ; dest address = $0000
+    LDA #0            ; dest address = $0000
     LDX #8            ; 8 rows to load
     JSR CHRLoadToA
-    LDA #0
-    STA tmp
-    BEQ LoadMenuCHR
-  @SocCHR: .byte 0, >soc_chr, >soc_chr+8, 0, 0, >soc_chr+16     ; by set: 2 KB each
+
+          ;  no JMP or RTS -- seamlessly runs into LoadMenuCHR
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9888,14 +9559,6 @@ LoadMapObjCHR:
     ADC tmp+5             ; add them together (effectively multiplying by 48).  Carry after this is impossible even if map_id == FF
     ADC #>lut_MapObjects  ; add to the high byte of our pointer
     STA tmp+5             ; (tmp+4) now effectively a pointer to:  lut_MapObjects + map_id*48
-    BIT cur_map
-    BPL :+
-      FARJSR U_SocObjects ; Soul of Chaos
-      LDA #<u_list
-      STA tmp+4
-      LDA #>u_list
-      STA tmp+5
-  :
 
     LDY #0         ; zero out Y (our source index)
 
@@ -9928,13 +9591,7 @@ LoadMapObjCHR:
     CMP #15*3        ; loop until 15 objects have been loaded
     BCC @ObjLoop
 
-    JSR OnWorld      ; Soul of Chaos: ship, canoe and airship in the place of the first 6
-    BNE :+
-      LDA #0
-      STA tmp
-      LDA $2002
-      JMP LoadOWObjectCHR
-  : RTS              ; then exit
+    RTS              ; then exit
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -9983,15 +9640,6 @@ LoadShopBGCHRPalettes:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadBattleBGCHRAndPalettes:
-    LDA #0
-    STA soc_btl
-    BIT cur_map
-    BPL :+
-      LDA mapflags
-      LSR A
-      BCC :+
-        FARJSR U_SocForm          ; Soul of Chaos: a formation of its own
-  :
     LDA #BANK_OWINFO              ; Swap to BANK_OWINFO
     JSR SwapPRG_L
 
@@ -10009,14 +9657,6 @@ LoadBattleBGCHRAndPalettes:
       CPY #$20
       BCC @Loop
 
-    LDA soc_btl
-    BEQ :+
-      JSR LoadSocCHR
-      LDA #0                    ; (LoadMenuCHR wants that)
-      STA tmp
-      JSR LoadMenuCHR
-      JMP LoadBattleBGPalettes
-  :
     LDA btlformation ; get battle formation number
     ASL A            ; multiply it by 16
     ASL A
@@ -10048,68 +9688,6 @@ LoadBattleBGCHRAndPalettes:
     JSR CHRLoad_Cont               ;   continue CHR loading from Y=$20
     JSR LoadMenuCHR                ; load CHR for font/menu/etc
     JMP LoadBattleBGPalettes       ; finally.. load palettes for menu and backdrop
-
-;;  LoadSocCHR (Ultimate): the four pictures of a formation of Soul of Chaos, each from the page
-;;  of the base game that has it
-
-LoadSocCHR:
-    LDA soc_gfx
-    CMP #$FE
-    BNE :+
-      FARJSR U_SocBossCHR       ; a boss
-      RTS
-  : LDX #3
-  @Picture:
-    LDA soc_gfx, X
-    CMP #$FF
-    BEQ @Next
-      LDY $2002
-      LDA lut_PicPPU, X         ; to the place of picture X
-      STA $2006
-      LDA lut_PicPPU+4, X
-      STA $2006
-      STX tmp+4
-      LDA soc_gfx, X
-      PHA
-      JSR LoadBattleBGCHRPointers
-      PLA
-      LSR A
-      LSR A
-      LSR A
-      LSR A
-      TAX                       ; from the place it has in its page
-      LDA lut_PicPPU+4, X
-      STA tmp
-      LDA lut_PicPPU, X
-      CLC
-      ADC tmp+1
-      STA tmp+1
-      LDA lut_PicLen, X         ; / 4
-      TAX
-      LDY #0
-    : LDA (tmp), Y
-      STA $2007
-      INY
-      LDA (tmp), Y
-      STA $2007
-      INY
-      LDA (tmp), Y
-      STA $2007
-      INY
-      LDA (tmp), Y
-      STA $2007
-      INY
-      BNE :+
-        INC tmp+1
-    : DEX
-      BNE :--
-      LDX tmp+4
-  @Next:
-    DEX
-    BPL @Picture
-    RTS
-lut_PicPPU: .byte $01, $02, $03, $05,  $20, $20, $20, $60       ; tiles $12, $22, $32, $56
-lut_PicLen: .byte 64, 64, 144, 144
 
 ;;  LoadMonsterCHR (Ultimate): the monsters of graphics page A, as in a battle: tiles from
 ;;  $12 on; tile 0 is empty. Screen off
@@ -10900,10 +10478,6 @@ EnterBattle:
 
   ;; Load formation data to buffer in RAM
 
-    LDA soc_btl               ; (Soul of Chaos: it is there)
-    BEQ :+
-      JMP @FormationDone
-  :
     LDA #BANK_BTLDATA         ; here we load the battle formation data
     JSR SwapPRG_L             ; swap to the bank containing that data
     LDA a:btlformation        ; get the formation ID
@@ -10936,7 +10510,6 @@ EnterBattle:
 
   ;; Turn off PPU and clear nametables
 
-  @FormationDone:
     LDA #0
     STA a:menustall           ; disable menu stalling
     JSR Battle_PPUOff         ; turn PPU off
@@ -11254,17 +10827,6 @@ BattleScreenShake:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadBattlePalette:
-    LDX soc_btl
-    BEQ @Rom
-  @SocLoop:                     ; Soul of Chaos: 4 colours of soc_pals to Y
-      LDA soc_pals-4, Y
-      STA btl_palettes, Y
-      INY
-      TYA
-      AND #3
-      BNE @SocLoop
-    RTS
-  @Rom:
     ASL A             ; multiply the palette ID by 4 (4 colors per palette)
     ASL A
     TAX               ; throw in X
@@ -12061,17 +11623,8 @@ lut_CombatBoxY:                 ; attacker, attack, defender, damage, message
 ;;    u_name = the first 8 characters of the name of item A (weapons, armor and
 ;;  spells too), filled up with spaces, and a 0. From any bank; X, Y kept.
 
-MonsterName:                ; the same for monster A (128 and on: Soul of Chaos)
+MonsterName:                ; the same for monster A
     STA u_itemid
-    CMP #$80
-    BCC :+
-      AND #$7F
-      CLC
-      ADC #$40                  ; (the table is at $xx80)
-      STA u_itemid
-      LDA #>lut_SocNamePtrTbl
-      BNE :++
-  :
     LDA #>lut_EnemyNamePtrTbl
     BNE :+
 SpellName:                  ; the same for spell A (0-63)
@@ -12755,16 +12308,6 @@ DrawEnemyName:
     ASL A                   ; *2 to use as index
     TAX
     
-    LDA soc_btl
-    BEQ :+
-    CPX #2*SOC_MONSTERS
-    BCS :+
-      LDA lut_SocNamePtrTbl, X
-      STA btldraw_subsrc
-      LDA lut_SocNamePtrTbl+1, X
-      STA btldraw_subsrc+1
-      JMP DrawBattleSubString_Max8
-  :
     LDA lut_EnemyNamePtrTbl, X  ; get source pointer from pointer table
     STA btldraw_subsrc
     LDA lut_EnemyNamePtrTbl+1, X

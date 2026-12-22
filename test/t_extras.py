@@ -69,6 +69,27 @@ def find(g, name):
     return [(y, r.index(t)) for y, r in enumerate(screen(g)) if t in r]
 
 
+def dungeon():
+    """a save that builds 7 and 8 made inside of an extra dungeon (maps $80 and up): in front of its cave"""
+    g = Game(classes="0,3,4,5", level=40, gold=4321)
+    g.w(SY["ow_scroll_x"], 95 - 7), g.w(SY["ow_scroll_y"], 60 - 7)
+    g.warp(13), g.wait(200)
+    tap(g, "start", 60, "up", "a", 100, "a", 60, "a", 60, "b", 60)
+    b = bytearray(battery(g))
+    f, place = 0x400, 0x400 + 4 + 567
+    check(b[place] == 0xA5 and b[place + 1] < 0x80, "saved inside of a map")
+    total = lambda: (sum(b[f + 4:f + 4 + 639]) + 639) & 0xFFFF
+    check(b[f + 2] | b[f + 3] << 8 == total(), "the sum")
+    for m in (0x80, 0x85, 0x90, 0x92):
+        b[place + 1] = m
+        b[f + 2], b[f + 3] = total() & 255, total() >> 8
+        h = load(b, 0)
+        check(h.r(SY["cur_file"]) == 1 and h.r24(0x601C) == 4321, "map %X: it loads" % m)
+        check(h.r(SY["mapflags"]) & 1 == 0 and (h.r(SY["ow_scroll_x"]), h.r(SY["ow_scroll_y"])) == (88, 53), "map %X: in front of the cave" % m)
+        h.press("right", hold=12), h.wait(40)
+        check((h.r(SY["ow_scroll_x"]), h.r(SY["ow_scroll_y"])) != (88, 53) and h.badvram[0] == 0, "and one can walk")
+
+
 def files():
     random.seed(4)
     games = []
@@ -263,28 +284,21 @@ def beasts():
     got = {8 * k + b for k in range(25) for b in range(8) if g.r(SY["bestiary"] + k) >> b & 1}
     check(got == ids and ids, "bestiary: the defeated ones: %s" % got)
     # every page and every monster can be drawn
-    beast = open(os.path.join(ROOT, "src/gba/soc_beast.bin"), "rb").read()
-    shown = [m for m in range(128) if m != 127] + [128 + k for k in range(len(beast) // 4) if beast[4 * k] != 0xFF]    # (the others cannot be met yet)
-    for m in shown + [127]:
-        g.w(SY["bestiary"] + m // 8, g.r(SY["bestiary"] + m // 8) | 1 << m % 8)
+    for k in range(16):
+        g.w(SY["bestiary"] + k, 0xFF)
     tap(g, "start", 60, "down", "down", "down", "down", "down", "a", 60, "up", "a", 90, "a", 60)
     seen, frame = set(), []
-    for _ in range(194):
+    for _ in range(127):
         m = g.r(SY["bs_cur"])
-        m += m > 126
-        if m not in shown:
-            g.press("right"), g.wait(24)
-            continue
         seen.add(m)
         s = screen(g)
         name = NAMES["M%02X" % m]
-        words = [name] if m < 127 else name.split(" ")          # (long ones in two lines)
         right = [s[y][30] for y in range(2, 14)] + [s[y][30] for y in range(16, 28)]
-        if len(set(right)) != 1 or not all(any(bytes(D.tiles(w)) in bytes(l) for l in s[3:8]) for w in words):
+        if len(set(right)) != 1 or bytes(D.tiles(name)) not in bytes(s[4]):
             frame.append(name)
         g.press("right"), g.wait(24)
     check(not frame, "bestiary: every name in its box, no hole in the frame: %s" % frame[:5])
-    check(seen == set(shown) and len(shown) >= 180 and g.badvram[0] == 0, "bestiary: all %d pictures" % len(shown))
+    check(seen == set(range(127)) and g.badvram[0] == 0, "bestiary: all 127 pictures (%d)" % len(seen))
     tap(g, "b", 60, "b", 60, "b", 90, "b", 200)
     check(g.r(SY["mapflags"]) & 1 == 0 and g.badvram[0] == 0, "and back on the map")
 
@@ -311,7 +325,7 @@ def order():
     check(pos[0] < pos[1] < pos[2] < pos[3], "agility 99, 60, 20, 1: average places %s" % [round(p / 300, 1) for p in pos])
 
 
-for f in (files, inn, keyitems, forget, names, beasts, order):
+for f in (files, dungeon, inn, keyitems, forget, names, beasts, order):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

@@ -451,7 +451,6 @@ lut_MapmanPalettes = $83A0   ; BANK_MAPMANPAL
 lut_OWPtrTbl       = $8000   ; BANK_OWMAP
 lut_SMPtrTbl       = $8000   ; BANK_STANDARDMAPS
 lut_EnemyNamePtrTbl = $B500  ; BANK_ITEMS
-lut_SocNamePtrTbl  = $B980   ; the monsters of Soul of Chaos
 lut_EnemyAttack    = $B600   ; BANK_ITEMS
 lut_ItemNamePtrTbl = $B700   ; BANK_ITEMS
 lut_Domains        = $8000   ; BANK_DOMAINS -- MUST be on page boundary
@@ -541,5 +540,5 @@ I_MINDP        = $3E
 I_SPEEDP       = $3F
 I_LUCKP        = $40
 I_END          = $41
-ATTACK_ITEMS   = 95      ; attack numbers of the items (Potion = the first one)
+ATTACK_ITEMS   = 92      ; attack numbers of the items (Potion = the first one)
 lut_SpellNamePtrTbl = $B900 ; BANK_ITEMS

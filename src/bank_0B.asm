@@ -8,7 +8,6 @@
 .export data_EpilogueCHR, data_EpilogueNT, data_BridgeCHR, data_BridgeNT
 
 
-.import U_SocBossLay, U_SocBossPal
 .import Battle_ReadPPUData_L, Battle_WritePPUData_L, CallMusicPlay_L, WaitForVBlank_L, UndrawNBattleBlocks_L
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
@@ -2026,9 +2025,6 @@ PrepareEnemyFormation_Chaos:
     
     LDA #BANK_THIS          ; source bank is this bank
     STA btltmp+9
-    LDA soc_btl
-    BEQ @RowLoop
-      FARJSR U_SocBossLay   ; Soul of Chaos
     
   @RowLoop:
       LDA #$0E
@@ -2049,11 +2045,7 @@ PrepareEnemyFormation_Chaos:
       BNE @RowLoop
     
     ; Once all rows are drawn, apply Chaos's palette
-    LDA soc_btl
-    BEQ :+
-      FARJSR U_SocBossPal
-      JMP FinalizeEnemyFormation_FiendChaos
-  : JSR ApplyPalette_FiendChaos
+    JSR ApplyPalette_FiendChaos
     
     ; code continues into FinalizeEnemyFormation_FiendChaos
     
