@@ -74,6 +74,30 @@ def order():
     check(g.badvram[0] == 0, "order: no writes to the screen at a wrong time")
 
 
+def shopboxes():
+    """the name of the shop and the gil are in the middle of their boxes, in every kind of shop"""
+    kinds = set()
+    for shop in (1, 11, 21, 31, 41, 51, 61, 70):
+        for gold in (0, 108, 999999):
+            g = Game(level=20, classes="0,3,4,5", gold=gold, items="heal:5")
+            g.shop(shop), g.wait(150)
+            kinds.add(g.r(g.sym["shop_type"]))
+
+            def look(when):
+                for name, x, w in (("name", 11, 9), ("gil", 21, 10)):
+                    col = [g.nt[32 * y + x] for y in range(10)]
+                    rows = [y for y in range(10) if set(g.nt[32 * y + x + 1:32 * y + x + w - 1]) - {0xFF} and col[y] == 0xFA]
+                    check(col[3:6] == [0xF7, 0xFA, 0xFC] and not any(col[:3]) and rows == [4],
+                          "shop %d, %d gil, %s: %s box, text on row %s" % (shop, gold, when, name, rows))
+            look("at the start")
+            if shop in (1, 11, 61) and gold > 100:      # buy: the gil box is drawn again
+                tap(g, "a", 90, "a", 90, "a", 120, "a", 120)
+                check(g.r24(0x601C) < gold, "shop %d: bought something" % shop)
+                look("after buying")
+            check(g.badvram[0] == 0, "shop %d: no writes to the screen at a wrong time" % shop)
+    check(kinds == set(range(8)), "all kinds of shops: %s" % sorted(kinds))
+
+
 def shops():
     r = random.Random(5)
     for shop in (1, 2, 5, 11, 15, 61, 62, 64):
@@ -296,7 +320,7 @@ def mainmenu():
         check(g.badvram[0] == 0, "main menu: no writes to the screen at a wrong time")
 
 
-for f in (config, mainmenu, order, shops, preview, best, cursor):
+for f in (config, mainmenu, order, shopboxes, shops, preview, best, cursor):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()
