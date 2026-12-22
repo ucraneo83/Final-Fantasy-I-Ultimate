@@ -23,7 +23,8 @@ FILE_DATA   = 4                 ; after "U4" and the sum
 KEPT        = 639               ; bytes of lut_Kept, packed
 KEPT_CHARS  = 251               ; where the characters are in them (27 bytes each)
 KEPT_PLACE  = 567               ; sm_mark, sm_map
-.assert FILE_DATA + KEPT <= FILE_SIZE, error, "the files are too small"
+MORE        = 8                 ; since build 7: a sum of their own, and soc_seed... (7)
+.assert FILE_DATA + KEPT + MORE <= FILE_SIZE, error, "the files are too small"
 .assert FILE_AREA + 3 * FILE_SIZE <= btl_enemystats, error, "the files run into the battles"
 
 work        = tmp               ; pointers
@@ -98,7 +99,7 @@ Transfer:
   @Entry:
     LDA lut_Kept+1, X
     BNE :+
-      RTS
+      JMP Soul
   : STA work+1
     LDA lut_Kept, X
     STA work
@@ -172,7 +173,52 @@ Transfer:
     CLC
     ADC #4
     TAX
-    BNE @Entry                  ; (always)
+    JMP @Entry
+
+;;  the visit to Soul of Chaos, behind all the rest (file is there).  In files of before there
+;;  is something else: then none
+Soul:
+    LDA dir
+    BNE @In
+    LDX #6
+  : TXA
+    TAY
+    INY
+    LDA soc_seed, X
+    STA (file), Y
+    DEX
+    BPL :-
+    JSR @Sum
+    LDY #0
+    STA (file), Y
+    RTS
+  @In:
+    JSR @Sum
+    LDY #0
+    CMP (file), Y
+    BEQ @Good
+      LDY #7                    ; wipe it
+      LDA #0
+    : STA soc_seed-1, Y
+      DEY
+      BNE :-
+      RTS
+  @Good:
+    LDY #7
+  : LDA (file), Y
+    STA soc_seed-1, Y
+    DEY
+    BNE :-
+    RTS
+  @Sum:
+    LDY #7
+    LDA #$A5
+  : CLC
+    ADC (file), Y
+    EOR #$3C
+    DEY
+    BNE :-
+    RTS
 
 ;;  the sum of file X, in len
 Sum:
@@ -343,7 +389,7 @@ U_Migrate:
     STA unsram+$300, X
     INX
     BNE :-
-    LDX #24
+    LDX #31                     ; (and soc_seed...)
     LDA #0
   : STA bestiary, X
     DEX
@@ -694,6 +740,8 @@ DrawFile:
       INY
       LDA (file), Y
       BPL :++
+      LDA #PLACE_WORLD+1        ; (Soul of Chaos)
+      BNE :++
   : LDA #PLACE_WORLD
   : STA fs_info+25
 

@@ -1,16 +1,27 @@
-FINAL FANTASY I ULTIMATE (NES)            build 6, 2026-12-22
-ff1-ult.nes   CRC32 CECB1DBB   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 7, 2026-12-22
+ff1-ult.nes   CRC32 BE6AF4E7   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of build 5 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 and 6 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 7: SOUL OF CHAOS BEGINS
+  Earthgift Shrine, the first of the four extra dungeons of Dawn of Souls: a cave at the
+  foot of the mountains west of Cornelia. It opens when Lich is defeated.
+  Floors       5: two caves, a forest and a desert in another order each time, then B5
+  Bosses       Echidna, Cerberus, Ahriman and the Two-Headed Dragon. Behind each a crater
+               leads out; a visit is good for one of them
+  Monsters     22 new ones on the way, with the GBA's numbers, attacks and loot
+  Chests       in other places each time
+  Save         inside too: the visit goes on after Load Game
+  Battle       the hand does not cover the end of long names any more
 
 NEW IN BUILD 6 (what came up while playing)
   Battle       every box is whole, also the names of the party, and nothing is in the last
@@ -71,9 +82,11 @@ SINCE BUILD 1
   Fixed        the known bugs of the original (list in FF1-TESTING.md)
 
 NOT IN YET
-  The Dawn of Souls dungeons and monsters (Soul of Chaos).
+  The other three dungeons (Hellfire Chasm, Lifespring Grotto, Whisperwind Cove), and the
+  new monsters in the bestiary (they are recorded, and will be there later).
 
 BUILDS
+  7  2026-12-22  BE6AF4E7  Soul of Chaos: Earthgift Shrine
   6  2026-12-22  CECB1DBB  whole boxes in battle, inns keep the place, prices, names
   5  2026-12-22  11A0039F  three files, bestiary, key items, forget a spell, turn order
   4  2026-12-22  588DEA0C  items, shop comparison, chests, drops, Equip in battle

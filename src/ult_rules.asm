@@ -14,6 +14,7 @@
 .export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
 
+.import U_SocMore
 .import BattleRNG_L, ItemName, SpellName, FarJsr
 .import U_Avail, GetStats, Preview
 .import BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
@@ -1377,7 +1378,16 @@ U_PhysHits:
 U_EnemyInit:
     STX u_idx
     TAY
+    LDA soc_btl
+    BEQ @Rom
+    CPY #SOC_MONSTERS
+    BCS @Rom
+      LDA #0                    ; Soul of Chaos
+      FARJSR U_SocMore
+      JMP @Int
+  @Rom:
     LDA u_enemyint, Y
+  @Int:
     STA u_enint, X
     LDA #48
     LDX #0

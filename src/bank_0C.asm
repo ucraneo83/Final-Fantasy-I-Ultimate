@@ -113,6 +113,7 @@ lut_BattlePalettes:
 
 lut_EnemyAi:
   .INCBIN "bin/0C_9020_aidata.bin"
+  .INCBIN "gba/soc_ai.bin"              ; 44 and on: the monsters of Soul of Chaos
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -5666,7 +5667,27 @@ LoadEnemyStats:
     BNE :+
       JMP @NextEnemy        ; if it doesn't, skip ahead...
       
-  : LDX #$14                ; multiply current enemy ID by #$14  ($14 bytes of data per enemy)
+  : LDY soc_btl             ; Soul of Chaos: the numbers were copied to soc_stat
+    BEQ @FromRom
+    CMP #SOC_MONSTERS
+    BCS @FromRom
+      LDX #3
+    : CMP btlform_enids, X
+      BEQ :+
+      DEX
+      BNE :-
+    : LDA @SocStat, X
+      STA btltmp+$C
+      LDY #0
+      STA (btltmp+$A), Y
+      LDA #>soc_stat
+      STA btltmp+$D
+      INY
+      STA (btltmp+$A), Y
+      BNE @Copy
+  @SocStat: .BYTE <soc_stat, <(soc_stat+20), <(soc_stat+40), <(soc_stat+60)
+  @FromRom:
+    LDX #$14                ; multiply current enemy ID by #$14  ($14 bytes of data per enemy)
     JSR MultiplyXA          ;   add the result to data_EnemyStats to generate a pointer to the enemy
     CLC                     ;   data in ROM.
     ADC #<data_EnemyStats   ; Store that pointer in btltmp+$C,D
@@ -5679,6 +5700,7 @@ LoadEnemyStats:
     LDY #$01
     STA (btltmp+$A), Y
     
+  @Copy:
     ; Copy $C bytes of enemy stat data from ROM to RAM
     LDA #$00
     STA $6C8E           ; 6C8E is used as an index to lut_RomRamMapping, and is also the loop counter
@@ -8394,11 +8416,13 @@ DrawEnemyEffect:
     
     LDA btl_enemyeffect
     BEQ @Exit               ; exit if we don't want to erase the enemy
+    LDA soc_btl
+    BNE @Erase              ; (the bosses of Soul of Chaos have his size, but go like the others)
     LDA btl_battletype
     CMP #$04
     BEQ @Exit               ; exit if this is a Chaos fight -- we don't erase Chaos normally -- he has a fancy
                             ;  dissolve effect
-    
+  @Erase:
     LDA #$0C
     STA $6D14               ; row counter / loop counter
     
@@ -8417,6 +8441,8 @@ DrawEnemyEffect:
       LDA #$00
       JSR WriteAToPPU6Times         ; clear 12 tiles in this row
       JSR WriteAToPPU6Times
+      STA $2007                     ; (and 2 more: the bosses of Soul of Chaos are 14 wide)
+      STA $2007
       
       JSR BattleUpdatePPU           ; reset scroll, etc
       
