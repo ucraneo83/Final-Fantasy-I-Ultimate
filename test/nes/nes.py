@@ -171,7 +171,10 @@ class Game(Nes):
             s.go_on()
 
     def go_on(s):
-        s.step(120), s.press("start"), s.step(60), s.press("start"), s.step(200)
+        s.step(120), s.press("start"), s.step(60), s.press("start")
+        if s.ult:                                  # the file screen
+            s.step(60), s.press("start")
+        s.step(200)
 
     def call(s, name, a=0, x=0, y=0, c=0, cycles=2000000):
         """call a routine by its label (its bank is put in); True if it returned"""

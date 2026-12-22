@@ -17,7 +17,7 @@
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .export BattleCrossPageJump_L, ClearBattleMessageBuffer_L
-.export lut_NTRowStartLo, lut_NTRowStartHi, SMBack, SpellName, LoadSpellPrice
+.export lut_NTRowStartLo, lut_NTRowStartHi, SMBack, SpellName, MonsterName, LoadMonsterCHR, LoadMenuCHRPal, LoadSpellPrice
 
 
 
@@ -25,7 +25,7 @@
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
-.import U_NewGame, U_Convert
+.import U_NewGame, U_Migrate, U_FileScreen
 .import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
 .import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
@@ -85,6 +85,8 @@ GameStart:
     
     LDA #0                      ; (pointless LDA)
     JSR DisableAPU              ; Silence/disable all audio
+    FARJSR U_Migrate            ; Ultimate: a save of before becomes file 1
+  GameStart_Setup:
     
     ;; Load some startup info
     
@@ -125,41 +127,27 @@ GameStart:
   : LDA #BANK_TITLE                 ; Then swap in the title bank
     JSR SwapPRG_L                   ; to do the title screen
     JSR EnterTitleScreen
-    
+
     BCS @NewGame                    ; Do a new game, if the user selected the New Game option
-    
-        ; Otherwise, they selected "Continue"...
-    LDA sram_assert_55              ; check sram assertion values to make sure
-    CMP #$55                        ;  sram is not corrupt.  If they are not what are expected...
-    BNE @NewGame                    ;  then do a new game.
-    LDA sram_assert_AA
-    CMP #$AA
-    BNE @NewGame
-    
-    JSR VerifyChecksum              ; Then verify checksum to ensure save game integrity
-    BCS @NewGame                    ;  if it failed, do a new game
-    
-    ; Continue saved game
-    LDX #$00
-    : LDA   sram, X                 ; Copy all of SRAM to unsram
-      STA unsram, X
-      LDA   sram+$100, X
-      STA unsram+$100, X
-      LDA   sram+$200, X
-      STA unsram+$200, X
-      LDA   sram+$300, X
-      STA unsram+$300, X
-      INX
-      BNE :-
-    FARJSR U_Convert                ; (a save of the original game gets the new format)
-    JMP @Begin                      ; Then begin the game
-    
-    
+
+    LDA #0                          ; Ultimate: choose a file, and load it
+    FARJSR U_FileScreen
+    BCC @Begin
+      LDA #0                        ; (B: back to the title)
+      STA $2001
+      JMP GameStart_Setup
+
   @NewGame:
     LDA #BANK_PARTYGEN              ; swap in party generation bank
     JSR SwapPRG_L
     JSR NewGamePartyGeneration      ; create a new party
     FARJSR U_NewGame                ;   and set their starting stats
+    LDX #24
+    LDA #0
+    STA cur_file
+  : STA bestiary, X
+    DEX
+    BPL :-
 
     ; New Game and Continue meet here -- actually start up the game
   @Begin:
@@ -2043,41 +2031,6 @@ AssignMapTileDamage:
 
     BNE @Loop             ; loop until it wraps (4 iterations)
     RTS                   ; then exit
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Verify Checksum  [$C888 :: 0x3C898]
-;;
-;;    Verifies the SRAM Checksum, to ensure that SRAM hasn't become corrupted
-;;
-;;  Y is unchanged
-;;
-;;  OUT:  C = clear if checksum passed, set if checksum failed
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-VerifyChecksum:
-    LDA #$00      ; clear A
-    LDX #$00      ; and X
-    CLC           ; and C!
-@Loop:
-      ADC $6400, X   ; sum every byte between $6400-$67FF
-      ADC $6500, X   ;  include carry in each addition
-      ADC $6600, X
-      ADC $6700, X
-      INX
-      BNE @Loop
-
-    CMP #$FF         ; if result does not equal $FF, the checksum has failed
-    BNE @Fail
-
-    ; success!
-    CLC
-    RTS
-
-@Fail:
-    SEC
-    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -9742,6 +9695,31 @@ LoadBattleBGCHRAndPalettes:
     JSR LoadMenuCHR                ; load CHR for font/menu/etc
     JMP LoadBattleBGPalettes       ; finally.. load palettes for menu and backdrop
 
+;;  LoadMonsterCHR (Ultimate): the monsters of graphics page A, as in a battle: tiles from
+;;  $12 on; tile 0 is empty. Screen off
+
+LoadMonsterCHR:
+    PHA
+    LDA $2002
+    LDA #0
+    STA $2006
+    STA $2006
+    LDX #$20                    ; (tiles 0 and 1)
+  : STA $2007
+    DEX
+    BNE :-
+    LDA #$01
+    STA $2006
+    LDA #$20
+    STA $2006
+    PLA
+    JSR LoadBattleBGCHRPointers
+    INC tmp+1
+    LDY #$20
+    LDX #$07
+    JMP CHRLoad_Cont
+
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;   Load Battle BG CHR pointers   [$EA7A :: 0x3EA8A]
@@ -10491,6 +10469,15 @@ BattleCrossPageJump:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EnterBattle:
+    LDA #0                  ; Ultimate: the battle has its data where the tiles of the map were
+    TAX                     ;  (they are loaded again after it), and expects it to be empty
+  : STA $0400, X
+    STA $0500, X
+    STA $0600, X
+    STA $0700, X
+    INX
+    BNE :-
+
     JSR WaitForVBlank_L       ; wait for VBlank and do Sprite DMA
     LDA #>oam                 ;  this seems incredibly pointless as the screen is turned
     STA $4014                 ;  off at this point
@@ -10936,7 +10923,7 @@ BattleDrawMessageBuffer:
     STA $89
     
     LDA #$0C
-    STA $68B9               ; loop down-counter ($0C rows)
+    STA $04B9               ; loop down-counter ($0C rows)
   @Loop:
       JSR Battle_DrawMessageRow_VBlank  ; draw a row
       
@@ -10958,7 +10945,7 @@ BattleDrawMessageBuffer:
       
       JSR Battle_UpdatePPU_UpdateAudio_FixedBank    ; update audio (since we did a frame), and reset scroll
       
-      DEC $68B9         ; loop for each row
+      DEC $04B9         ; loop for each row
       BNE @Loop
     RTS
     
@@ -11015,7 +11002,7 @@ BattleDrawMessageBuffer_Reverse:
     STA $89
     
     LDA #$06                ; loop down counter.  6 iterations, 2 rows per iterations
-    STA $68B9               ;    = $C rows
+    STA $04B9               ;    = $C rows
     
   @Loop:
       JSR Battle_DrawMessageRow_VBlank  ; draw a row
@@ -11024,7 +11011,7 @@ BattleDrawMessageBuffer_Reverse:
       JSR @AdjustPointers               ; move ptrs again
       JSR Battle_UpdatePPU_UpdateAudio_FixedBank    ; update audio and stuffs
       
-      DEC $68B9
+      DEC $04B9
       BNE @Loop         ; loop until all rows drawn
     RTS
 
@@ -11173,7 +11160,7 @@ DrawBattleBox:
     LDA btl_msgdraw_height      ; get the height of the box
     SEC
     SBC #$02                    ; subtract 2 to make this the number of center rows to draw
-    STA $68B6                   ; store in temp
+    STA $04B6                   ; store in temp
     
     LDA #$FA                    ; Draw all the center rows
     STA btltmp_boxleft
@@ -11183,7 +11170,7 @@ DrawBattleBox:
     STA btltmp_boxright
   @Loop:
       JSR DrawBattleBox_Row
-      DEC $68B6
+      DEC $04B6
       BNE @Loop
       
     LDA #$FC                    ; draw the bottom row
@@ -11350,8 +11337,8 @@ DrawBlockBuffer:
 
 UndrawBattleBlock:
     LDA btl_msgdraw_blockcount
-    STA $6AA4                       ; backup the block count
-    DEC $6AA4                       ; reduce the count by 1 so we draw one less
+    STA $06A4                       ; backup the block count
+    DEC $06A4                       ; reduce the count by 1 so we draw one less
     JSR ClearBattleMessageBuffer    ; erase everything in the buffer
     
     LDA #<btlbox_blockdata          ; reset the blockptr
@@ -11364,7 +11351,7 @@ UndrawBattleBlock:
     
   @Loop:
       LDA btl_msgdraw_blockcount    ; compare block count
-      CMP $6AA4                     ;   to 1-less-than original block count
+      CMP $06A4                     ;   to 1-less-than original block count
       BEQ :+                        ; if we've reached that, we're done
       JSR DrawBattleBoxAndText      ; otherwise, draw another block
       INC btl_msgdraw_blockcount
@@ -11428,10 +11415,10 @@ UndrawNBattleBlocks:
     AND #$FF            ; see if A==0
     BEQ @Exit           ; if zero, just exit
     
-    STA $6AA5           ; otherwise, store in temp to use as a downcounter
+    STA $06A5           ; otherwise, store in temp to use as a downcounter
   @Loop:
       JSR UndrawBattleBlock ; undraw one
-      DEC $6AA5             ; dec
+      DEC $06A5             ; dec
       BNE @Loop             ; loop until no more to undraw
   @Exit:
     RTS
@@ -11468,9 +11455,9 @@ DrawRosterBox:
     
       TYA
       JSR GetPointerToRosterString    ; put the pointer in $68B3
-      LDA $68B3                       ; ... just to move it to btl_msgdraw_srcptr
+      LDA $04B3                       ; ... just to move it to btl_msgdraw_srcptr
       STA btl_msgdraw_srcptr          ; (why doesn't GetPointerToRosterString just
-      LDA $68B4                       ;  put it in btl_msgdraw_srcptr directly?)
+      LDA $04B4                       ;  put it in btl_msgdraw_srcptr directly?)
       STA btl_msgdraw_srcptr+1
     
       JSR BattleDraw_AddBlockToBuffer ; Add this block to the draw buffer
@@ -11623,6 +11610,10 @@ lut_CombatBoxY:                 ; attacker, attack, defender, damage, message
 ;;    u_name = the first 8 characters of the name of item A (weapons, armor and
 ;;  spells too), filled up with spaces, and a 0. From any bank; X, Y kept.
 
+MonsterName:                ; the same for monster A
+    STA u_itemid
+    LDA #>lut_EnemyNamePtrTbl
+    BNE :+
 SpellName:                  ; the same for spell A (0-63)
     STA u_itemid
     LDA #>lut_SpellNamePtrTbl
@@ -11691,10 +11682,10 @@ GetPointerToRosterString:
     ASL A                           ; *2 (2 bytes per string)
     CLC
     ADC #<lut_EnemyRosterStrings    ; add to the lut address
-    STA $68B3
+    STA $04B3
     LDA #$00
     ADC #>lut_EnemyRosterStrings
-    STA $68B4
+    STA $04B4
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

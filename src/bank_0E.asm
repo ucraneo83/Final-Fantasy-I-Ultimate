@@ -19,8 +19,8 @@
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 
 .import FarJsr, SpellName, LoadSpellPrice
-.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_SaveInfo, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc
-.export MagicStatus, ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
+.import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoNames, U_Forget
+.export PrintNumber_5Digit, MagicStatus, ShopFrame, PrintNumber_6Digit, ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
 
 .segment "BANK_0E"
 
@@ -2848,8 +2848,16 @@ PtyGen_DrawScreen:
     STA joy_prevdir
 
     JSR ClearNT             ; wipe the screen clean
+    LDA #0                  ; (ClearNT leaves something else in A)
+    STA joy_select
+    STA joy_start
     JSR PtyGen_DrawBoxes    ;  draw the boxes
     JSR PtyGen_DrawText     ;  and the text in those boxes
+    LDA #2                  ; Ultimate: "SELECT: names  START: next"
+    STA dest_x
+    STA dest_y
+    LDA #$3B
+    JSR DrawMenuString
     JMP TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the PPU On
 
 
@@ -2873,9 +2881,29 @@ DoPartyGen_OnCharacter:
     ; Then enter the main logic loop
   @MainLoop:
       JSR PtyGen_Frame              ; Do a frame and update joypad input
+      INC framecounter
       LDA joy_a
-      BNE DoNameInput               ; if A was pressed, do name input
-      LDA joy_b
+      BEQ :+
+        JMP DoNameInput             ; if A was pressed, do name input
+    : LDA joy_select                ; Ultimate: names for everybody
+      BEQ :+
+        LDA #0
+        STA joy_select              ; (once for each press)
+        JSR PlaySFX_MenuSel
+        FARJSR U_AutoNames
+        JMP DoPartyGen_OnCharacter
+    : LDA joy_start                 ; the next one, if this one has a name
+      BEQ :+
+        LDA #0
+        STA joy_start
+        LDX char_index
+        LDA ptygen_name, X
+        CMP #$FF
+        BEQ :+
+          JSR PlaySFX_MenuSel
+          CLC
+          RTS
+    : LDA joy_b
       BEQ :+
         ; if B pressed -- just SEC and exit
         SEC
@@ -3704,6 +3732,9 @@ EnterTitleScreen:
 
   ;; This is the main logic loop for the Title screen.
 
+    FARJSR U_AnyFile
+    BCS @Loop
+      INC cursor                ; Ultimate: nothing to load: New Game first
   @Loop:
     JSR ClearOAM            ; Clear OAM
 
@@ -4449,12 +4480,15 @@ EnterShop_Inn:
     JSR MenuRecoverPartyMP      ;  and MP
     JSR SaveGame                ;  then save the game (this starts the "you saved your game" jingle)
 
+    LDA #$1C                    ; "Don't forget when you leave your game" dialogue
+    BCC :+
+      LDA #$12                  ; Ultimate: "Not saved: no empty file"
+  : PHA
     LDA #0
     STA joy_a                   ; clear A and B catchers
     STA joy_b
-
-    LDA #$1C
-    JSR DrawShopDialogueBox     ; "Don't forget when you leave your game" dialogue
+    PLA
+    JSR DrawShopDialogueBox
 
     LDA #$03
     JSR LoadShopBoxDims         ; erase shop box 3 (command box)
@@ -5877,16 +5911,11 @@ MagicShop_ComeBackEnd:
 ;;  place there, and the maps on the way back to the overworld.
 
 SaveInMenu:
-    LDA #$34
-    JSR DrawItemDescBox         ; "Save here?"
-    FARJSR U_SaveInfo           ; the place and the time played
-    JSR ClearOAM
-    JSR MenuWaitForBtn
-    LDA joy
-    AND #$80
-    BEQ @Exit
-    JSR PlaySFX_MenuSel
-
+    LDA #1
+    FARJSR U_FileScreen         ; to which file?
+    BCC :+
+      RTS
+  :
     LDA mapflags
     LSR A
     BCC @Write                  ; on the overworld: nothing more to write down
@@ -5929,13 +5958,11 @@ SaveInMenu:
       LDA #SM_MARK
       STA sm_mark
   @Write:
-    LDA #$3F
-    JSR DrawItemDescBox         ; "Game saved."
     JSR SaveGame
+    FARJSR U_FileSaved          ; show it as it is now
     LDA #0
     STA sm_mark                 ; (only the save has it)
     JSR MenuWaitForBtn_SFX
-  @Exit:
     LDA #0
     STA joy_a
     STA joy_b
@@ -5955,8 +5982,6 @@ SaveGame:
     LDX respondrate        ; Ultimate: the battle speed too
     INX
     STX cfg_speed
-    LDX #0            ; zero X for upcoming loop
-
     LDA ow_scroll_x           ; copy over OW information
     STA unsram_ow_scroll_x
     LDA ow_scroll_y
@@ -5964,43 +5989,10 @@ SaveGame:
     LDA vehicle
     STA unsram_vehicle
 
-  @CopyLoop:
-      LDA unsram       , X    ; copy $400 bytes from "unsram" to sram
-      STA   sram       , X
-      LDA unsram + $100, X
-      STA   sram + $100, X
-      LDA unsram + $200, X
-      STA   sram + $200, X
-      LDA unsram + $300, X
-      STA   sram + $300, X
-      INX
-      BNE @CopyLoop           ; loop until X expires ($100 iterations)
-
-    LDA #$55                  ; set assertion bytes
-    STA sram_assert_55        ;  if assertion bytes are ever different values
-    LDA #$AA                  ;  the game knows SRAM has been corrupted
-    STA sram_assert_AA        ;   like due to battery failure or something
-
-        ; now we need to compute the checksum!
-        ;  checksum further verifies that SRAM has not been comprimised
-
-    LDA #$00
-    STA sram_checksum         ; clear the checksum byte so that it will not interfere with checksum calculations
-    LDX #$00                  ; clear X (loop counter)
-    CLC                       ; and clear carry so it isn't included in checksum
-
-  @ChecksumLoop:
-      ADC sram       , X    ; sum every byte in SRAM
-      ADC sram + $100, X    ;  note that carry is not cleared between additions
-      ADC sram + $200, X
-      ADC sram + $300, X
-      INX
-      BNE @ChecksumLoop     ; loop until X expires ($100 iterations)
-
-                      ; after loop, A is now what the checksum computes to
-    EOR #$FF          ;  to force it to compute to FF, invert the value
-    STA sram_checksum ;  and write it to the checksum byte.  Checksum calculations will now result in FF
-
+    FARJSR U_SaveCurrent   ; to the file in use, or the first empty one
+    BCC :+
+      RTS                  ; (C set: all three have other games)
+  :
     LDA #$56
     STA music_track   ; play music track $56 (the "you saved your game" jingle)
 
@@ -6011,6 +6003,7 @@ SaveGame:
     LDA #$00          ;  this probably just prevents an unwanted squeak or something when
     STA $4006         ;  the jingle starts.  Not entirely sure why the game does this,
     STA $4007         ;  but it does it for a few of these jingles.
+    CLC
     RTS
 
 
@@ -6504,10 +6497,18 @@ EnterMagicMenu:
     BCC :+                         ; if not....
       JMP MenuWaitForBtn_SFX       ;    simply wait for a button press and exit
 
-:   LDA #0                    ; otherwise.... (they have magic)
+:   LDA #1                    ; Ultimate: "SELECT: forget a spell" (until another text is shown)
+    STA menustall
+    LDA #$08
+    JSR DrawMainItemBox
+    LDA #$3C
+    JSR DrawMenuString
+    LDA #0                    ; otherwise.... (they have magic)
     STA joy                   ; clear joypad
     STA joy_prevdir           ; and previous joy directions
 
+    LDA #0
+    STA joy_select
 MagicMenu_Loop:
     JSR ClearOAM              ; clear OAM
     JSR DrawMagicMenuCursor   ; draw the cursor
@@ -6518,8 +6519,30 @@ MagicMenu_Loop:
     LDA joy_b
     BNE @B_Pressed            ; and B
 
+    LDA joy_select            ; Ultimate: SELECT forgets the spell
+    BNE @Forget
     JSR MoveMagicMenuCursor   ; otherwise, move the cursor if a direction was pressed
     JMP MagicMenu_Loop        ; and keep looping
+
+  @Forget:
+    LDA #0
+    STA joy_select
+    JSR PlaySFX_MenuSel
+    LDA #$3A
+    JSR DrawItemDescBox       ; "Forget this spell for good?"
+    JSR MenuWaitForBtn
+    LDA joy
+    AND #$80
+    BNE :+
+      JSR CloseDescBox
+      JMP MagicMenu_Loop
+  : JSR PlaySFX_MenuSel
+    JSR MenuCaster
+    TXA
+    ORA cursor
+    TAX
+    FARJSR U_Forget
+    JMP EnterMagicMenu        ; (all is drawn again)
 
   @B_Pressed:
     RTS                       ; if B pressed, just exit
@@ -6916,6 +6939,9 @@ UseMagic_GetRequiredMP:         ; mp_required = the spell under the cursor (0-63
 
 EnterItemMenu:
     LDA #0
+    STA il_mode
+EnterItemMenu_Again:
+    LDA #0
     STA $2001           ; turn the PPU off
     STA menustall       ; zero menustall (don't want to stall for drawing the screen for the first time)
     STA descboxopen     ; indicate that the descbox is closed
@@ -6927,10 +6953,23 @@ ResumeItemMenu:
     LDA #$09
     JSR DrawMainItemBox    ; Draw the item box
     FARJSR U_ItemList      ; what there is, and the first page
-    PHP                    ; C will be set if there was no inventory -- push it to stack for use later
+    BCC :+                 ; Ultimate: nothing of this kind: the other one
+      LDA il_mode
+      EOR #1
+      STA il_mode
+      FARJSR U_ItemList
+  : PHP                    ; C will be set if there was no inventory -- push it to stack for use later
+    LDA #$0A
+    JSR DrawMainItemBox
+    LDA #$38               ; "SELECT: Key Items"
+    CLC
+    ADC il_mode
+    JSR DrawMenuString
 
     LDA #$03
     JSR DrawItemTitleBox           ; draw the "ITEM" title box
+    LDA #0
+    STA joy_select
     LDA #$08
     JSR DrawMainItemBox            ; Ultimate: and the box of the descriptions
     JSR TurnMenuScreenOn_ClearOAM  ; clear OAM and turn the screen on
@@ -6963,10 +7002,7 @@ ItemMenu_Loop:
     BNE @Told
       LDX cursor
       LDA u_list, X
-      CMP #I_POTION
-      BCS :+
-        LDA #TCITYPE_GPSTART    ; (the key items when they are chosen: now only blanks)
-    : STA sh_item
+      STA sh_item
       JSR DescribeItem
   @Told:
     JSR ClearOAM            ; clear OAM
@@ -6977,6 +7013,14 @@ ItemMenu_Loop:
     BNE @APressed           ; if it has... jump ahead
     CMP joy_b               ; otherwise check for B
     BNE @Exit               ; and exit if B pressed
+    LDA joy_select          ; Ultimate: items or key items
+    BEQ :+
+      JSR PlaySFX_MenuSel
+      LDA il_mode
+      EOR #1
+      STA il_mode
+      JMP EnterItemMenu_Again
+  :
     JSR MoveItemMenuCurs    ; neither button pressed... so move cursor if a direction was pressed
     JMP ItemMenu_Loop       ; then continue the loop
 
@@ -7387,9 +7431,11 @@ MenuSaveConfirm:
       CLC                      ;  CLC to indicate they did not save
       RTS                      ;  and exit
 
-:   LDA #$3F                  ; draw description box with text ID $3F
-    JSR DrawItemDescBox       ; "your gave is being saved" or whatever
-    JSR SaveGame              ; save the game
+:   JSR SaveGame              ; save the game
+    LDA #$3F                  ; "Game saved."
+    BCC :+
+      LDA #$37                ; Ultimate: "There is no empty file"
+  : JSR DrawItemDescBox
     JSR MenuWaitForBtn_SFX    ; then wait for them to press A or B again
     SEC                       ;  before setting C (to indicate game has been saved)
     RTS                       ;  and exiting
@@ -8886,3 +8932,4 @@ lut_MainItemBoxes:
     .BYTE   $01,$01,$08,$04    ; item menu - "ITEM" title box
     .BYTE   $01,$16,$1E,$07    ; item menu - Description box at the bottom
     .BYTE   $01,$03,$1E,$13    ; item menu - the main box containing item list (but isn't used for
+    .BYTE   $0C,$01,$13,$04    ; Ultimate: item menu - what SELECT does

@@ -46,7 +46,7 @@ menustall       = $37       ; see MenuCondStall in bank F for explanation
 theend_x        = $38
 theend_y        = $39
 theend_src      = $62
-theend_drawbuf  = $6800     ; $700 bytes!
+theend_drawbuf  = $7000     ; $700 bytes! (Ultimate: where the map is; $6800 has the saves)
 
 box_x           = $38
 box_y           = $39
@@ -410,7 +410,7 @@ ch_magicdata    = unsram + $0300  ; must be on page bound
   ch_maxmp        = ch_mp + $08
   
   
-btl_chstats         = $6800  ; $12 bytes per character
+btl_chstats         = $0400  ; $12 bytes per character
   btlch_slotindex   = $00
   btlch_class       = $01
   btlch_ailments    = $02       ; appears not to be used?  OB always seems to be used
@@ -430,7 +430,7 @@ btl_chstats         = $6800  ; $12 bytes per character
   btlch_wepplt      = $11
 
   
-btl_turnorder       = $6848         ; $D entries (9 enemies + 4 characters)
+btl_turnorder       = $0448         ; $D entries (9 enemies + 4 characters)
   
 ;; Battle stuff
     MATHBUF_HITCHANCE           = 0
@@ -448,7 +448,7 @@ btl_turnorder       = $6848         ; $D entries (9 enemies + 4 characters)
     MATHBUF_MAGDEFENDERMAXHP    = $15
     MATHBUF_TOTALDAMAGE         = $16
     
-btl_mathbuf = $6856     ; $14 bytes?, 2 byte pairs, used as buffers for mathematical routines
+btl_mathbuf = $0456     ; $14 bytes?, 2 byte pairs, used as buffers for mathematical routines
     math_hitchance      = btl_mathbuf + (MATHBUF_HITCHANCE*2)   ; $6856
     math_basedamage     = btl_mathbuf + (MATHBUF_BASEDAMAGE*2)  ; $6858
     math_numhits        = btl_mathbuf + (MATHBUF_NUMHITS*2)     ; $685A
@@ -460,86 +460,86 @@ btl_mathbuf = $6856     ; $14 bytes?, 2 byte pairs, used as buffers for mathemat
     math_critchance     = btl_mathbuf + (MATHBUF_CRITCHANCE*2)  ; $6862
     math_ailmentchance  = btl_mathbuf + (MATHBUF_AILMENTCHANCE*2);$6864
     
-eob_gp_reward               = $6876
-eob_exp_reward              = $6878
+eob_gp_reward               = $0476
+eob_exp_reward              = $0478
     
 
-battle_ailmentrandchance    = $6866
+battle_ailmentrandchance    = $0466
 
-battle_hitsconnected        = $686A     ; number of hits actually connected
-battle_critsconnected       = $686B
-btl_attacker_strength       = $686C
-btl_attacker_category       = $686D
-btl_attacker_element        = $686E
-btl_attacker_hitrate        = $686F
-btl_attacker_numhitsmult    = $6870
-btl_attacker_numhits        = $6871
-btl_attacker_critrate       = $6872
-btl_attacker_attackailment  = $6873
+battle_hitsconnected        = $046A     ; number of hits actually connected
+battle_critsconnected       = $046B
+btl_attacker_strength       = $046C
+btl_attacker_category       = $046D
+btl_attacker_element        = $046E
+btl_attacker_hitrate        = $046F
+btl_attacker_numhitsmult    = $0470
+btl_attacker_numhits        = $0471
+btl_attacker_critrate       = $0472
+btl_attacker_attackailment  = $0473
 
-btl_defender_category       = $6876
-btl_defender_elemweakness   = $6877
-btl_defender_evade          = $6878
-btl_defender_absorb         = $6879
-btl_defender_magdef         = $687A
-btl_defender_elemresist     = $687B
+btl_defender_category       = $0476
+btl_defender_elemweakness   = $0477
+btl_defender_evade          = $0478
+btl_defender_absorb         = $0479
+btl_defender_magdef         = $047A
+btl_defender_elemresist     = $047B
 btl_defender_hp             = btl_mathbuf + (MATHBUF_DEFENDERHP*2)  ; $687C -- treated as part of math buffer by some code
 
-btl_attacker_graphic        = $6880     ; the graphic used for an attack
-btl_attacker_varplt         = $6881     ; The variable palette color used for an attack
+btl_attacker_graphic        = $0480     ; the graphic used for an attack
+btl_attacker_varplt         = $0481     ; The variable palette color used for an attack
 
 battle_totaldamage          = btl_mathbuf + (MATHBUF_TOTALDAMAGE*2)  ; $6882 -- treated as part of math buffer by some code
 
 ;; Battle stuff for magical attacks
 
-btlmag_spellconnected       = $685C
-btlmag_defender_ailments    = $686D
-btlmag_effect               = $686E
-btlmag_hitrate              = $6870
-btlmag_defender_magdef               = $6872
-btlmag_defender_unknownRawInit0      = $6873
-btlmag_effectivity          = $6874
-btlmag_defender_elemweakness         = $6876
-btlmag_defender_elemresist           = $6877
-btlmag_element              = $6878
+btlmag_spellconnected       = $045C
+btlmag_defender_ailments    = $046D
+btlmag_effect               = $046E
+btlmag_hitrate              = $0470
+btlmag_defender_magdef               = $0472
+btlmag_defender_unknownRawInit0      = $0473
+btlmag_effectivity          = $0474
+btlmag_defender_elemweakness         = $0476
+btlmag_defender_elemresist           = $0477
+btlmag_element              = $0478
 
-btlmag_attacker_unk686C     = $686C ; Enemy:  ailments              Player:  ailments
-btlmag_attacker_unk6875     = $6875 ; Enemy:  ai                    Player:  damage
-btlmag_attacker_unk6879     = $6879 ; Enemy:  high byte of GP       Player:  class
-btlmag_attacker_unk6883     = $6883 ; Enemy:  0                     Player:  level
-btlmag_attacker_unk6884     = $6884 ; Enemy:  damage                Player:  hit rate
+btlmag_attacker_unk686C     = $046C ; Enemy:  ailments              Player:  ailments
+btlmag_attacker_unk6875     = $0475 ; Enemy:  ai                    Player:  damage
+btlmag_attacker_unk6879     = $0479 ; Enemy:  high byte of GP       Player:  class
+btlmag_attacker_unk6883     = $0483 ; Enemy:  0                     Player:  level
+btlmag_attacker_unk6884     = $0484 ; Enemy:  damage                Player:  hit rate
 
 btlmag_defender_hp          = btl_mathbuf + (MATHBUF_MAGDEFENDERHP*2)  ; $687A
-btlmag_defender_numhitsmult = $687D
-btlmag_defender_morale      = $687E
-btlmag_defender_absorb      = $687F
+btlmag_defender_numhitsmult = $047D
+btlmag_defender_morale      = $047E
+btlmag_defender_absorb      = $047F
 btlmag_defender_hpmax       = btl_mathbuf + (MATHBUF_MAGDEFENDERMAXHP*2)  ; $6880
-btlmag_defender_strength    = $6882
+btlmag_defender_strength    = $0482
 
-btlmag_defender_evade       = $6885  ; shared with battle_defender_index?  Is that not used for btlmag ?
-btlmag_defender_category    = $6886
+btlmag_defender_evade       = $0485  ; shared with battle_defender_index?  Is that not used for btlmag ?
+btlmag_defender_category    = $0486
 
 btlmag_fakeout_defindex     = $6D95 ; See Battle_DoTurn in bank C for a description of
 btlmag_fakeout_ailments     = $6D94 ;   what these 'fakeout' vars are and how/why they're used
 btlmag_fakeout_defplayer    = $6D96
                             
                                     ; These two are kind of redundant
-battle_attacker_index       = $6884 ; ?? redundant??  why not just use btl_attacker?
-battle_defender_index       = $6885 ; same... but this is necessary for output!  See Battle_DoTurn in bank C!!
+battle_attacker_index       = $0484 ; ?? redundant??  why not just use btl_attacker?
+battle_defender_index       = $0485 ; same... but this is necessary for output!  See Battle_DoTurn in bank C!!
 
-battle_defenderisplayer     = $6887 ; nonzero if player is defending, zero if enemy is defending 
+battle_defenderisplayer     = $0487 ; nonzero if player is defending, zero if enemy is defending 
                                     ;   important for output!  See Battle_DoTurn in bank C
 
-btl_attacker_ailments       = $6888
-btl_defender_ailments       = $6889 ; important for output!
+btl_attacker_ailments       = $0488
+btl_defender_ailments       = $0489 ; important for output!
 
-btl_rngstate = $688A    ; State of RNG used for in-battle
+btl_rngstate = $6E70    ; State of RNG used for in-battle (and in the menus: not in the memory of the maps)
 
-btltmp_divLo = $688B
-btltmp_divHi = $688C
-btltmp_divV  = $688D
+btltmp_divLo = $048B
+btltmp_divHi = $048C
+btltmp_divV  = $048D
 
-btl_curturn         = $688E         ; current turn (index for btl_turnorder)
+btl_curturn         = $048E         ; current turn (index for btl_turnorder)
 
 ;  Buffers to hold character commands for battle.  These must be contiguious in memory
 ;  due to the way memory is cleared.  These buffers also contain a bit of redundant data.
@@ -569,151 +569,151 @@ btl_curturn         = $688E         ; current turn (index for btl_turnorder)
 ;  btl_charcmdconsumeid contains 1 byte per character.  If will be the potion index
 ;       for drink, or the spell level for magic
 
-btl_charcmdbuf          = $688F
+btl_charcmdbuf          = $048F
 btl_charcmditem         = btl_charcmdbuf+$10        ; $689F
 btl_charcmdconsumetype  = btl_charcmditem+4         ; $68A3
 btl_charcmdconsumeid    = btl_charcmdconsumetype+4  ; $68A7
 
-char_order_buf          = $689F
+char_order_buf          = $049F
 
 ; These next 5 vars are all in temp memory, and are mostly just used for 
 ;  passing into BattleDraw8x8Sprite
-btl8x8spr_x = $68AF ; X coord
+btl8x8spr_x = $04AF ; X coord
                     ;  +1 used in drawing code as original position
-btl8x8spr_y = $68B1 ; Y coord
+btl8x8spr_y = $04B1 ; Y coord
                     ;  +1 used in drawing code as original position
-btl8x8spr_a = $68B3 ; attribute
-btl8x8spr_t = $68B4 ; tile ID
-btl8x8spr_i = $68B5 ; slot to draw to (00-3F)
+btl8x8spr_a = $04B3 ; attribute
+btl8x8spr_t = $04B4 ; tile ID
+btl8x8spr_i = $04B5 ; slot to draw to (00-3F)
   
-btl_tmpindex = $68B3    ; temporary holder for a current index
-btl_tmpchar =  $68B4    ; temporary holder for a 0-based character index
+btl_tmpindex = $04B3    ; temporary holder for a current index
+btl_tmpchar =  $04B4    ; temporary holder for a 0-based character index
 
-btltmp_multA = $68B3    ; shared
-btltmp_multB = $68B4    ; shared
-btltmp_multC = $68B5
+btltmp_multA = $04B3    ; shared
+btltmp_multB = $04B4    ; shared
+btltmp_multC = $04B5
 
 
-btltmp_boxleft   = $68B3
-btltmp_boxcenter = $68B4
-btltmp_boxright  = $68B5
+btltmp_boxleft   = $04B3
+btltmp_boxcenter = $04B4
+btltmp_boxright  = $04B5
 
-btl_input        = $68B3
+btl_input        = $04B3
 
-btl_soft2000 = $68B7    ; soft copy of $2000 used in battles
-btl_soft2001 = $68B8    ; soft copy of $2001 used in battles
+btl_soft2000 = $04B7    ; soft copy of $2000 used in battles
+btl_soft2001 = $04B8    ; soft copy of $2001 used in battles
 
-btlbox_blockdata    = $68BA
+btlbox_blockdata    = $04BA
                     ; $68CF   ???
 
-btl_msgbuffer = $691E   ; $180 bytes  ($0C rows * $20 bytes per row)
+btl_msgbuffer = $051E   ; $180 bytes  ($0C rows * $20 bytes per row)
                         ; this buffer contains on-screen tiles to be drawn to ppu$2240
                         ; (note only $19 bytes are actually drawn, the remaining 7 bytes are padding)
 
-btl_msgdraw_hdr     = $6A9E
-btl_msgdraw_x       = $6A9F
-btl_msgdraw_y       = $6AA0
-btl_msgdraw_width   = $6AA1
-btl_msgdraw_height  = $6AA2
-btl_msgdraw_srcptr  = $6AA1  ; shared
+btl_msgdraw_hdr     = $069E
+btl_msgdraw_x       = $069F
+btl_msgdraw_y       = $06A0
+btl_msgdraw_width   = $06A1
+btl_msgdraw_height  = $06A2
+btl_msgdraw_srcptr  = $06A1  ; shared
                     ; $6AA2    above +1
 
-btl_msgdraw_blockcount = $6AA3      ; the number of blocks drawn
+btl_msgdraw_blockcount = $06A3      ; the number of blocks drawn
 
-eobbox_slotid       = $6AA6
-eobbox_textid       = $6AA7
+eobbox_slotid       = $06A6
+eobbox_textid       = $06A7
 
-btlinput_prevstate  = $6AA6     ; prev state for input
-inputdelaycounter   = $6AA7     ; counter to delay multiple-input processing when holding a direction
+btlinput_prevstate  = $06A6     ; prev state for input
+inputdelaycounter   = $06A7     ; counter to delay multiple-input processing when holding a direction
 
-btl_animatingchar   = $6AA9     ; the character currently being animated (0-3)
+btl_animatingchar   = $06A9     ; the character currently being animated (0-3)
 
-btlcurs_x           = $6AAA     ; battle cursor X position (menu position, not pixel position)
-btlcurs_y           = $6AAB     ; battle cursor Y position (menu position, not pixel position)
-btlcurs             = $6AAA
-btlcurs_max         = $6AAB     ; highest value for the cursor
-btlcurs_positions   = $6AAC     ; ?? bytes, 2 bytes per entry, each entry is the pixel coord of where the
+btlcurs_x           = $06AA     ; battle cursor X position (menu position, not pixel position)
+btlcurs_y           = $06AB     ; battle cursor Y position (menu position, not pixel position)
+btlcurs             = $06AA
+btlcurs_max         = $06AB     ; highest value for the cursor
+btlcurs_positions   = $06AC     ; ?? bytes, 2 bytes per entry, each entry is the pixel coord of where the
                                 ;   cursor should be drawn when its item is selected.
 
-btl_drawflagsA = $6AD1  ; bits 0-3 = set to indicate character should be drawn as dead
+btl_drawflagsA = $06D1  ; bits 0-3 = set to indicate character should be drawn as dead
                         ; bit    4 = set to draw battle cursor
                         ; bit    5 = set to draw weapon attack graphic
                         ; bit    6 = set to draw magic graphic & flash BG.
 
-btl_drawflagsB = $6AD2  ; bits 0-4 = set to indicate character should be drawn as stone
+btl_drawflagsB = $06D2  ; bits 0-4 = set to indicate character should be drawn as stone
 
-btl_chardrawinfo = $6AD3        ;$10 bytes, 4 bytes for each character
+btl_chardrawinfo = $06D3        ;$10 bytes, 4 bytes for each character
     btl_chardraw_x      = btl_chardrawinfo+0
     btl_chardraw_y      = btl_chardrawinfo+1
     btl_chardraw_gfxset = btl_chardrawinfo+2
     btl_chardraw_pose   = btl_chardrawinfo+3
     
-btlcursspr_x        = $6AE3
-btlcursspr_y        = $6AE4
-btlattackspr_x      = $6AE5
-btlattackspr_y      = $6AE6
+btlcursspr_x        = $06E3
+btlcursspr_y        = $06E4
+btlattackspr_x      = $06E5
+btlattackspr_y      = $06E6
 
-btlattackspr_t      = $6AE7     ; indicate which tile to draw for the weapon graphic
-btlattackspr_pose   = $6AE8     ; for weapons, 0 or 8 to indicate whether or not to flip it
+btlattackspr_t      = $06E7     ; indicate which tile to draw for the weapon graphic
+btlattackspr_pose   = $06E8     ; for weapons, 0 or 8 to indicate whether or not to flip it
                                 ; for magic, 0 or ?4? to indicate which frame to draw
-btlattackspr_gfx    = $6AE9     ; copied to 't' prior to drawing.  Indicates which graphic to use
-btlattackspr_wepmag = $6AEA     ; 0 for drawing the weapon, 1 for drawing the magic
+btlattackspr_gfx    = $06E9     ; copied to 't' prior to drawing.  Indicates which graphic to use
+btlattackspr_wepmag = $06EA     ; 0 for drawing the weapon, 1 for drawing the magic
 
-btlattackspr_hidell = $6AED     ; nonzero to hide the lower-left tile of the attack graphic
+btlattackspr_hidell = $06ED     ; nonzero to hide the lower-left tile of the attack graphic
                                 ;   This is done for the "behind the back" frame of weapon swing animation.
-btlattackspr_nodraw = $6AEE     ; nonzero to hide the weapon/magic sprite entirely.  This is
+btlattackspr_nodraw = $06EE     ; nonzero to hide the weapon/magic sprite entirely.  This is
                                 ;   Used when a non-BB player attacks without any weapon equipped
                                 ;   Also used when using ITEMs to supress the magic flashing effect.
 
-btltmp_targetlist   = $6AEF     ; temporary buffer (9 entries) containing possible targets
+btltmp_targetlist   = $06EF     ; temporary buffer (9 entries) containing possible targets
 
-btl_combatboxcount  = $6AF8     ; the number of combat boxes that have been drawn
+btl_combatboxcount  = $06F8     ; the number of combat boxes that have been drawn
 
-btl_unfmtcbtbox_buffer = $6AFA  ; $80 bytes total, $10 bytes for each combat box.
+btl_unfmtcbtbox_buffer = $06FA  ; $80 bytes total, $10 bytes for each combat box.
                                 ; houses the unformatted text for each combat box.
                                 ; Additional bytes are used for other areas
                                 
-btlcmd_curchar      = $6B7A     ; the current character inputting battle commands (0-3)
-btlcmd_target       = $6B7B     ; the current enemy slot that is being targetted
+btlcmd_curchar      = $077A     ; the current character inputting battle commands (0-3)
+btlcmd_target       = $077B     ; the current enemy slot that is being targetted
 
-btlcmd_magicgfx     = $6B7E     ; 2 bytes per character.  [0] = graphic to draw, [1] = palette to use
+btlcmd_magicgfx     = $077E     ; 2 bytes per character.  [0] = graphic to draw, [1] = palette to use
 
-btl_result          = $6B86 ;   0 = keep battling
+btl_result          = $0786 ;   0 = keep battling
                             ;   1 = party defeated
                             ;   2 = all enemies defeated
                             ;   3 = party ran
                             ; $FF = wait for 2 seconds after fadeout before exiting (chaos defeated?)
 
-btl_usepalette      = $6B87 ; $20 bytes - the palette that is actually displayed (after fade effects)
+btl_usepalette      = $0787 ; $20 bytes - the palette that is actually displayed (after fade effects)
 
-btl_followupmusic   = $6BA7 ; song to play in battle after current song finishes.  Moved to music_track
+btl_followupmusic   = $07A7 ; song to play in battle after current song finishes.  Moved to music_track
                             ;    once music_track has its high bit set  (does this ever happen?)
 
-btl_charattrib      = $6BA8 ; attributes to use when drawing charcters in battle  (4 bytes, 1 for each)
+btl_charattrib      = $07A8 ; attributes to use when drawing charcters in battle  (4 bytes, 1 for each)
 
-btl_responddelay    = $6BAC
+btl_responddelay    = $07AC
 
-btl_strikingfirst   = $6BAE ; nonzero if players are striking first.  Zero otherwise
+btl_strikingfirst   = $07AE ; nonzero if players are striking first.  Zero otherwise
 
-btl_potion_heal     = $6BAF ; battle containers for Heal/Pure potions.  Stored separately because
-btl_potion_pure     = $6BB0 ;  it can fall out of sync with the ACTUAL items (if a character trying
+btl_potion_heal     = $07AF ; battle containers for Heal/Pure potions.  Stored separately because
+btl_potion_pure     = $07B0 ;  it can fall out of sync with the ACTUAL items (if a character trying
                             ;  to use one dies, for example)
 
-battle_bank     = $6BB1  ; The bank to jump back to for setting up battles
-btl_smallslots  = $6BB2             ; Number of small enemy slots available
+battle_bank     = $07B1  ; The bank to jump back to for setting up battles
+btl_smallslots  = $07B2             ; Number of small enemy slots available
 btl_largeslots  = btl_smallslots+1  ; Number of large slots available.  Must immediately follow smallslots
 
-btl_enemyeffect = $6BB6     ; 0 to draw expolosion graphics as the effect
+btl_enemyeffect = $07B6     ; 0 to draw expolosion graphics as the effect
                             ;   nonzero to erase the enemy as the effect
 
-btl_enemyIDs =    $6BB7  ; 9 entries of enemy IDs
-btl_enemygfxplt = $6BC0  ; 9 entries of enemy graphic and palette assignment (graphic in high 2 bits, plt in low bit)
+btl_enemyIDs =    $07B7  ; 9 entries of enemy IDs
+btl_enemygfxplt = $07C0  ; 9 entries of enemy graphic and palette assignment (graphic in high 2 bits, plt in low bit)
 
-btl_enemyroster = $6BC9  ; 4 bytes of enemy IDs printed in the main battle menu, showing enemies in the fight
+btl_enemyroster = $07C9  ; 4 bytes of enemy IDs printed in the main battle menu, showing enemies in the fight
 
-btl_attacker_alt    = $6BCD ; An EXTREMELY redundant and stupid copy of btl_attacker
+btl_attacker_alt    = $07CD ; An EXTREMELY redundant and stupid copy of btl_attacker
 
-btl_randomplayer    = $6BCF ; set by GetRandomPlayerTarget  (0-3)
+btl_randomplayer    = $07CF ; set by GetRandomPlayerTarget  (0-3)
 
 btl_enemystats =  $6BD3  ; $14 bytes per enemy - data does NOT match how it is stored in ROM
     en_romptr       = $00  ; 2 bytes - pointer to enemy stats in ROM
@@ -885,7 +885,7 @@ u_keep          = $03AD
 
 u_list          = $6E00     ; $60 item ids (menus and the battle lists)
 u_name          = $6E60     ; NAME_LEN+1: the name that ItemName got
-u_gains         = $6AAC     ; 5: which stats went up (read by the level-up messages)
+u_gains         = $06AC     ; 5: which stats went up (read by the level-up messages)
 
   ; dialogue box (shares the battle bytes above)
 dlg_state       = $0344     ; 0 = the text is over, 1 = in a page, 2 = there is another page
@@ -946,9 +946,16 @@ sh_lookon       = $0351     ; 1 = show it
 sh_last         = $0352     ; the line it was made for
 sh_delay        = $0353     ; frames until the text of the shopkeeper gives way
 sh_line         = $0354     ; lines still to be drawn: one per frame, so that no button is missed
+il_mode         = $0355     ; item menu: 0 = the items, 1 = the key items
 LOOK_NO         = 0
 LOOK_UP         = 1
 LOOK_SAME       = 2
 LOOK_DOWN       = 3
 LOOK_WORN       = 4
 LOOK_LEARN      = 5
+
+  ; kept while the game runs, and in the files
+cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
+bestiary        = $6E80     ; 25: a bit for each monster that was defeated
+
+NNAMES          = 25        ; names of the GBA that fit in 4 letters

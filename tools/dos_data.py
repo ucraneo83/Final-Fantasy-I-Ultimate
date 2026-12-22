@@ -25,6 +25,7 @@ G_ARMOR = 0x19FA58     # 28 bytes, 1-based
 G_ITEM = 0x19F08C      # 16 bytes: effect, power, buying and selling price
 G_SHOP = 0x1DFB04       # 8 bytes: kind and count, pointer to the list
 G_CHEST = 0x217FB4     # 4 bytes by chest number: type, id, 0, 80 or gil
+G_NAMES = 0x1E178E     # 13 bytes each
 G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, items
 
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
@@ -151,6 +152,7 @@ def main():
         enint.append(m[14])
     put("enemies.bin", en)
     put("enemyint.bin", enint)
+    put("enemyagi.bin", bytes(gba[G_ENEMY + 32 * i + 13] for i in range(128)))
 
     # the weapons, and the first 16 armors, are the same in both games
     for i in range(40):
@@ -291,6 +293,33 @@ def main():
         m = gba[G_ENEMY + 32 * i:G_ENEMY + 32 * i + 32]
         drop += bytes([gear(m[26], m[27]), m[28]]) if m[28] else b"\0\0"
     put("drops.bin", drop)
+
+    # the bestiary: where the picture of each monster is, from the NES formations. Planes: graphics
+    # page + $10 second picture + $20 large (or $40 fiend + $10 * number), first palette, second palette
+    pic = [bytearray(128) for _ in range(3)]
+    for i in reversed(range(128)):
+        f = prg[0x2C400 + 16 * i:0x2C410 + 16 * i]
+        for k in range(4):
+            if f[6 + k] or (k < 2 and f[14 + k]):
+                e, g, pal = f[2 + k], f[1] >> 2 * k & 3, f[10 + (f[13] >> (7 - k) & 1)]
+                if f[0] >> 4 >= 3:
+                    pic[0][e], pic[1][e], pic[2][e] = f[0] & 15 | 0x40 | (f[1] & 3) << 4, f[10], f[11]
+                else:
+                    kind = f[0] & 15 | (g >> 1) << 4 | (g & 1) << 5
+                    assert pic[0][e] in (0, kind), (i, e)
+                    pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
+    put("pictures.bin", b"".join(pic))
+
+    # the names that "Auto-Name" gives, the ones of up to 4 letters
+    def letters(o):
+        s = ""
+        while gba[o] == 0x82:
+            s += chr(gba[o + 1] - 0x60 + 65) if gba[o + 1] < 0x81 else chr(gba[o + 1] - 0x81 + 97)
+            o += 2
+        return s
+    names = [n for n in (letters(G_NAMES + 13 * k) for k in range(60)) if len(n) <= 4]
+    assert names[0] == "Leo" and names[-1] == "Nina" and len(names) == 25, names
+    put("autonames.bin", b"".join(bytes((0x8A + ord(c) - 65) if c < "a" else 0xA4 + ord(c) - 97 for c in n).ljust(4, b"\xff") for n in names))
 
     # in battle: the potions and tonics are 14 more attacks after the 26 of the monsters
     for g in range(102, 116):

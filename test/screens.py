@@ -64,7 +64,7 @@ if not only or "round" in only:             # monsters and the party act: every 
         k, last = 0, None
         for _ in range(100):
             g.wait(10)
-            m = bytes(g.wram[0x91E:0x91E + 0x180])
+            m = bytes(g.r(g.sym["btl_msgbuffer"] + k) for k in range(0x180))
             if m != last:
                 last = m
                 if k < 14:

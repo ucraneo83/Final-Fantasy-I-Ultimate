@@ -361,7 +361,7 @@ HYPHEN = {"Welcome!": "Welcome", "warrior!": "war-rior!", "resurrect": "resur-re
           "Pleasant": "Pleas-ant", "Anything": "Any-thing", "anything": "any-thing", "services.": "serv-ices.", "interests": "inter-ests"}
 SHOP = [
     "Weapons", " Armor", "W.Magic", "B.Magic", " Clinic", "  Inn", " Items", "Caravan", " G", "[P10]",
-    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\r gil.\rOK?", "Yes\rNo", "[P14]", "How\nmany?", "", "[P11]",
+    "Buy\rSell\rExit", "Buy\rExit", "[P13]", "[P12]", "\r gil.\rOK?", "Yes\rNo", "[P14]", "How\nmany?", "Not\nsaved:\nno\nempty\nfile.\nSave in\nthe\nmenu.", "[P11]",
     "", "[P17]", "[P16]", "[P24]", "[P22]", "[P27]", "[P28]", "Welcome\nRest\nhere\nand\nsave?", "[M105]",
     "Hold\nRESET\nwhile\nyou\nturn\nthe\npower\noff.", "Nothing\nto sell.", "", "[M107]", "[M101]", "[P26]", "[M108]", "", "[P20]",
 ]
@@ -386,6 +386,9 @@ MENU = {
     0x34: "\n\nSave here?\nA: Yes   B: No",
     0x35: "Use it on the whole\nparty?\nA: Yes   B: No",
     0x36: "Leave this place?\nA: Yes   B: No",
+    0x37: "Not saved: all three files\nhave other games. Use Save\nin the menu.",
+    0x38: "SELECT: Key Items", 0x39: "SELECT: Items",
+    0x3A: "Forget this spell for good?\nA: Yes   B: No", 0x3B: "SELECT: names  START: next", 0x3C: "SELECT: forget a spell",
     0x3F: "Game saved.",
 }
 BATTLE = {
@@ -608,7 +611,8 @@ def menus(rom, put):
     d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops
     # (always 4 lines of 20 letters: the next one covers it)
     pad = lambda s: "\n".join(l.ljust(20) for l in (s.split("\n") + [""] * 4)[:4])
-    st.add("geardesc", [pad("") if o is None else pad(st.fold(d(o), 20)) for o in [G_ITEM + 12 * k for k in range(43)] + [G_WEAPON + 12 * k for k in range(64)]
+    st.add("geardesc", [pad("") if o is None else pad(st.fold(d(o), 20)) for o in [None] + [G_KEY + 12 * k for k in range(21)]
+                        + [G_ITEM + 12 * k for k in range(43)] + [G_WEAPON + 12 * k for k in range(64)]
                         + [G_ARMOR + 12 * k for k in range(70)] + [None]], 20, 4)
     st.add("btltext", [BATTLE[i] for i in range(1, 84)], 22, 1)
     last = story(rom, st)

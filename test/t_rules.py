@@ -140,11 +140,11 @@ def saves():
     g.shop(51), g.step(150)
     g.press("a", 3, 120), g.press("a", 3, 200)
     check(g.r16(CH(0) + 0xA) == g.r16(CH(0) + 0xC) and all(g.r16(MP(c)) == g.r16(MP(c) + 2) for c in range(4)), "inn: HP and MP are full")
-    sav = bytes(g.wram)
-    h = Game(sav=sav)
-    a, b = sav[0x400:0x800], bytes(h.wram[0x000:0x400])
-    diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xF7, 0xF8, 0xF9, 0xFA, 0xFD, 0xFE, 0xFF)]   # (the time played, the checksum)
-    check(sav[0x4F0:0x4F4] == b"FF1\3" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
+    a = bytes(g.wram[:0x400])
+    h = Game(sav=battery(g))
+    b = bytes(h.wram[:0x400])
+    diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xF7, 0xF8, 0xF9, 0xFA, 0xFD, 0xFE, 0xFF)]   # (the time played, the old checksum)
+    check(b[0xF0:0xF4] == b"FF1\3" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
 
 def house():
     g = world(classes="0,3,4,5", level=20, items="house:2", spells="all")
@@ -152,7 +152,8 @@ def house():
         g.w16(MP(c), 1), g.w16(CH(c) + 0xA, 1)
     g.press("start"), g.step(60), g.press("a"), g.step(60), g.press("a"), g.step(60)
     g.press("a"), g.step(200)
-    m = [int.from_bytes(bytes(g.wram[0x720 + 64 * c + i] for i in (0, 1)), "little") for c in range(4)]
+    h = Game(sav=battery(g))
+    m = [h.r16(MP(c)) for c in range(4)]
     check(m[1:] == [g.r16(MP(c) + 2) for c in (1, 2, 3)] and m[1] > 1, f"house: the MP are full in the saved game ({m})")
 
 # ---------------------------------------------------------------- bag

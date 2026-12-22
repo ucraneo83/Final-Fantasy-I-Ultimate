@@ -28,6 +28,9 @@ NBONUS      = (* - u_bonus) / 6
 u_oldid:    .incbin "gba/idmap.bin"             ; the number of each item of the original
 u_chest:    .incbin "gba/chests.bin"
 u_drops:    .incbin "gba/drops.bin"
+u_enemyagi: .incbin "gba/enemyagi.bin"
+u_names:    .incbin "gba/autonames.bin"         ; 4 letters each
+.export u_enemyagi, u_names
 u_items:    .incbin "gba/items.bin"             ; 4 bytes: kind, where, power (2)
 ; 4 bytes: evade penalty, defense, resist, spell
 u_exp:      .incbin "gba/exp.bin"

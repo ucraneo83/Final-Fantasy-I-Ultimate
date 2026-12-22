@@ -46,17 +46,17 @@ def tele(g, i):
 
 def save(g):
     g.press("start"), g.wait(70)
-    g.press("up"), g.wait(10), g.press("a"), g.wait(40)
-    g.press("a"), g.wait(320), g.press("a"), g.wait(60), g.press("b"), g.wait(90)
+    g.press("up"), g.wait(10), g.press("a"), g.wait(100)        # the file screen, at the file in use
+    g.press("a"), g.wait(60), g.press("a"), g.wait(60), g.press("b"), g.wait(90)
 
 
 def restart(g):
-    return Game(sav=bytes(g.wram[0x400:0x800]) and mkbattery(g))
+    return Game(sav=mkbattery(g))
 
 
 def mkbattery(g):
     b = bytearray(0x2000)
-    b[0x400:0x800] = g.wram[0x400:0x800]
+    b[0x400:0xBD3] = g.wram[0x400:0xBD3]
     return bytes(b)
 
 
@@ -92,13 +92,14 @@ for start, path in ((13, (13, 29 - 13, 20, 21)), (16, (23, 40, 41, 42)), (8, ())
     check(a["sm"] == 1 and len(l) >= len(path), "in map %s, %d maps above" % (a["map"], len(l)))
     before = bytes(g.wram[:0x400])
     save(g)
-    after = bytearray(g.wram[0x400:0x800])
-    diff = [i for i in range(0x400) if before[i] != after[i]]
+    check(bytes(g.wram[:0xF7]) == before[:0xF7] and bytes(g.wram[0xFB:0x324]) == before[0xFB:0x324] and g.r(g.sym["sm_mark"]) == 0, "saving leaves the game as it is")
+    k = Game(sav=mkbattery(g))
+    now = bytes(k.wram[:0x400])
     S = g.sym
-    mine = [S["sm_mark"] - 0x6000 + k for k in range(7)] + [S[n] - 0x6000 + k for n in ("sm_lx", "sm_ly", "sm_lroom", "sm_lmap") for k in range(10)]
-    known = mine + [S["play_time"] - 0x6000 + k for k in range(4)] + list(range(0x10, 0x20)) + [0xFD, 0xFE, 0xFF]
-    check(not set(diff) - set(known), "the save has nothing else changed: %s" % [hex(i) for i in set(diff) - set(known)])
-    check(not any(before[i] for i in mine), "the bytes for the way back were free")
+    clock = list(range(0xF7, 0xFB)) + list(range(0xE7, 0xF0)) + [0xF5]
+    where = list(range(0x10, 0x15))
+    diff = [i for i in range(0x400) if before[i] != now[i] and i not in clock + where + list(range(0x325, 0x33F)) + list(range(0x364, 0x378))]
+    check(not diff, "all of the 1 KB comes back from the file: %s" % [(hex(i), before[i], now[i]) for i in diff[:8]])
     check(state(g) == a and levels(g) == l and g.r(g.sym["sm_mark"]) == 0, "saving changes nothing %s" % state(g))
     h = restart(g)
     h.wait(120)

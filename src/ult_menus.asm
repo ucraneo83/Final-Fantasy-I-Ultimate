@@ -6,12 +6,12 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_SaveInfo, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
 
 .import FarJsr, ItemName, SpellName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
-.import U_DescPtr, MagicStatus, ShopFrame, PrintNumber_6Digit, AddGPToParty
+.import U_Bestiary, U_DescPtr, MagicStatus, ShopFrame, PrintNumber_6Digit, AddGPToParty
 .import U_Recalc, U_BagAdd, U_Dec3, SpellCost, CharIndex, u_armtype
 
 BANK_THIS = $10
@@ -884,7 +884,10 @@ MgMPEnd:
 
 U_ItemList:
     LDX #0
-    LDY #I_POTION               ; the items first, then the key items
+    LDY #I_POTION               ; il_mode: the items, or the key items
+    LDA il_mode
+    BEQ @Loop
+      LDY #1
   @Loop:
     LDA items, Y
     BEQ @Next
@@ -894,10 +897,10 @@ U_ItemList:
   @Next:
     INY
     CPY #I_END
-    BNE :+
-      LDY #1
-  : CPY #item_orb_start-items
+    BEQ @End
+    CPY #item_orb_start-items
     BNE @Loop
+  @End:
     LDA #0
     STA u_list, X
     STA cursor
@@ -964,7 +967,7 @@ U_DrawItemPage:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_Config: dash, battle cursor, battle speed
 
-CFG_LINES = 3
+CFG_LINES = 4
 
 U_Config:
     LDA #0
@@ -1002,6 +1005,12 @@ U_Config:
       RTS
   : LDX joy_a                   ; (A is like right)
     BEQ :+
+      LDX u_cur                 ; the last line: the bestiary
+      CPX #3
+      BNE @AIsRight
+        FARJSR U_Bestiary
+        JMP U_Config
+  @AIsRight:
       LDX #0
       STX joy_a
       LDA #$01
@@ -1012,20 +1021,21 @@ U_Config:
     LSR A
     BCS @Down
     LSR A
-    BCC @Loop
+    BCC @Again
       DEC u_cur
-      BPL @Loop
+      BPL @Again
       LDA #CFG_LINES-1
       STA u_cur
-      BPL @Loop
+  @Again:
+      JMP @Loop
   @Down:
       INC u_cur
       LDA u_cur
       CMP #CFG_LINES
-      BNE @Loop
+      BNE @Again
       LDA #0
       STA u_cur
-      BEQ @Loop
+      BEQ @Again
   @Left:
       LDA #7                    ; (-1)
       BNE @Change
@@ -1036,6 +1046,10 @@ U_Config:
     BEQ @Dash
     DEX
     BEQ @Memory
+    DEX
+    BEQ :+
+      JMP @Loop                 ; (the bestiary has nothing to change)
+  :
       CLC
       ADC respondrate
       AND #7
@@ -1082,60 +1096,13 @@ DrawConfig:                     ; the values
     JMP DrawBuf
 
 CfTitle:  .byte "Config", 0
-CfNames:  .byte "Dash", 1, "Battle cursor", 1, "Battle speed", 0
+CfNames:  .byte "Dash", 1, "Battle cursor", 1, "Battle speed", 1, "Bestiary", 0
 CfHold:   .byte "Hold B", 0
 CfAlways: .byte "Always", 0
 CfReset:  .byte "Reset ", 0
 CfMemory: .byte "Memory", 0
-CfHelp:   .byte "Left and right: change", 5, "B: back", 0
+CfHelp:   .byte "Left and right: change", 5, "A on Bestiary: open it", 5, "B: back", 0
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;  U_SaveInfo: the first line of the save box: the place, and the time played
-
-U_SaveInfo:
-    LDA mapflags
-    LSR A
-    LDA #PLACE_WORLD
-    BCC :+
-      LDA cur_map
-  : ASL A
-    TAX
-    LDA lut_Places, X
-    STA text_ptr
-    LDA lut_Places+1, X
-    STA text_ptr+1
-    LDX #2
-    LDY #24
-    JSR DrawAt
-    LDA play_time+3             ; hh:mm
-    LDX #0
-    JSR U_Dec3
-    LDA u_dig+1
-    STA str_buf
-    LDA u_dig+2
-    STA str_buf+1
-    LDA #$C6
-    STA str_buf+2
-    LDA play_time+2
-    LDX #0
-    JSR U_Dec3
-    LDA u_dig+1
-    CMP #$FF
-    BNE :+
-      LDA #$80
-  : STA str_buf+3
-    LDA u_dig+2
-    STA str_buf+4
-    LDA #0
-    STA str_buf+5
-    LDA #24
-    STA eq_x
-    STA eq_y
-    JMP DrawBuf
-
-lut_Places:
-  .include "gba/places.inc"             ; (tools/dos_text.py)
-PLACE_WORLD = 61
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_ShopAmount: how many of sh_item (at sh_price) to buy, or to sell for half the
 ;;  price (u_idx = 1), with what the party has, and what gear would do for each one.

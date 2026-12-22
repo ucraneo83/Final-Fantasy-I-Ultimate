@@ -18,6 +18,12 @@ def check(ok, text):
         print(("ok    " if ok else "FAIL  ") + text, flush=True)
     return ok
 
+def battery(g):
+    """only the three save files: what a load has to work with"""
+    b = bytearray(0x2000)
+    b[0x400:0xBD3] = g.wram[0x400:0xBD3]
+    return bytes(b)
+
 def done():
     print(f"{'PASS' if not fails else 'FAIL'}  {os.path.basename(sys.argv[0])}: {passes} checks, {fails} failed")
     sys.exit(1 if fails else 0)
