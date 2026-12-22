@@ -1,5 +1,5 @@
 FINAL FANTASY I ULTIMATE (NES)            build 4, 2026-12-22
-ff1-ult.nes   CRC32 7235BDA5   MMC3, 512 KB, battery save
+ff1-ult.nes   CRC32 588DEA0C   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -57,7 +57,7 @@ NOT IN YET (next build)
   Then the Dawn of Souls dungeons and monsters (Soul of Chaos).
 
 BUILDS
-  4  2026-12-22  7235BDA5  items, shop comparison, chests, drops, Equip in battle
+  4  2026-12-22  588DEA0C  items, shop comparison, chests, drops, Equip in battle
   3  2026-12-22  E9D30B81  save anywhere, Order, Config, best gear, shops, GBA prices
   2  2026-12-21  1DEC0D54  names and script
   1  2026-12-21  9DA12F58  rules, MP pool, bag, equip screen, level 99, dash, fixes

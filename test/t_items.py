@@ -270,10 +270,15 @@ def drops():
         if g.hits():                                    # (the ones that ran away leave nothing)
             enemies = sum(g.r(S["bt_ids"] + k) != 0xFF and any(g.r(S["btl_enemystats"] + 20 * k + 13 + j) for j in range(4)) for k in range(9))
         if i % 6 == 0 and text in bytes(g.nt[:0x3C0]):
+            if not seen:
+                g.hold(""), g.step(20)
+                k = bytes(g.nt[:0x3C0]).find(text)
+                line = bytes(g.nt[k:k + 23]).hex(" ")
+                g.shot(OUT + "/found.png")
             seen = True
-            g.shot(OUT + "/found.png")
         if g.r(BAG + ID["Cockatrice Claw"]) and seen and g.bank not in (0x0B, 0x0C, 0x10):
             break
+    check(line == '8f b2 b8 b1 a7 ff 8c b2 a6 ae a4 b7 b5 ac a6 a8 ff 8c af a4 ba c4 fb', "the text and the edge of its box: " + line)
     check(seen and g.r(BAG + ID["Cockatrice Claw"]) == enemies and g.badvram[0] == 0, "a whole battle: %d monsters, %d things found, shown" % (enemies, g.r(BAG + ID["Cockatrice Claw"])))
 
 
