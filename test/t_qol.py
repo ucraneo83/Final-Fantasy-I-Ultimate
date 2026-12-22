@@ -274,7 +274,29 @@ def cursor():
         check(h.r(S["u_cur"]) == (n if memory else 0), "battle, %s: the list starts at %d" % ("Memory" if memory else "Reset", h.r(S["u_cur"])))
 
 
-for f in (config, order, shops, preview, best, cursor):
+def mainmenu():
+    """the gil and the orbs are in the middle of their boxes"""
+    for gold, lit in ((0, 0), (108, 0), (999999, 1)):
+        g = Game(level=10, gold=gold)
+        for n in ("orb_fire", "orb_water", "orb_air", "orb_earth"):
+            g.w(g.sym[n], lit)
+        tap(g, "start", 60)
+        for again in range(2):
+            row = lambda y, a, b: bytes(g.nt[32 * y + a:32 * y + b])
+            top = [y for y in range(30) if row(y, 1, 11)[0] == 0xF7]
+            check(top == [10], "gil box: starts on row %s" % top)
+            text = [y for y in range(11, 13) if set(row(y, 2, 10)) - {0xFF} and row(y, 1, 2) == b"\xFA"]
+            bot = [y for y in range(11, 13) if row(y, 1, 2) == b"\xFC"]
+            check(text == [11] and bot == [12], "gil box, %d: number on row %s, last row %s" % (gold, text, bot))
+            body = [y for y in range(3, 9) if row(y, 2, 3) == b"\xFA"]
+            orbs = [y for y in body if set(row(y, 3, 9)) - {0xFF}]
+            check(orbs and orbs[0] - body[0] == body[-1] - orbs[-1], "orbs on rows %s of %s" % (orbs, body))
+            check(set(row(0, 0, 32) + row(29, 0, 32)) <= {0, 0xFF}, "the first and the last row are empty")
+            tap(g, "a", 60, "b", 60)                    # the item menu and back
+        check(g.badvram[0] == 0, "main menu: no writes to the screen at a wrong time")
+
+
+for f in (config, mainmenu, order, shops, preview, best, cursor):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()
