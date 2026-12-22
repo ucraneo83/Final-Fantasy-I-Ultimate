@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 4 (2026-12-22), `ff1-ult.nes` CRC32 `588DEA0C`. When something looks wrong, a
+Build 5 (2026-12-22), `ff1-ult.nes` CRC32 `11A0039F`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -8,7 +8,7 @@ screenshot and the save file (`.sav`) are enough.
 |---|---|
 | Every dialogue, page by page, on the screen | 281 texts, 393 pages |
 | Who says what at each step of the story (people with several texts) | 42 cases |
-| Every name in full on every screen (battle, bag, equip, magic, shops) | 839 checks |
+| Every name in full on every screen (battle, bag, equip, magic, shops) | 845 checks |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
 | Rules, chests, shops, saves, bug fixes | done |
@@ -20,11 +20,23 @@ screenshot and the save file (`.sav`) are enough.
 | What monsters leave, at the chance of the GBA | 49 monsters |
 | Equip in battle: numbers, spells that were cast before, bag, turn | 40 changes |
 | Saves of build 3: bag and worn gear | 4 saves |
+| Three files: save, load, replace, damaged file, inn with and without an empty file | 20 checks |
+| A save made by build 4 itself, loaded here | 0 different |
+| Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
+| Who acts first, against the real GBA code | 500 rounds, 0 different |
 | Config, play time, Order, battle cursor | done |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 4)
+## Please try (new in build 5)
+1. **Your save of build 4**: it should be File 1. Keep a copy first.
+2. **Save to File 2 and 3**, load each one, and rest at an inn: does it save to the right file?
+3. **Battles**: fast characters act first more often now. Does it feel right?
+4. **Config, Bestiary** after some battles: pictures, numbers, left and right.
+5. **Items, SELECT** (key items) and **Magic, SELECT** (forget a spell).
+6. **New game**: SELECT for names, START to go on.
+
+## Still good to try from build 4
 1. **Shops**: is it clear now who can use a weapon or armor, and who gets better?
 2. **Magic shops**: the spell first, then the character.
 3. **Items**: the new list with descriptions; use some in the menu and in battle.

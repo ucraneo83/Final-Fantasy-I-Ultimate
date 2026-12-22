@@ -16,8 +16,8 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 - `docs/RULES.md`: what is different from the original, and where the rules come from
 - `docs/TEXT.md`: the names and the script, and the screens made for them
 - `src/ult_rules.asm`, `src/ult_menus.asm`, `src/ult_items.asm` (bank $10), `src/ult_dialogue.asm` (banks $11,
-  $12): the new code; the rest is the disassembly, edited
+  $12), `src/ult_files.asm` and `src/ult_beasts.asm` ($14: save files, bestiary): the new code; the rest is the disassembly, edited
 - `test/`: `t_dash`, `t_battles` (every formation), `t_rules`, `t_random`, `t_dialogue`
-  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_talk` (who says what), `t_names` (every name on every screen), and
+  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_names` (every name on every screen), and
   `gba_compare` (the NES routines against the real GBA ones on the same dice). They
   run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen.

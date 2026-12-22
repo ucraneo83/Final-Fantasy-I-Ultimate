@@ -5,7 +5,7 @@ the GBA's (`docs/TEXT.md`). The formulas follow the GBA code; `test/gba_compare.
 both on the same dice.
 
 ## Characters
-- Start: stats, HP, MP and gear (a knife or staff, and clothes) of the GBA. 400 G as on the NES.
+- Start: stats, HP, MP and gear (a knife or staff, and clothes) of the GBA. 500 gil.
 - EXP table and growth of the GBA, level 99 at 981,637 EXP; several levels per battle.
 - HP per level: vitality/4 + 1, plus 20-25 on strong levels. MP: intelligence/4 + 1,
   plus 10-12. Each stat: sure on its levels, else 1 in 7.
@@ -36,6 +36,8 @@ both on the same dice.
 - Poison and regeneration: 1/20 of the maximum HP per round.
 - 15 monsters have the GBA's numbers (Chaos: 20,000 HP); the other 113 are the same in
   both games. Their spells and turns are the NES's.
+- Who acts first: agility + 0 to 39, highest first; on a tie the party (GBA code 0x79D34).
+  The NES shuffled everybody. Monsters have the GBA's agility.
 - Enemies flee by the leader's level once, not twice (levels go up to 99).
 
 ## Bag and equipment
@@ -51,6 +53,8 @@ both on the same dice.
   the turn is not used up. What spells did to the numbers stays.
 
 ## Items
+- SELECT in the item menu: items or key items. Both lists are always in the GBA's order, so
+  there is no Sort command.
 - The 43 items of the GBA, with its effects (codes 0x3110C for the menu, 0x7BE2C for battle).
   HP: Potion 50, Hi-Potion 150, X-Potion all. MP: Ether 50, Turbo Ether 150, Dry Ether all.
   Elixir and Megalixir (everybody): all of both. Phoenix Down: back with 1 HP. Remedy: all
@@ -78,6 +82,12 @@ both on the same dice.
 - Item shops buy too. Prices of Dawn of Souls, selling for half; 500 gil at the start.
 
 ## Main menu
+- Magic: SELECT forgets a spell, after a question; the ones behind it move up.
+- Config has the bestiary: 127 monsters (not Chaos: nothing can be saved after him), known
+  once defeated, with picture, numbers, weak and strong points and what they leave. The
+  pictures are the NES's, found in the formations at build time. Kept in each file.
+- New game: SELECT gives everybody one of the GBA's names (the 25 with up to 4 letters),
+  START goes to the next character.
 - Order (it was only on SELECT), Config and Save are new.
 - Config: dash with B held or always (B then walks); the battle cursor starts on Attack or
   where each character left it (command, spell, item); battle speed. Kept in the save.
@@ -100,9 +110,16 @@ the dead and stoned; the House restores MP before saving; the colours of the thi
 in mixed formations; the FOG of an enemy adds up.
 
 ## Saves
-A save of the original game is converted when it is continued: level, stats, spells and
-the gear in use stay, the other gear goes to the bag, the MP are estimated from the
-level, and the EXP are moved inside the level's range of the new table. Ultimate marks
-its saves with "FF1" and a format number at $60F0 (3: new item numbers; format 2, of builds
-1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the
-time played; $6324 and on ($A5 = inside of a map): the place and the maps on the way back.
+Three files. Save in the main menu asks for one, and asks again before replacing another game.
+Inns and tents save to the file in use; a new game without one takes the first empty file, and if
+there is none it is not saved there (the inn says so). A damaged file counts as empty.
+
+- $6400-$6BD2: 3 x 667 bytes: "U4", checksum, the used parts of $6000-$63FF (`lut_Kept`) and
+  the bestiary. `src/ult_files.asm`. The battle's own memory, which was there, is now $0400-$07FF
+  (the map's tiles are loaded again after a battle).
+- A save of the original game or of builds 1-4 (1 KB at $6400) becomes file 1. Original: level,
+  stats, spells and the gear in use stay, the other gear goes to the bag, the MP are estimated
+  from the level, and the EXP are moved inside the level's range of the new table.
+- Inside the game: "FF1" and a format number at $60F0 (3: new item numbers; 2, of builds
+  1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the time played; $6324 and
+  on ($A5 = inside of a map): the place and the maps on the way back.

@@ -87,7 +87,7 @@ end
 -- a savefile is loaded: title -> Continue -> overworld
 function T.continue()
   T.wait(120); T.press("start"); T.wait(60)
-  T.press("start") ; T.wait(200)
+  T.press("start"); T.wait(80); T.press("start"); T.wait(200)   -- Load Game, file 1
 end
 -- overworld shortcuts (standing still): the game's own transitions are triggered
 function T.battle(f) T.w(0x6A, f); T.w(0x45, 0x40) end      -- formation f (+$80: B)

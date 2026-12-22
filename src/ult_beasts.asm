@@ -1,0 +1,649 @@
+;;  FF1 Ultimate: the bestiary (in Config).  Called with FARJSR.
+
+.include "variables.inc"
+.include "macros.inc"
+.include "Constants.inc"
+.include "text.inc"
+
+.export U_Bestiary
+
+.import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error, MonsterName, ItemName, LoadMonsterCHR
+.import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_5Digit
+.import LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
+
+BANK_THIS = $14
+BEASTS    = 127                 ; (not Chaos: the game ends with him)
+
+bs_cur      = $0344             ; 0-126
+bs_x        = $0345
+bs_y        = $0346
+bs_n        = $0347
+bs_v        = $0348             ; 2
+bs_bits     = $034A
+bs_col      = $034B
+bs_i        = $034C
+bs_info     = u_list            ; 20 bytes of the monster, then two palettes
+
+.macro TEXTAT cx, cy, txt
+    LDA #<(txt)
+    STA text_ptr
+    LDA #>(txt)
+    STA text_ptr+1
+    LDX #cx
+    LDY #cy
+    JSR DrawAt
+.endmacro
+.macro BOXAT cx, cy, cw, ch
+    LDA #cx
+    STA box_x
+    LDA #cy
+    STA box_y
+    LDA #cw
+    STA box_wd
+    LDA #ch
+    STA box_ht
+    JSR DrawBoxHere
+.endmacro
+.macro NUMAT cx, cy, lo, hi     ; five digits
+    LDA lo
+    STA tmp
+    LDA hi
+    STA tmp+1
+    LDX #cx
+    LDY #cy
+    JSR DrawNum
+.endmacro
+
+.segment "BANK_14"
+
+DrawAt:
+    STX dest_x
+    STY dest_y
+    LDA #BANK_THIS
+    STA cur_bank
+    STA ret_bank
+    JMP DrawComplexString
+DrawStr:                        ; str_buf
+    LDA #<str_buf
+    STA text_ptr
+    LDA #>str_buf
+    STA text_ptr+1
+    JMP DrawAt
+DrawBoxHere:
+    LDA #BANK_THIS
+    STA cur_bank
+    JMP DrawBox
+DrawNum:
+    STX bs_x
+    STY bs_y
+    LDA #0
+    STA tmp+2
+    FARJSR PrintNumber_5Digit
+    LDX bs_x
+    LDY bs_y
+    JMP DrawAt
+
+;;  Z clear if monster X was defeated.  X kept
+Known:
+    TXA
+    LSR A
+    LSR A
+    LSR A
+    TAY
+    TXA
+    AND #7
+    STA tmp
+    LDA bestiary, Y
+    LDY tmp
+    AND lut_Bit, Y
+    RTS
+lut_Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+U_Bestiary:
+    LDA #0
+    STA bs_cur
+  List:
+    LDA #0
+    STA $2001
+    STA menustall
+    FARJSR ClearNT
+    BOXAT 1, 1, 30, 4
+    BOXAT 1, 5, 30, 18
+    BOXAT 1, 23, 30, 5
+    TEXTAT 3, 2, TxTitle
+    TEXTAT 3, 24, TxHelp
+    LDA #0                      ; how many
+    STA bs_n
+    LDX #0
+  : JSR Known
+    BEQ :+
+      INC bs_n
+  : INX
+    CPX #BEASTS
+    BNE :--
+    LDA bs_n
+    STA tmp
+    LDA #0
+    STA tmp+1
+    LDX #17
+    LDY #2
+    JSR DrawNum
+    TEXTAT 22, 2, TxOf
+    LDA bs_cur
+    AND #$F0
+    STA bs_i
+  @Line:
+    LDA bs_i
+    CMP #BEASTS
+    BCS @Lines
+    CLC                         ; the number
+    ADC #1
+    LDX #0
+    FARJSR U_Dec3
+    LDX #2
+  : LDA u_dig, X
+    STA str_buf, X
+    DEX
+    BPL :-
+    LDA #$FF
+    STA str_buf+3
+    LDX bs_i
+    JSR Known
+    BEQ @Unknown
+      TXA
+      JSR MonsterName
+      LDX #0
+    : LDA u_name, X
+      STA str_buf+4, X
+      INX
+      CPX #15
+      BNE :-
+      BEQ :++
+  @Unknown:
+      LDX #0
+    : LDA #$C2                  ; "-------"
+      STA str_buf+4, X
+      INX
+      CPX #7
+      BNE :-
+  : LDA #0
+    STA str_buf+4, X
+    LDA bs_i
+    AND #$0F
+    CLC
+    ADC #6
+    TAY
+    LDX #4
+    JSR DrawStr
+    INC bs_i
+    LDA bs_i
+    AND #$0F
+    BNE @Line
+  @Lines:
+    FARJSR TurnMenuScreenOn_ClearOAM
+    LDA #1
+    STA menustall
+    LDA #$0F
+    STA joy_prevdir
+  @Loop:
+    JSR ClearOAM
+    LDA bs_cur
+    AND #$0F
+    ASL A
+    ASL A
+    ASL A
+    ADC #6*8-4
+    STA spr_y
+    LDA #$10
+    STA spr_x
+    JSR DrawCursor
+    JSR Buttons
+    LDX joy_b
+    BNE @Back
+    LDX joy_a
+    BNE @Look
+    LDX bs_cur
+    LSR A
+    BCS @Right
+    LSR A
+    BCS @Left
+    LSR A
+    BCS @Down
+    LSR A
+    BCC @Loop
+      DEX
+      BPL @Set
+      LDX #BEASTS-1
+      BNE @Set
+  @Down:
+      INX
+      CPX #BEASTS
+      BNE @Set
+      LDX #0
+      BEQ @Set
+  @Right:
+      TXA
+      CLC
+      ADC #16
+      TAX
+      CMP #BEASTS
+      BCC @Set
+      LDX #0
+      BEQ @Set
+  @Left:
+      TXA
+      SEC
+      SBC #16
+      TAX
+      BCS @Set
+      LDX #BEASTS-1
+  @Set:
+    TXA
+    EOR bs_cur
+    AND #$F0
+    STX bs_cur
+    BEQ @Loop
+    JMP List                    ; another page
+  @Look:
+    FARJSR PlaySFX_MenuSel
+    LDX bs_cur
+    JSR Known
+    BNE :+
+      JSR PlaySFX_Error
+      JMP @Loop
+  : JMP Look
+  @Back:
+    FARJSR PlaySFX_MenuSel
+    LDA #0
+    STA $2001
+    STA joy_a
+    STA joy_b
+    FARJSR LoadMenuCHRPal       ; (the pictures were where the orbs are)
+    RTS
+
+;;  a frame; A = directions just pressed (held down: again and again)
+Buttons:
+    FARJSR MenuFrame
+    LDA joy
+    AND #$0F
+    CMP joy_prevdir
+    BNE @New
+      CMP #0
+      BEQ @Nothing
+      DEC bs_n
+      BNE @Nothing
+      LDX #5
+      BNE :+
+  @New:
+      LDX #24
+  : STX bs_n
+    STA joy_prevdir
+    CMP #0
+    BEQ @Nothing
+    PHA
+    FARJSR PlaySFX_MenuMove
+    PLA
+    RTS
+  @Nothing:
+    LDA #0
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  one monster: picture, numbers, weak and strong points, what it leaves
+
+Look:
+    LDA #0
+    STA $2001
+    STA menustall
+    FARJSR ClearNT
+    BOXAT 1, 1, 13, 14
+    BOXAT 14, 1, 17, 14
+    BOXAT 1, 15, 30, 14
+
+    LDX bs_cur                  ; numbers and palettes
+    LDA lut_Pic+$80, X
+    LDY lut_Pic+$100, X
+    FARJSR BeastInfo
+    LDX #7
+  : LDA bs_info+20, X
+    STA cur_pal+4, X
+    DEX
+    BPL :-
+    LDX bs_cur
+    LDA lut_Pic, X
+    AND #$0F
+    FARJSR LoadMonsterCHR
+    JSR DrawPicture
+
+    LDX bs_cur
+    TXA
+    JSR MonsterName
+    LDA #0                      ; (no blank on the frame)
+    STA u_name+15
+    LDA #<u_name
+    STA text_ptr
+    LDA #>u_name
+    STA text_ptr+1
+    LDX #15                     ; (15 letters just fit)
+    LDY #4
+    JSR DrawAt
+    TEXTAT 16, 7, TxTop
+    NUMAT 23, 7, bs_info+4, bs_info+5       ; HP
+    NUMAT 23, 9, bs_info+0, bs_info+1       ; EXP
+    NUMAT 23, 11, bs_info+2, bs_info+3      ; gil
+    TEXTAT 3, 16, TxLow
+    LDA #0
+    STA bs_v+1
+    NUMAT 10, 16, bs_info+$0C, bs_v+1       ; attack
+    NUMAT 25, 16, bs_info+$0B, bs_v+1       ; accuracy
+    NUMAT 10, 17, bs_info+$09, bs_v+1       ; defense
+    NUMAT 25, 17, bs_info+$08, bs_v+1       ; evasion
+    NUMAT 10, 18, bs_info+$0A, bs_v+1       ; hits
+    NUMAT 25, 18, bs_info+$11, bs_v+1       ; magic defense
+    LDA bs_info+$12
+    LDY #20
+    JSR DrawElements
+    LDA bs_info+$13
+    LDY #22
+    JSR DrawElements
+    LDX bs_cur                  ; what it leaves
+    FARJSR U_BeastDrop          ; A = item, Y = percent
+    CPY #0
+    BEQ @NoDrop
+      STY bs_n
+      JSR ItemName
+      LDX #14                   ; without the spaces at the end
+    : LDA u_name, X
+      CMP #$FF
+      BNE :+
+      DEX
+      BPL :-
+    : STX bs_i
+      INC bs_i
+    : LDA u_name, X
+      STA str_buf, X
+      DEX
+      BPL :-
+      LDA bs_n
+      LDX #0
+      FARJSR U_Dec3
+      LDX bs_i
+      LDA u_dig+1
+      STA str_buf, X
+      LDA u_dig+2
+      STA str_buf+1, X
+      LDA #$E0                  ; "%"
+      STA str_buf+2, X
+      LDA #0
+      STA str_buf+3, X
+      LDX #11
+      LDY #26
+      JSR DrawStr
+      JMP :+
+  @NoDrop:
+      TEXTAT 11, 26, TxNone
+  : FARJSR TurnMenuScreenOn_ClearOAM
+    LDA #1
+    STA menustall
+    LDA #$0F
+    STA joy_prevdir
+  @Loop:
+    JSR ClearOAM
+    JSR Buttons
+    LDX joy_b
+    BNE @Back
+    LDX joy_a
+    BNE @Next                   ; (A is like right)
+    LSR A
+    BCS @Next
+    LSR A
+    BCC @Loop
+  @Prev:
+      LDX bs_cur
+    : DEX
+      BPL :+
+        LDX #BEASTS-1
+    : JSR Known
+      BEQ :--
+      BNE @Show
+  @Next:
+      LDX bs_cur
+    : INX
+      CPX #BEASTS
+      BNE :+
+        LDX #0
+    : JSR Known
+      BEQ :--
+  @Show:
+    STX bs_cur
+    LDA #0
+    STA joy_a
+    JMP Look
+  @Back:
+    FARJSR PlaySFX_MenuSel
+    LDA #0
+    STA joy_b
+    JMP List
+
+;;  the elements of A, in up to two lines from row Y on, column 11
+DrawElements:
+    STA bs_bits
+    STY bs_y
+    LDA #0
+    STA bs_i                    ; element
+    STA bs_col                  ; letters in the line
+    LDX #0
+    LDA bs_bits
+    BNE @Element
+      LDX #<TxNone
+      STX text_ptr
+      LDX #>TxNone
+      STX text_ptr+1
+      LDX #11
+      JMP DrawAt
+  @Element:
+    LSR bs_bits
+    BCC @Next
+      LDY bs_i
+      LDA bs_col
+      CLC
+      ADC lut_ElemLen, Y
+      CMP #19
+      BCC :+
+        LDA #5                  ; the next line
+        STA str_buf, X
+        INX
+        LDA #0
+        STA bs_col
+    : LDA bs_col
+      CLC
+      ADC lut_ElemLen, Y
+      ADC #1
+      STA bs_col
+      LDA lut_ElemAt, Y
+      TAY
+    : LDA TxElements, Y
+      BEQ :+
+      STA str_buf, X
+      INX
+      INY
+      BNE :-
+    : LDA #$FF
+      STA str_buf, X
+      INX
+  @Next:
+    INC bs_i
+    LDA bs_i
+    CMP #8
+    BNE @Element
+    LDA #0
+    STA str_buf, X
+    LDX #11
+    LDY bs_y
+    JMP DrawStr
+
+;;  the picture in its box: 4x4 or 6x6 tiles, or 8x8 for a fiend.  Screen off
+DrawPicture:
+    LDA $2002
+    LDY #2                      ; the inside of the box black
+  @Row:
+    TYA
+    PHA
+    LDX #2
+    JSR SetPPU
+    LDX #11
+    LDA #0
+  : STA $2007
+    DEX
+    BNE :-
+    PLA
+    TAY
+    INY
+    CPY #14
+    BNE @Row
+
+    LDX bs_cur
+    LDA lut_Pic, X
+    AND #$40
+    BNE @Fiend
+    LDA #4                      ; small: tiles $12, $22. In the middle of 8x8 from (4,4) on
+    STA bs_n
+    LDA lut_Pic, X
+    AND #$20
+    BEQ :+
+      LDA #6                    ; large: $32, $56
+      STA bs_n
+  : LDY #$12
+    LDA lut_Pic, X
+    AND #$30
+    BEQ :+
+    LDY #$22
+    CMP #$10
+    BEQ :+
+    LDY #$32
+    CMP #$20
+    BEQ :+
+    LDY #$56
+  : STY bs_v
+    LDA #8
+    SEC
+    SBC bs_n
+    LSR A
+    ADC #4                      ; (C is clear)
+    STA bs_i
+    LDY #0
+  @Line:
+    STY bs_y
+    TYA
+    CLC
+    ADC bs_i
+    TAY
+    LDX bs_i
+    JSR SetPPU
+    LDX bs_n
+  : LDA bs_v
+    STA $2007
+    INC bs_v
+    DEX
+    BNE :-
+    LDY bs_y
+    INY
+    CPY bs_n
+    BNE @Line
+    LDA #$55                    ; all with the first palette
+    STA $0350
+    STA $0351
+    STA $0352
+    STA $0353
+    JMP @Attributes
+
+  @Fiend:
+    LDA lut_Pic, X
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #3
+    FARJSR FiendTiles           ; in bs_info+28
+    LDY #0
+    STY bs_y
+    STY bs_i
+  @FLine:
+    LDA bs_y
+    CLC
+    ADC #4
+    TAY
+    LDX #4
+    JSR SetPPU
+    LDX #8
+    LDY bs_i
+  : LDA bs_info+28, Y
+    STA $2007
+    INY
+    DEX
+    BNE :-
+    STY bs_i
+    INC bs_y
+    LDA bs_y
+    CMP #8
+    BNE @FLine
+
+  @Attributes:                  ; the picture starts at (4,4): four bytes of palettes
+    LDA $2002
+    LDA #$23
+    STA $2006
+    LDA #$C9
+    STA $2006
+    LDA $0350
+    STA $2007
+    LDA $0351
+    STA $2007
+    LDA #$23
+    STA $2006
+    LDA #$D1
+    STA $2006
+    LDA $0352
+    STA $2007
+    LDA $0353
+    STA $2007
+    RTS
+
+SetPPU:                         ; column X, row Y
+    TYA
+    LSR A
+    LSR A
+    LSR A
+    ORA #$20
+    STA $2006
+    TYA
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA tmp
+    TXA
+    ORA tmp
+    STA $2006
+    RTS
+
+lut_Pic: .incbin "gba/pictures.bin"     ; 3 planes of 128: page and kind of picture, two palettes
+
+TxTitle:    .byte "Bestiary", 5, "Defeated", 0
+TxOf:       .byte " of 127", 0
+TxHelp:     .byte "A: look   B: back", 5, "Left and right: 16 lines", 0
+TxTop:      .byte "HP", 1, "EXP", 1, "Gil", 0
+TxLow:      .byte "Attack        Accuracy", 5, "Defense       Evasion", 5, "Hits          Magic d.", 1
+            .byte "Weak", 5, 5, "Strong", 5, 5, 5, 5, "Leaves", 0
+TxNone:     .byte "--", 0
+TxElements:
+El0: .byte "Status", 0
+El1: .byte "Poison", 0
+El2: .byte "Time", 0
+El3: .byte "Death", 0
+El4: .byte "Fire", 0
+El5: .byte "Ice", 0
+El6: .byte "Bolt", 0
+El7: .byte "Earth", 0
+lut_ElemAt:  .byte El0-TxElements, El1-TxElements, El2-TxElements, El3-TxElements, El4-TxElements, El5-TxElements, El6-TxElements, El7-TxElements
+lut_ElemLen: .byte 6, 6, 4, 5, 4, 3, 4, 5

@@ -12,7 +12,7 @@ T.run(function()
   local part = os.getenv("PART") or "menus"
   if part == "menus" then
     T.press("start"); T.wait(80); shot("main")
-    T.press("a"); T.wait(80); shot("items"); T.press("a"); T.wait(60); shot("item_text"); T.press("b"); T.wait(80)
+    T.press("a"); T.wait(80); shot("items"); T.press("a"); T.wait(60); shot("item_text"); T.press("b"); T.wait(80); T.press("b"); T.wait(80)
     T.press("down"); T.press("a"); T.wait(20); T.press("right"); T.press("a"); T.wait(80); shot("magic"); T.press("b"); T.wait(80)
     T.press("down"); T.press("down"); T.press("a"); T.wait(20); T.press("a"); T.wait(150); T.press("a"); T.wait(120); shot("equip")
     T.press("b"); T.wait(120); T.press("b"); T.wait(80)
@@ -32,9 +32,9 @@ T.run(function()
     T.press("right"); T.wait(40); shot("amount"); T.press("a"); T.wait(150); shot("bought")
     T.press("b"); T.wait(80); T.press("b"); T.wait(200)
     T.w(0x45, 0x8E); T.wait(300); shot("cave")
-    T.press("start"); T.wait(80); T.press("up"); T.wait(10); T.press("a"); T.wait(60); shot("save"); T.press("a"); T.wait(300); shot("saved")
+    T.press("start"); T.wait(80); T.press("up"); T.wait(10); T.press("a"); T.wait(60); shot("save"); T.press("a"); T.wait(80); shot("file"); T.press("a"); T.wait(80); shot("saved")
     T.press("a"); T.wait(80); T.press("b"); T.wait(150); shot("cave")
-    emu.reset(); T.wait(200); shot("title"); T.press("start"); T.wait(80); T.press("start"); T.wait(300); shot("continued")
+    emu.reset(); T.wait(200); shot("title"); T.press("start"); T.wait(80); T.press("start"); T.wait(80); shot("load"); T.press("start"); T.wait(300); shot("continued")
   elseif part == "items" then               -- shop comparison, items, Equip in battle
     for i = 0, 42 do T.w(0x6036 + i, 3) end
     T.w(0x6061 + 38, 1); T.w(0x6061 + 40, 1); T.w(0x60A1 + 26, 1)
@@ -50,6 +50,17 @@ T.run(function()
     T.press("a"); T.wait(90); shot("equip"); T.press("a"); T.wait(90); shot("gear"); T.press("down"); T.wait(12); T.press("a"); T.wait(90); shot("changed")
     T.press("b"); T.wait(90); for i = 1, 8 do T.press("a"); T.wait(50) end
     for i = 1, 5 do T.wait(60); shot("round") end
+  elseif part == "beasts" then              -- key items, forgetting a spell, the bestiary
+    for i = 0, 15 do T.w(0x6E80 + i, 0xFF) end
+    T.press("start"); T.wait(80); T.press("a"); T.wait(80); shot("items"); T.press("select"); T.wait(80); shot("key_items"); T.press("b"); T.wait(80)
+    T.press("down"); T.wait(10); T.press("a"); T.wait(20); T.press("down"); T.wait(10); T.press("a"); T.wait(90); shot("magic")
+    T.press("select"); T.wait(60); shot("forget"); T.press("a"); T.wait(90); shot("forgotten"); T.press("b"); T.wait(80); T.press("b"); T.wait(80)
+    T.press("start"); T.wait(80); for _ = 1, 5 do T.press("down"); T.wait(10) end
+    T.press("a"); T.wait(80); T.press("up"); T.wait(10); T.press("a"); T.wait(80); shot("bestiary"); T.press("a"); T.wait(80)
+    for _, b in ipairs({0, 0x1B, 0x33, 0x55, 0x76, 0x77, 0x78, 0x79, 0x7D}) do
+      T.w(0x344, b == 0 and 126 or b - 1); T.press("right"); T.wait(60); shot("beast")
+    end
+    T.press("b"); T.wait(80); T.press("b"); T.wait(80); shot("config"); T.press("b"); T.wait(80); shot("menu"); T.press("b"); T.wait(150); shot("map")
   elseif part == "talk" then
     T.w(0x620B, T.r(0x620B) | 2)             -- (the party understands Lufenian: long texts)
     T.w(0x45, 0x88); T.wait(300); shot("town")

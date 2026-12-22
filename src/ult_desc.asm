@@ -13,9 +13,7 @@ U_DescPtr:
     PHA
     LDA #0
     STA text_ptr+1
-    LDA sh_item
-    SEC
-    SBC #I_POTION
+    LDA sh_item                 ; (from the key items on)
     ASL A
     ROL text_ptr+1
     CLC

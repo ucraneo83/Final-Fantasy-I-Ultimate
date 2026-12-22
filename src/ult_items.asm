@@ -7,10 +7,12 @@
 .include "text.inc"
 
 .export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
+.export U_BeastDrop
+.export U_TurnOrder, U_AutoNames, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
-.import AddMaxHP, AddMaxMP
+.import AddMaxHP, AddMaxMP, u_enemyagi, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
 
 .segment "BANK_10"
@@ -549,6 +551,19 @@ U_Drops:
     ORA btl_enemystats+en_gp, Y
     ORA btl_enemystats+en_gp+1, Y
     BEQ @Next
+    LDA bt_ids, X               ; defeated: for the bestiary
+    TAY
+    LSR A
+    LSR A
+    LSR A
+    TAX
+    TYA
+    AND #7
+    TAY
+    LDA @Bit, Y
+    ORA bestiary, X
+    STA bestiary, X
+    LDX u_idx
     LDA bt_ids, X
     ASL A
     TAY
@@ -576,7 +591,18 @@ U_Drops:
     INC u_idx
     LDA u_idx
     CMP #9
-    BNE @Monster
+    BEQ :+
+      JMP @Monster
+  : RTS
+  @Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+;;  U_BeastDrop: A = what monster X leaves, Y = the chance in percent (0 = nothing)
+U_BeastDrop:
+    TXA
+    ASL A
+    TAX
+    LDY u_drops+1, X
+    LDA u_drops, X
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -682,3 +708,157 @@ U_EqAfter:
         LDA #0
     : STA (btl_ib_charstat_ptr), Y
       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_TurnOrder: who acts first in a round (0x79D34): agility + 0-39, up to 255; the
+;;  highest first, the party before the monsters if they are equal.  Fills btl_turnorder
+
+SPEED = u_list                  ; 13: 0-3 the party, 4-12 the monsters; done ones are 0 in SPEED+16
+U_TurnOrder:
+    LDX #0
+  @Speed:
+    STX u_idx
+    LDA #40
+    LDX #0
+    JSR Roll
+    STA u_col
+    LDX u_idx
+    CPX #4
+    BCS @Monster
+      TXA
+      JSR CharIndex
+      CLC
+      LDA ch_agil, X
+      ADC ch_bonus+1, X
+      BPL :+
+        LDA #0
+    : CMP #100
+      BCC @Add
+      LDA #99
+      BCS @Add
+  @Monster:
+      LDA btl_enemyIDs-4, X
+      BPL :+
+        LDA #0                  ; (nobody: last)
+        BEQ @Set
+    : TAX
+      LDA u_enemyagi, X
+  @Add:
+    CLC
+    ADC u_col
+    BCC @Set
+      LDA #255
+  @Set:
+    LDX u_idx
+    STA SPEED, X
+    LDA #1
+    STA SPEED+16, X
+    INX
+    CPX #13
+    BNE @Speed
+
+    LDY #0
+  @Turn:
+    LDX #0
+    LDA #$FF
+    STA u_idx
+  @Find:
+    LDA SPEED+16, X
+    BEQ @Not
+    LDA u_idx
+    BMI @Take                   ; the first one that is left
+    LDA u_col
+    CMP SPEED, X
+    BCS @Not
+  @Take:
+      LDA SPEED, X
+      STA u_col
+      STX u_idx
+  @Not:
+    INX
+    CPX #13
+    BNE @Find
+    LDX u_idx
+    LDA #0
+    STA SPEED+16, X
+    TXA
+    CMP #4
+    BCS :+
+      ORA #$80
+      BNE :++
+  : SBC #4                      ; (C is set)
+  : STA btl_turnorder, Y
+    INY
+    CPY #13
+    BNE @Turn
+    RTS
+
+;;  U_AutoNames: four different names of the GBA's list for the party of the new game
+U_AutoNames:
+    LDA #0
+    STA u_col                   ; character * 16
+    LDA btl_rngstate            ; (once: added for every try, it could go round in a circle for ever)
+    CLC
+    ADC framecounter
+    STA btl_rngstate
+  @Char:
+    LDA #NNAMES
+    LDX #0
+    JSR Roll
+    ASL A
+    ASL A
+    TAX
+    LDY #0                      ; does an earlier one have it?
+  @Same:
+    CPY u_col
+    BEQ @New
+    LDA u_names, X
+    CMP ptygen_name, Y
+    BNE :+
+    LDA u_names+1, X
+    CMP ptygen_name+1, Y
+    BNE :+
+    LDA u_names+2, X
+    CMP ptygen_name+2, Y
+    BNE :+
+    LDA u_names+3, X
+    CMP ptygen_name+3, Y
+    BEQ @Char
+  : TYA
+    CLC
+    ADC #16
+    TAY
+    JMP @Same
+  @New:
+    LDA u_names, X
+    STA ptygen_name, Y
+    LDA u_names+1, X
+    STA ptygen_name+1, Y
+    LDA u_names+2, X
+    STA ptygen_name+2, Y
+    LDA u_names+3, X
+    STA ptygen_name+3, Y
+    TYA
+    CLC
+    ADC #16
+    STA u_col
+    CMP #64
+    BNE @Char
+    RTS
+
+;;  U_Forget: the spell at place X (of ch_spells) is gone; the others of its level move up
+U_Forget:
+    TXA
+    AND #3
+    TAY
+  @Move:
+    CPY #2
+    BCS @Last
+    LDA ch_spells+1, X
+    STA ch_spells, X
+    INX
+    INY
+    BNE @Move
+  @Last:
+    LDA #0
+    STA ch_spells, X
+    RTS

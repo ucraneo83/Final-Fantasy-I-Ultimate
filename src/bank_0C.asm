@@ -16,7 +16,7 @@ BANK_THIS = $0C
 
 .import FarJsr
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
-.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_DrawBattleList, U_BattleMagicList
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList
 
 .segment "BANK_0C"
 
@@ -674,7 +674,7 @@ BattleSubMenu_Magic:
 
   : SEC
     SBC #1                  ; 0-based
-    STA $6B7D
+    STA $077D
     PHA
     LDA btlcmd_curchar
     JSR CharIndexToX
@@ -685,7 +685,7 @@ BattleSubMenu_Magic:
     LDY btlcmd_curchar
     LDA #$01
     STA btl_charcmdconsumetype, Y   ; put 01 as consumable type (to indicate magic)
-    LDA $6B7D
+    LDA $077D
     STA btl_charcmdconsumeid, Y     ; and the spell as the consumable ID
     JSR GetPointerToMagicData
     STA $80                         ; $80,81 points to this spell's data
@@ -693,19 +693,19 @@ BattleSubMenu_Magic:
     
     LDY #$05
     LDA ($80), Y
-    STA $68B3                       ; put magic graphic at 68B3 (temp)
+    STA $04B3                       ; put magic graphic at 68B3 (temp)
     
     LDY #$06
     LDA ($80), Y
-    STA $68B4                       ; put magic palette at 68B4 (temp)
+    STA $04B4                       ; put magic palette at 68B4 (temp)
     
     LDA btlcmd_curchar
     ASL A
     TAY                             ; use 2*char as index for btlcmd_magicgfx
     
-    LDA $68B3
+    LDA $04B3
     STA btlcmd_magicgfx, Y          ; record magic graphic
-    LDA $68B4
+    LDA $04B4
     STA btlcmd_magicgfx+1, Y        ; and magic palette
     
     LDY #$03
@@ -714,7 +714,7 @@ BattleSubMenu_Magic:
     JSR PickTarget
     BCS :+
       LDA #$40                      ; command = 40 xx TT  (xx = spell, TT = target)
-      LDX $6B7D
+      LDX $077D
       JMP SetCharacterBattleCommand
   : JMP BattleSubMenu_Magic         ; B: redo magic submenu from the beginnning
 
@@ -786,7 +786,7 @@ BattleSubMenu_Item:
 
   : LDX u_cur
     LDA u_list, X
-    STA $6856             ; the item
+    STA $0456             ; the item
     CMP #TCITYPE_WEPSTART
     BCS @Gear
       FARJSR U_ItemAttack
@@ -796,7 +796,7 @@ BattleSubMenu_Item:
       TAX
       DEX                           ; DEX to make it 0-based
       TXA
-  : STA $6B7D                       ; the attack
+  : STA $077D                       ; the attack
     JSR GetPointerToMagicData
     STA $80
     STX $81
@@ -806,17 +806,17 @@ BattleSubMenu_Item:
     BCS BattleSubMenu_Item          ; B: back to the list
 
     LDX btlcmd_curchar
-    LDA $6856
+    LDA $0456
     CMP #TCITYPE_WEPSTART
     BCS :+
       STA btl_charcmdconsumeid, X
       LDA #$02                      ; 02 = an item that is used up
       STA btl_charcmdconsumetype, X
-      LDX $6B7D
+      LDX $077D
       LDA #$08
       JMP SetCharacterBattleCommand
   : STA btl_charcmditem, X          ; record it in command buffer as item being used
-    LDX $6B7D
+    LDX $077D
     LDA #$10
     JMP SetCharacterBattleCommand
 
@@ -880,11 +880,11 @@ GetPointerToMagicData:
     JSR MultiplyXA
     CLC
     ADC #<lut_MagicData     ; low byte
-    STA $68B3
+    STA $04B3
     TXA
     ADC #>lut_MagicData     ; high byte in X
     TAX
-    LDA $68B3               ; low byte in A
+    LDA $04B3               ; low byte in A
     RTS
     
     
@@ -907,7 +907,7 @@ EnterBattlePrepareSprites:
     
     LDA #$00
     STA btl_msgdraw_blockcount  ; clear the block count
-    STA $6AF8                   ; ??
+    STA $06F8                   ; ??
     STA btlattackspr_nodraw                   ; ??
     
     ;;  Prep all the character drawing stuff
@@ -1274,16 +1274,16 @@ DrawCharacter:
     
     INX                     ; X is the char ID.  INX for purposes of below loop.
     LDA #$01                ; This will effectively set temp ram to be 1<<X
-    STA $68B6               ; This seems incredibly stupid though, as this could more easily be accomplished
-    : ASL $68B6             ; with a LUT of:  01,02,04,08
+    STA $04B6               ; This seems incredibly stupid though, as this could more easily be accomplished
+    : ASL $04B6             ; with a LUT of:  01,02,04,08
       DEX
       BNE :-
-    LSR $68B6               ; <- at this point, $68B6 = 1<<characterID
+    LSR $04B6               ; <- at this point, $68B6 = 1<<characterID
     
     
     LDA btl_drawflagsA      ; See if the character is dead
     AND #$0F                ;   Not sure what 6AD1 actually holds, but low 4 bits seem to be a flag to indicate which
-    AND $68B6               ;   characters should be drawn lying on the ground
+    AND $04B6               ;   characters should be drawn lying on the ground
     BEQ @DrawNotDead            
     
     ;;;;;;;;;;;;;;;
@@ -1310,7 +1310,7 @@ DrawCharacter:
     ; Not dead, but see if they're stone
     LDA btl_drawflagsB  ; Again, not sure exactly what this holds, but low 4 bits seem to indicate
     AND #$0F            ;  which characters are stoned
-    AND $68B6
+    AND $04B6
     BEQ @DrawChar       ; if not stoned, just draw them
     
     ; otherwise, if they're stone
@@ -1547,7 +1547,7 @@ PrepAndGetBattleMainCommand:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 SelectPlayerTarget:
-    STA $6AF9                   ; backup the current character
+    STA $06F9                   ; backup the current character
     
     LDY #$10                    ; Set the cursor positions
     : LDA lut_PlayerTargetCursorPos-1, Y
@@ -1559,7 +1559,7 @@ SelectPlayerTarget:
     ; Dead characters need to be pushed left 8 pixels
     ; And the current character needs to be move left 16 pixels (because they've stepped forward)
     LDA #$08                    ; first, move dead characters left 8
-    STA $68B4                   ; $68B4 is temp to hold how much to push left
+    STA $04B4                   ; $68B4 is temp to hold how much to push left
     
     
     LDA btl_drawflagsA
@@ -1591,19 +1591,19 @@ SelectPlayerTarget:
     
   @PushCurChar:
     LDA #16                 ; current char gets pushed left 16 pixels
-    STA $68B4
-    LDA $6AF9               ; Get the current char from backup (why doesn't it just use btlcmd_curchar?)
+    STA $04B4
+    LDA $06F9               ; Get the current char from backup (why doesn't it just use btlcmd_curchar?)
     
   @PushLeft:
-    STA $68B3               ; increment the character index.  WHY?!?! This doesn't make any sense and
-    INC $68B3               ;   is a waste of code and time, and just complicates the below labels!
-    LDA $68B3               ;   This is so stupid!!!
+    STA $04B3               ; increment the character index.  WHY?!?! This doesn't make any sense and
+    INC $04B3               ;   is a waste of code and time, and just complicates the below labels!
+    LDA $04B3               ;   This is so stupid!!!
     
     ASL A                           ; *2 to use as index for the cursor positions.  Put in Y
     TAY
     LDA btlcurs_positions-2, Y      ; Get original X position (-2 because of the stupid INC above)
     SEC
-    SBC $68B4                       ; Subtract the 'push' amount
+    SBC $04B4                       ; Subtract the 'push' amount
     STA btlcurs_positions-2, Y      ; Store to this X position
     STA btlcurs_positions-2+8, Y    ;   and the mirrored X position
     
@@ -2088,14 +2088,14 @@ MenuSelection_2x4:
     LDA btlcurs_y           ; Get the cursor X,Y pixel position
     AND #$03                ; Main combat menu has 4 rows.  So take low 2 bits
     ASL A                   ;   *2  (2 bytes per entry in btlcurs_positions)
-    STA $68B4               ; store in tmp mem
+    STA $04B4               ; store in tmp mem
     LDA btlcurs_x
     AND #$01                ; only 2 columns (Fight/Run), so mask low bit
     ASL A                   ;   *8
     ASL A
     ASL A
     CLC
-    ADC $68B4               ; add with tmp mem
+    ADC $04B4               ; add with tmp mem
     
     TAY                     ; use as index for position lut to get the sprite position
     LDA btlcurs_positions, Y
@@ -2209,20 +2209,20 @@ SetNaturalPose:
     
 @CheckHP:                       ; if they don't have poison/stun/sleep, we need to check their HP
     LDA ch_maxhp, Y     ; move max HP to $68B3,4
-    STA $68B3
+    STA $04B3
     LDA ch_maxhp+1, Y
-    STA $68B4
+    STA $04B4
     
-    LSR $68B4           ; divide it by 4 (25% of max HP)
-    ROR $68B3
-    LSR $68B4
-    ROR $68B3
+    LSR $04B4           ; divide it by 4 (25% of max HP)
+    ROR $04B3
+    LSR $04B4
+    ROR $04B3
     
     LDA ch_curhp+1, Y   ; if the high byte of their HP is nonzero, they have over 256, which is
     BNE @DoStanding     ;   definitely more than 25% max, so DoStanding
     
     LDA ch_curhp, Y     ; otherwise, compare low byte of HP to low byte of 25%
-    CMP $68B3
+    CMP $04B3
     BCC @DoCrouching    ; if cur HP is less, they are crouching
                         ; otherwise, they're standing
 @DoStanding:            
@@ -2255,7 +2255,7 @@ CharWalkAnimationRight:
     PHA         ; push char index
     LDA #2      ; positive directional value = move right
     
-:   STA $68AB       ; 68AB = walk direction
+:   STA $04AB       ; 68AB = walk direction
     PLA
     STA btl_animatingchar
     JSR CharacterWalkAnimation
@@ -2287,7 +2287,7 @@ CharWalkAnimationRight:
 
 CharacterWalkAnimation:
     LDA #$08
-    STA $6AA8                   ; loop down counter -- looping 8 times for 16 total frames
+    STA $06A8                   ; loop down counter -- looping 8 times for 16 total frames
     
   @Loop:
       LDA btl_animatingchar     ; get the character index
@@ -2295,19 +2295,19 @@ CharacterWalkAnimation:
       ASL A
       TAX                       ; index for btl_chardraw buffer
       
-      LDA $6AA8
+      LDA $06A8
       AND #$02                  ; toggle animation pose every 4 frames
       ASL A                     ; switch between pose '0' (stand) and pose '4' (walk)
       STA btl_chardraw_pose, X
       
       LDA btl_chardraw_x, X     ; add the directional value to the X position
       CLC
-      ADC $68AB
+      ADC $04AB
       STA btl_chardraw_x, X
       
       JSR UpdateSprites_TwoFrames   ; update sprites, do 2 frames of animation
       
-      DEC $6AA8
+      DEC $06A8
       BNE @Loop                 ; keep looping
     RTS
     
@@ -2326,9 +2326,9 @@ PlayFanfareAndCheer:
     STA btl_followupmusic
     
     LDA #$40                    ; loop counter
-    STA $6AA8
+    STA $06A8
   @Loop:
-      LDA $6AA8
+      LDA $06A8
       AND #(CHARPOSE_CHEER >> 1)    ; alternate between CHEER/STAND poses every 8 loop iterations
       ASL A
       STA btl_chardraw_pose+$0
@@ -2338,7 +2338,7 @@ PlayFanfareAndCheer:
       
       JSR UpdateSprites_TwoFrames   ; draw!
       
-      DEC $6AA8
+      DEC $06A8
       BNE @Loop
       
     JSR SetAllNaturalPose           ; afterwards, give everyone their natural pose
@@ -2364,18 +2364,18 @@ WalkForwardAndStrike:
     STY btlattackspr_wepmag     ; Y = 0,1 to choose between weapon/magic
     
     LDA #<-2
-    STA $68AB                   ; walk the character to the left
+    STA $04AB                   ; walk the character to the left
     JSR CharacterWalkAnimation
     
     LDA #$08                    ; 6AA8 is the loop counter (loop 8 times), alternates between 
-    STA $6AA8                   ;   animation frames every 2 iterations.
+    STA $06A8                   ;   animation frames every 2 iterations.
     
   @DoAttackAnimationLoop:
     LDA btl_drawflagsA                  ; set the "draw weapon" draw flag
     ORA #$20                            ;  note:  for magic, this is changed in PrepAttackSprite call below
     STA btl_drawflagsA
     
-    LDA $6AA8
+    LDA $06A8
     AND #$02                            ; every other frame...
     BEQ @BFrame
         JSR PrepAttackSprite_AFrame     ; alternate between AFrame of animation
@@ -2385,7 +2385,7 @@ WalkForwardAndStrike:
         
     : JSR UpdateSprites_TwoFrames       ; redraw sprites on screen, do 2 frames.
     
-      DEC $6AA8
+      DEC $06A8
       BNE @DoAttackAnimationLoop        ; loop until counter expires
     
     
@@ -2402,7 +2402,7 @@ WalkForwardAndStrike:
     JSR UpdateSprites_TwoFrames         ; then update sprites and do 2 frames.
     
     LDA #2
-    STA $68AB
+    STA $04AB
     JSR CharacterWalkAnimation          ; Do the animation to walk the character back to the right
     
     LDA btl_animatingchar
@@ -2827,7 +2827,7 @@ DrawBattleMessageCombatBox:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 PrepareAndDrawSimpleCombatBox:
-    STY $68B1                   ; backup Y (control code)
+    STY $04B1                   ; backup Y (control code)
     PHA                         ; backup A
     
     ASL A                       ; get pointer to this combat box's unformatted buffer
@@ -2838,7 +2838,7 @@ PrepareAndDrawSimpleCombatBox:
     STA $89                     ; put in $88,89
     
     LDY #$00
-    LDA $68B1                   ; get the control code
+    LDA $04B1                   ; get the control code
     STA ($88), Y                ; write it to pos 0
     INY
     TXA
@@ -2896,10 +2896,10 @@ RespondDelay_ClearCombatBoxes:
 
 RespondDelay:
     LDA btl_responddelay        ; get the delay
-    STA $6AD0                   ; stuff it in temp ram as loop counter
+    STA $06D0                   ; stuff it in temp ram as loop counter
     : JSR WaitForVBlank_L       ; wait that many frames
       JSR BattleUpdateAudio     ; updating audio each frame
-      DEC $6AD0
+      DEC $06D0
       BNE :-
     RTS
     
@@ -2926,25 +2926,25 @@ lut_CharacterOAMOffset:
 FlashCharacterSprite:
     TAY
     LDA lut_CharacterOAMOffset, Y   ; get character's OAM offset
-    STA $6AAA                       ; back it up
+    STA $06AA                       ; back it up
     
     TAX                 ; X = OAM offset as source index
     LDY #$00            ; Y = loop counter and dest index 
     : LDA oam, X
-      STA $6AAC, Y      ; copy all this character's sprite data to temp mem buffer
+      STA $06AC, Y      ; copy all this character's sprite data to temp mem buffer
       INX
       INY
       CPY #6*4          ; 6 sprites * 4 bytes per sprite
       BNE :-
       
     LDA #$10
-    STA $6BAD           ; Main Loop counter
+    STA $07AD           ; Main Loop counter
     
   @MainLoop:
-    LDX $6AAA           ; X = OAM offset
+    LDX $06AA           ; X = OAM offset
     LDY #$00            ; Y = inner loop counter
     
-    LDA $6BAD
+    LDA $07AD
     AND #$02            ; every 2 iterations of main loop, toggle character's visibility
     BEQ @ShowSpriteLoop
     
@@ -2958,7 +2958,7 @@ FlashCharacterSprite:
     BEQ @NextIteration  ; (always branches)
   
   @ShowSpriteLoop:
-      LDA $6AAC, Y      ; show sprite by restoring original sprite data
+      LDA $06AC, Y      ; show sprite by restoring original sprite data
       STA oam, X
       INX
       INY
@@ -2967,7 +2967,7 @@ FlashCharacterSprite:
   
   @NextIteration:
     JSR BattleFrame     ; Do a frame and update sprites
-    DEC $6BAD
+    DEC $07AD
     BNE @MainLoop       ; Keep looping until main counter expires
     
     RTS
@@ -3024,52 +3024,12 @@ lut_InitialTurnOrder:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DoBattleRound:
-    LDY #$0D                        ; initialize turn order buffer
-    : LDA lut_InitialTurnOrder-1, Y ;  by just copying values from a lut
-      STA btl_turnorder-1, Y
-      DEY
-      BNE :-
-    ; at this point, Y=0
-    
-    STY btl_combatboxcount          ; clear the battle box counter
-    STY btl_result                  ; Zero the battle result to indicate we should keep looping)
-    
-    
-    ; Shuffle the turn order.  This is done by looping 16 times, each time
-    ;  it will pick 2 random entries in the turn order table and swap them.
-    ;
-    ; Note that this is suboptimal, since it's more likely for an entry to
-    ; remain unmoved than a typical iterative swap method.  So the heroes get
-    ; a little screwed here, since they have a higher chance of remaining at
-    ; the end of the turn order list
-    ;
-    ; You could argue that this is BUGGED.  The fix would be to rewrite this
-    ; loop to do a traditional iterative shuffle algorithm.
-    
-    LDA #$10 + 1
-    STA btl_curturn             ; temp loop counter (loop 16 times.  +1 because it's 1-based)
-  @ShuffleTurnOrderLoop:
-    LDA #$00
-    LDX #$0C
-    JSR RandAX                  ; pick two random indexes
-    PHA
-    LDA #$00
-    LDX #$0C
-    JSR RandAX
-    TAY                         ; one in Y
-    PLA
-    TAX                         ; one in X
-    
-    LDA btl_turnorder, Y        ; swap those entries in the turn order
-    PHA
-    LDA btl_turnorder, X
-    STA btl_turnorder, Y
-    PLA
-    STA btl_turnorder, X
-    
-    DEC btl_curturn             ; keep looping until counter expires
-    BNE @ShuffleTurnOrderLoop
-    
+    LDA #0
+    STA btl_combatboxcount          ; clear the battle box counter
+    STA btl_result                  ; Zero the battle result to indicate we should keep looping)
+    STA btl_curturn
+    FARJSR U_TurnOrder              ; Ultimate: the order of Dawn of Souls (agility)
+
     ; at this point, btl_curturn = 0
   @PerformBattleTurnLoop:
     LDY btl_curturn
@@ -3204,7 +3164,7 @@ CheckForBattleEnd:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ApplyRegenToAllEnemies:         ; 1/20 of the maximum HP, as in Dawn of Souls
-         @id = $6BAD        ; local - enemy slot
+         @id = $07AD        ; local - enemy slot
          @ram = $88         ; local - pointer to enemy RAM stats
          @rom = $8A         ; local - pointer to enemy ROM stats
 
@@ -4230,7 +4190,7 @@ DoPhysicalAttack:
     
     LDA #AIL_DEAD                       ; otherwise (HP == 0)
     STA btl_defender_ailments           ; add the 'Dead' ailment
-    LDA $6887
+    LDA $0487
     BEQ :+                              ; if this is a player
       LDA #BTLMSG_SLAIN                 ;  print "Slain" battle message
       BNE @DeathMsg
@@ -4419,22 +4379,22 @@ YXDivideA:
 
 FormatHPForText:
     LDA #$FF
-    STA $6856           ; start with a space
+    STA $0456           ; start with a space
     
     LDA #100
     JSR YXDivideA       ; get the 100s digit
     ORA #$80            ; convert to tile
-    STA $6858           ; print 100s digit
+    STA $0458           ; print 100s digit
     
     LDY #$00
     LDA #10
     JSR YXDivideA       ; divide to get 10s and 1s
     
     ORA #$80
-    STA $685A           ; print 10s
+    STA $045A           ; print 10s
     TXA
     ORA #$80
-    STA $685C           ; 1s
+    STA $045C           ; 1s
     
     RTS
     
@@ -4459,10 +4419,10 @@ DrawCharacterStatus:
     JSR UpdateSprites_BattleFrame
     
     LDA #$00
-    STA $685E                           ; temp var for character index/loop counter
+    STA $045E                           ; temp var for character index/loop counter
     
 @CharacterLoop:
-    LDA $685E
+    LDA $045E
     JSR PrepCharStatPointers
     LDY #ch_ailments - ch_stats
     LDA (btl_ob_charstat_ptr), Y        ; get OB ailments (why not IB?)
@@ -4476,18 +4436,18 @@ DrawCharacterStatus:
   : TYA                 ; code reaches here with Y=bitnumber of first ailment (0=death, 1=stone, 2=poison, etc)
     CLC                 ; Add $41 to that ailment to convert it to a "battle message" text index (see FormatBattleString)
     ADC #$41            
-    STA $6B60           ; ailment index @ 6B60
+    STA $0760           ; ailment index @ 6B60
     
-    LDA $685E           ; get 4+character index, which is the FormatBattleString character code for
+    LDA $045E           ; get 4+character index, which is the FormatBattleString character code for
     CLC                 ; printing the character's name
     ADC #$04
-    STA $6B5E           ; name code @ $6B5E
+    STA $075E           ; name code @ $6B5E
     
     LDA #$0F            ; $0F is the "print battle message" code
-    STA $6B5F           ; @ $6B5F, with the actual battle message index (our ailment index) @ 6B60
+    STA $075F           ; @ $6B5F, with the actual battle message index (our ailment index) @ 6B60
     
     LDA #$00            ; null terminate
-    STA $6B61           ; At this point, $6B5E contains a string that will be formatted to "<name><ailment>" -- or "<name>HP" if
+    STA $0761           ; At this point, $6B5E contains a string that will be formatted to "<name><ailment>" -- or "<name>HP" if
                         ;   the character has no ailments.
     
     LDY #ch_curhp - ch_stats        ; Get OB HP stats (why OB?  Why not IB?  wtf?)
@@ -4499,12 +4459,12 @@ DrawCharacterStatus:
     JSR FormatHPForText             ; prints HP string to $6856 (interleaved).  This is done here instead of
                                     ;   below by the actual HP printing so as not to burn valuable VBlank time.
     
-    LDX #<$6B5E                 ; YX = pointer to our "<name><ailment>" string to be formatted
-    LDY #>$6B5E
+    LDX #<$075E                 ; YX = pointer to our "<name><ailment>" string to be formatted
+    LDY #>$075E
     JSR FormatBattleString_L    ; format it (printed to btl_stringoutputbuf).  Note again that
                                 ;  FormatBattleString creates an interleaved string.
     
-    LDA $685E                   ; use a LUT to get the target PPU address at which to draw this
+    LDA $045E                   ; use a LUT to get the target PPU address at which to draw this
     ASL A                       ;   character's status
     TAY
     LDA lut_CharStatusPPUAddr, Y
@@ -4527,7 +4487,7 @@ DrawCharacterStatus:
     
     ; Interleaved HP string is stored at $6856
     LDY #$08
-    : LDA $6856-1, Y                ; copy 8 bytes of that HP string to
+    : LDA $0456-1, Y                ; copy 8 bytes of that HP string to
       STA btl_stringoutputbuf-1, Y  ; the string output buffer
       DEY                           ;  (-1 because Y is 1-based)
       BNE :-
@@ -4552,8 +4512,8 @@ DrawCharacterStatus:
     JSR BattleUpdatePPU                 ; reset scroll
     JSR BattleUpdateAudio               ; update audio for the frame we just waited for
     
-    INC $685E                   ; inc char index/loop counter
-    LDA $685E
+    INC $045E                   ; inc char index/loop counter
+    LDA $045E
     CMP #$04
     BEQ :+
       JMP @CharacterLoop        ; loop for all 4 characters
@@ -4745,7 +4705,7 @@ BattleFadeIn:
     LDA #>oam
     STA $4014                   ; Do DMA (clearing actual PPU OAM)
     LDA #$04
-    STA $68B4                   ; loop downcounter.  Looping 4 times -- once for each shade
+    STA $04B4                   ; loop downcounter.  Looping 4 times -- once for each shade
     JSR BattleUpdateAudio       ; since we just did a frame, keep audio updated
     
     ; This fades in by using the fadeout routine.  Basically it will reset the palette each iteration
@@ -4756,13 +4716,13 @@ BattleFadeIn:
   @Loop:
       JSR ResetUsePalette       ; reset palette
       
-      LDX $68B4
+      LDX $04B4
       : JSR FadeOutOneShade     ; fade out X shades, where X is our loop down-counter
         DEX
         BNE :-
         
       JSR Do3Frames_UpdatePalette   ; draw palette (and turn on PPU)
-      DEC $68B4
+      DEC $04B4
       BNE @Loop                 ; loop until down-counter exhausted
       
     JSR ResetUsePalette         ; Reset to fully-faded in palette
@@ -4780,11 +4740,11 @@ BattleFadeIn:
 BattleFadeOut:
     JSR ResetUsePalette ; reset usepalette
     LDA #$04
-    STA $68B4           ; Loop down counter (loop 4 shades, enough to make solid black)
+    STA $04B4           ; Loop down counter (loop 4 shades, enough to make solid black)
   @Loop:
       JSR FadeOutOneShade           ; fade out one shade
       JSR Do3Frames_UpdatePalette   ; draw it
-      DEC $68B4
+      DEC $04B4
       BNE @Loop                     ; repeat 4 times
     RTS
 
@@ -4807,10 +4767,10 @@ FadeOutOneShade:
         BNE @SetColor
     : SEC                   ; otherwise, subtract $10 to take it down a shade
       SBC #$10
-      STA $68B3             ; save new brightness to temp ram
+      STA $04B3             ; save new brightness to temp ram
       LDA btl_palettes, Y   ; get the original color
       AND #$CF              ; remove brightness
-      ORA $68B3             ; apply new brightness
+      ORA $04B3             ; apply new brightness
       
     @SetColor:
       STA btl_usepalette, Y ; write new color to usepalette
@@ -5393,23 +5353,23 @@ DoDivision:
     TXA                     ; backup X
     PHA
     LDA #$00                ; clear temp ram (to hold remainder)
-    STA $68B3
+    STA $04B3
     
     LDX #16                 ; loop 16 times (each bit in HiLo)
     ROL btltmp_divLo
     ROL btltmp_divHi        ; left shift 1 bit out
   @Loop:
-      ROL $68B3             ; roll the bit into remainder
-      LDA $68B3
+      ROL $04B3             ; roll the bit into remainder
+      LDA $04B3
       CMP btltmp_divV       ; see if it's >= divisor
       BCC :+
         SBC btltmp_divV     ; if yes, subtract divisor
-        STA $68B3
+        STA $04B3
     : ROL btltmp_divLo      ; if subtracted, roll 1 into low bit, otherwise, roll 0
       ROL btltmp_divHi      ;   this ultimately will perform the division
       DEX
       BNE @Loop             ; loop for all 16 bits
-    LDA $68B3
+    LDA $04B3
     STA btltmp_divV         ; store remainder
     
     PLA                     ; restory X
@@ -5431,22 +5391,22 @@ DoDivision:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 RandAX:
-    STA $68AF       ; 68AF is the 'lo' value
+    STA $04AF       ; 68AF is the 'lo' value
     INX
-    STX $68B0       ; 68B0 is hi+1.  But this STX is totally unnecessary because this value is never used
+    STX $04B0       ; 68B0 is hi+1.  But this STX is totally unnecessary because this value is never used
     
     TXA
     SEC
-    SBC $68AF       ; subtract to get the range.
-    STA $68B6       ; 68B6 = range
+    SBC $04AF       ; subtract to get the range.
+    STA $04B6       ; 68B6 = range
     
     JSR BattleRNG_L
-    LDX $68B6
+    LDX $04B6
     JSR MultiplyXA  ; random()*range
     
     TXA             ; drop the low 8 bits, put high 8 bits in A  (effectively:  divide by 256)
     CLC
-    ADC $68AF       ; + lo
+    ADC $04AF       ; + lo
     
     RTS
     
@@ -5468,24 +5428,24 @@ MathBuf_Add16:
     LDA btl_mathbuf, Y
     CLC
     ADC btl_mathbuf, X
-    STA $6BCF               ; add low bytes together
+    STA $07CF               ; add low bytes together
     
     LDA btl_mathbuf+1, Y
     ADC btl_mathbuf+1, X
-    STA $6BD0               ; and high bytes
+    STA $07D0               ; and high bytes
     
     BCC :+                  ; if there was high-byte carry
       LDA #$FF              ; cap at $FFFF
-      STA $6BCF
-      STA $6BD0
+      STA $07CF
+      STA $07D0
       
   : PLA                     ; restore target index
     ASL A                   ; *2 to use as index
     TAX
     
-    LDA $6BCF               ; move sum to target slot in math buffer
+    LDA $07CF               ; move sum to target slot in math buffer
     STA btl_mathbuf, X
-    LDA $6BD0
+    LDA $07D0
     STA btl_mathbuf+1, X
     
     RTS
@@ -5510,23 +5470,23 @@ MathBuf_Sub16:
     LDA btl_mathbuf, X
     SEC
     SBC btl_mathbuf, Y
-    STA $6BCF
+    STA $07CF
     
     LDA btl_mathbuf+1, X
     SBC btl_mathbuf+1, Y
-    STA $6BD0
+    STA $07D0
     
     BCS :+
       LDA #$00
-      STA $6BCF
-      STA $6BD0
+      STA $07CF
+      STA $07D0
       
   : PLA
     ASL A
     TAX
-    LDA $6BCF
+    LDA $07CF
     STA btl_mathbuf, X
-    LDA $6BD0
+    LDA $07D0
     STA btl_mathbuf+1, X
     RTS
     
@@ -5542,14 +5502,14 @@ MathBuf_Sub16:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 MathBuf_Add:
-    STA $6BCF       ; backup index
+    STA $07CF       ; backup index
     PHA             ; backup A,X,Y
     TXA
     PHA
     TYA
     PHA
     
-    LDA $6BCF       ; index value * 2 to use as index
+    LDA $07CF       ; index value * 2 to use as index
     ASL A
     TAY
     
@@ -5584,19 +5544,19 @@ MathBuf_Add:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 MathBuf_Sub:
-    STA $6BCF           ; routine is identical to MathBuf_Add, only it subtracts
+    STA $07CF           ; routine is identical to MathBuf_Add, only it subtracts
     PHA                 ;   instead.  Spare comments.
     TXA
     PHA
     TYA
     PHA
-    LDA $6BCF
+    LDA $07CF
     ASL A
     TAY
-    STX $6BCF
+    STX $07CF
     SEC
     LDA btl_mathbuf, Y
-    SBC $6BCF
+    SBC $07CF
     STA btl_mathbuf, Y
     LDA btl_mathbuf+1, Y
     SBC #$00
@@ -5628,7 +5588,7 @@ MathBuf_NZ:
     LDA btl_mathbuf+1, Y    ; get high byte of value
     BNE @Exit               ; if nonzero, just use it as our NZ settings and exit
     
-      LDA $6856, Y          ; if zero, get the low byte, to use its Z flag setting
+      LDA $0456, Y          ; if zero, get the low byte, to use its Z flag setting
       PHP
       PLA                   ; move status flags to A
       AND #$7F              ; clear the N flag (value is not negative if high byte was zero)
@@ -5687,17 +5647,17 @@ DoubleXAndY:
 LoadEnemyStats:
     LDA btl_enemycount      ; useless, as this is immediately discarded
     LDA #$09
-    STA $6BD1               ; loop down-counter
+    STA $07D1               ; loop down-counter
     LDA #$00
-    STA $6BD2               ; loop up-counter / enemy index
+    STA $07D2               ; loop up-counter / enemy index
     
   @EnemyLoop:
-    LDA $6BD2               ; Put a pointer to the current enemy's stat RAM
+    LDA $07D2               ; Put a pointer to the current enemy's stat RAM
     JSR GetEnemyStatPtr     ;    in btltmp+A
     STA btltmp+$A
     STX btltmp+$B
     
-    LDX $6BD2               ; Check to see if this enemy even exists
+    LDX $07D2               ; Check to see if this enemy even exists
     JSR DoesEnemyXExist
     BNE :+
       JMP @NextEnemy        ; if it doesn't, skip ahead...
@@ -5785,12 +5745,12 @@ LoadEnemyStats:
     STA (btltmp+$A), Y
     
     
-    LDX $6BD2               ; get the enemy ID
+    LDX $07D2               ; get the enemy ID
     LDA btl_enemyIDs, X
     LDY #en_enemyid
     STA (btltmp+$A), Y          ; put it in slot 'btlen_enemyid'
     FARJSR U_EnemyInit          ; intelligence and luck
-    LDX $6BD2
+    LDX $07D2
     LDY #ENROMSTAT_ELEMRESIST
     LDA (btltmp+$C), Y
     STA u_enres, X
@@ -5799,8 +5759,8 @@ LoadEnemyStats:
     STA u_enhit, X
     
   @NextEnemy:
-    INC $6BD2           ; inc up-counter to look at next enemy
-    DEC $6BD1           ; dec down-counter
+    INC $07D2           ; inc up-counter to look at next enemy
+    DEC $07D1           ; dec down-counter
     BEQ :+
       JMP @EnemyLoop    ; loop until all 9 enemies processed
   : JMP BattleUpdatePPU
@@ -6076,7 +6036,7 @@ DrawDamageCombatBox:
 
 ShowAltBattleMessage:
     PHA                     ; backup AXY
-    STA $6BCF               ; (also, store the alt message ID in temp mem)
+    STA $07CF               ; (also, store the alt message ID in temp mem)
     TXA
     PHA
     TYA
@@ -6085,7 +6045,7 @@ ShowAltBattleMessage:
     LDA #$0F                ; 0F is the control code for printing battle messages
     STA btltmp_altmsgbuffer ;  write it to a string buffer
     
-    LDX $6BCF               ; Get the alt message ID in X
+    LDX $07CF               ; Get the alt message ID in X
     LDA @AltMessageLut, X   ; run it through a LUT to get the ACTUAL ID.
     
         ; One message in particular isn't applied to player targets
@@ -6415,11 +6375,11 @@ ShowAltBattleMessage_ClearAllBoxes:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EnemyAi_ShouldPerformAction:
-    STA $6BCF       ; store rate
+    STA $07CF       ; store rate
     LDA #$00
     LDX #$80
     JSR RandAX      ; rand[ 0, 128 ]
-    CMP $6BCF       ; C clear if rand is less than rate (action should be performed)
+    CMP $07CF       ; C clear if rand is less than rate (action should be performed)
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -6550,13 +6510,13 @@ GetRandomPlayerTarget:
       JSR BattleRNG_L       ; get a random number
       CMP #$20
       BCS :+
-        INC $6BCF           ; inc target if < $20
+        INC $07CF           ; inc target if < $20
     : CMP #$40
       BCS :+
-        INC $6BCF           ; inc target if < $40
+        INC $07CF           ; inc target if < $40
     : CMP #$80
       BCS :+
-        INC $6BCF           ; inc target if < $80
+        INC $07CF           ; inc target if < $80
         
       ; The end result here, is:
       ;  4/8 chance of target=0   (rand is [80,FF])
@@ -6568,7 +6528,7 @@ GetRandomPlayerTarget:
       ORA btl_drawflagsB        ; OR with 'stone' flags
       
       ASL A                 ; left shift 1 because below loop is 1-based
-      LDX $6BCF             ; get target
+      LDX $07CF             ; get target
       INX                   ; make target 1 based
       : LSR A
         DEX
@@ -6727,7 +6687,7 @@ Player_DoMagicEffect:
     AND #$03
     ORA #$80
     STA btl_attacker            ; make sure high bit is set, and record them as an attacker
-    STA $6BD1                   ; ???  This value seems to never be used.
+    STA $07D1                   ; ???  This value seems to never be used.
     STX btl_defender            ; X contains the defender, record them as well
     
     LDA #$00
@@ -6850,10 +6810,10 @@ Battle_PlMag_TargetAllPlayers:
     STA btl_attacker_alt            ; set the stupid alt attacker val
     
     LDA #$00
-    STA $6BCE                       ; loop counter (loop through all 4 players)
+    STA $07CE                       ; loop counter (loop through all 4 players)
     
 @Loop:
-    LDA $6BCE                           ; use loop counter as player index
+    LDA $07CE                           ; use loop counter as player index
     ORA #$80                            ; set high bit to indicate it is a player target
     STA btl_defender                    ; set as defender
     
@@ -6869,8 +6829,8 @@ Battle_PlMag_TargetAllPlayers:
     JSR RespondDelay_UndrawAllBut2Boxes ; undraw all but the Attacker/Attack boxes
     JSR DrawCharacterStatus             ; update player status' (redraw their HP and stuff)
     
-    INC $6BCE                           ; loop through all 4 players.
-    LDA $6BCE
+    INC $07CE                           ; loop through all 4 players.
+    LDA $07CE
     CMP #$04
     BNE @Loop
     
@@ -6905,22 +6865,22 @@ Battle_PlMag_TargetOneEnemy:
 
 Battle_PlMag_TargetAllEnemies:
     LDA #$00
-    STA $6BCE                       ; loop counter (loop through 9 enemy slots)
+    STA $07CE                       ; loop counter (loop through 9 enemy slots)
     
   @Loop:
-    LDY $6BCE
+    LDY $07CE
     LDA btl_enemyIDs, Y             ; get the ID of this enemy slot
     CMP #$FF                        ;  if FF, the enemy does not exist, so skip it
     BEQ @Next
-      LDA $6BCE                             ; otherwise, if not FF, it's a valid target.
+      LDA $07CE                             ; otherwise, if not FF, it's a valid target.
       STA btl_defender                      ; make it the defender
       JSR DrawCombatBox_Defender            ; draw the Defender box
       JSR Battle_CastMagicOnEnemy           ; do the actual spell
       JSR RespondDelay_UndrawAllBut2Boxes   ; undraw all but attacker and attack boxes
       
   @Next:
-    INC $6BCE
-    LDA $6BCE           ; Keep looping until all 9 slots targetted
+    INC $07CE
+    LDA $07CE           ; Keep looping until all 9 slots targetted
     CMP #$09
     BNE @Loop
     
@@ -7101,16 +7061,16 @@ Battle_CastMagicOnRandEnemy:
 
 Battle_CastMagicOnAllEnemies:
     LDA #$00
-    STA $6BCE                   ; loop counter.  Loop through all 9 enemy slots
+    STA $07CE                   ; loop counter.  Loop through all 9 enemy slots
     
   @Loop:
-    LDA $6BCE
+    LDA $07CE
     TAX                         ; Skip the enemy if the slot is empty
     JSR DoesEnemyXExist
     BEQ @Next
     
     ; Otherwise, the enemy exists!  Do it!
-    LDA $6BCE
+    LDA $07CE
     STA btl_defender                    ; set defender
     JSR PrepEntityPtr_Enemy             ; prep pointers
     JSR DrawCombatBox_Defender          ; Draw defender box
@@ -7118,8 +7078,8 @@ Battle_CastMagicOnAllEnemies:
     JSR RespondDelay_UndrawAllBut2Boxes ; undraw all boxes except for attacker/attack
     
   @Next:
-    INC $6BCE
-    LDA $6BCE
+    INC $07CE
+    LDA $07CE
     CMP #$09                    ; loop until all 9 enemy slots targetted
     BNE @Loop
     
@@ -7174,10 +7134,10 @@ Battle_CastMagicOnPlayer_NoLoad:
 
 Battle_CastMagicOnAllPlayers:
     LDA #$00
-    STA $6BCE                   ; loop counter (loop through all players)
+    STA $07CE                   ; loop counter (loop through all players)
     
   @Loop:
-    LDA $6BCE
+    LDA $07CE
     JSR PrepEntityPtr_Player                ; prep pointers to this player
     
     LDY #ch_ailments - ch_stats             ; if they are dead or stoned, skip them
@@ -7185,7 +7145,7 @@ Battle_CastMagicOnAllPlayers:
     AND #(AIL_DEAD | AIL_STONE)
     BNE :+
     
-      LDA $6BCE
+      LDA $07CE
       ORA #$80
       STA btl_defender                      ; set defender (high bit set to indicate it's a player)
       
@@ -7195,8 +7155,8 @@ Battle_CastMagicOnAllPlayers:
       JSR RespondDelay_UndrawAllBut2Boxes   ; undraw all but the attacker and attack boxes
       JSR DrawCharacterStatus               ; And redraw character stats to show updated HP
       
-  : INC $6BCE                   ; inc loop counter
-    LDA $6BCE
+  : INC $07CE                   ; inc loop counter
+    LDA $07CE
     CMP #$04
     BNE @Loop                   ; loop until all 4 players have been targetted
     
@@ -9264,3 +9224,60 @@ data_BattleSoundEffects:
   .BYTE $09
   .BYTE $07
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  BeastInfo (Ultimate, for the bestiary): u_list = the 20 bytes of monster X and the
+;;  palettes A and Y
+
+.export BeastInfo
+BeastInfo:
+    PHA
+    TYA
+    PHA
+    LDA #0
+    STA tmp+1
+    TXA                         ; X * 20
+    ASL A
+    ASL A
+    ROL tmp+1
+    STA tmp
+    LDY tmp+1
+    STY tmp+3
+    ASL A
+    ROL tmp+1
+    ASL A
+    ROL tmp+1
+    CLC
+    ADC tmp
+    STA tmp
+    LDA tmp+1
+    ADC tmp+3
+    STA tmp+1
+    CLC
+    LDA tmp
+    ADC #<data_EnemyStats
+    STA tmp
+    LDA tmp+1
+    ADC #>data_EnemyStats
+    STA tmp+1
+    LDY #19
+  : LDA (tmp), Y
+    STA u_list, Y
+    DEY
+    BPL :-
+    PLA
+    LDY #24
+    JSR @Palette
+    PLA
+    LDY #20
+  @Palette:
+    ASL A
+    ASL A
+    TAX
+  : LDA lut_BattlePalettes, X
+    STA u_list, Y
+    INX
+    INY
+    TYA
+    AND #3
+    BNE :-
+    RTS

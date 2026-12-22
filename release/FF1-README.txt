@@ -1,15 +1,26 @@
-FINAL FANTASY I ULTIMATE (NES)            build 4, 2026-12-22
-ff1-ult.nes   CRC32 588DEA0C   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 5, 2026-12-22
+ff1-ult.nes   CRC32 11A0039F   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 1, 2 and 3 go on. A save of the original game works too: copy it as
+  Saves of builds 1 to 4 go on: they become File 1. (Older builds cannot read the save
+  afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 5
+  Three files  Save asks which one, and asks again before replacing another game. Inns
+               and tents save to the file you are playing
+  Bestiary     in Config: every monster you have defeated, with its picture, numbers,
+               weak and strong points, and what it leaves
+  Key items    apart from the others: SELECT in Items. Both lists are always sorted
+  Forget       a spell, to learn another one: SELECT in Magic
+  Names        new game: SELECT gives everybody a name, START goes to the next one
+  Turns        the faster ones act first, as on the GBA (it was pure chance)
 
 NEW IN BUILD 4 (the items of Dawn of Souls)
   Items        all 43 of the GBA: Hi-Potion, Ether, Elixir, Phoenix Down, Remedy,
@@ -52,11 +63,11 @@ SINCE BUILD 1
                target is already dead, the action goes to another living monster
   Fixed        the known bugs of the original (list in FF1-TESTING.md)
 
-NOT IN YET (next build)
-  Three saves, sorting, key items apart, forgetting a spell, the bestiary.
-  Then the Dawn of Souls dungeons and monsters (Soul of Chaos).
+NOT IN YET
+  The Dawn of Souls dungeons and monsters (Soul of Chaos).
 
 BUILDS
+  5  2026-12-22  11A0039F  three files, bestiary, key items, forget a spell, turn order
   4  2026-12-22  588DEA0C  items, shop comparison, chests, drops, Equip in battle
   3  2026-12-22  E9D30B81  save anywhere, Order, Config, best gear, shops, GBA prices
   2  2026-12-21  1DEC0D54  names and script

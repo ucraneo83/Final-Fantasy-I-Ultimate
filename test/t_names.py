@@ -54,7 +54,7 @@ def frames_ok(g, y0=0, y1=30):
 
 def buffer(g):
     m = g.sym["btl_msgbuffer"]
-    return [bytes(g.wram[m - 0x6000 + 32 * y:m - 0x6000 + 32 * y + 25]) for y in range(12)]
+    return [bytes(g.r(m + 32 * y + k) for k in range(25)) for y in range(12)]
 
 
 def main():
@@ -111,6 +111,13 @@ def main():
             check(not frames_ok(g), "frame of the item box, page %d %s" % (page, frames_ok(g)))
             if page == 3:
                 check(any(r.count(bytes([0x89, 0x89]) if skip else bytes([0x87])) for r in screen(g)), "numbers")
+        g.press("select"), g.wait(80)                # the key items
+        seen |= {i for i in ids if find(g, NAMES["I%02X" % i])}
+        check(not frames_ok(g), "frame of the key items %s" % frames_ok(g))
+        g.press("right"), g.wait(60)                 # (17 of them, 16 lines)
+        seen |= {i for i in ids if find(g, NAMES["I%02X" % i])}
+        check(not frames_ok(g), "frame of the key items, page 2 %s" % frames_ok(g))
+        check(not any(find(g, NAMES["I%02X" % i]) for i in ids if i >= 0x16), "only key items there")
         check(seen == set(ids), "item menu: missing " + ", ".join(NAMES["I%02X" % i] for i in ids if i not in seen))
     # ---- gear in the equip lists, by a class that can wear it
     left = set(range(0x41, 0xC7))

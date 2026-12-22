@@ -89,8 +89,8 @@ data_ChaosTSA:
 ;;    I don't know why these strings are stored here and not with the rest of the
 ;;  end of battle strings at $A00E.  Whatever.
 
-        eobtext_print_level = $687A
-        eobtext_print_hp    = $687C
+        eobtext_print_level = $047A
+        eobtext_print_hp    = $047C
 
 eobtext_NameLN:
   .BYTE $02, $FF, $95, $0C
@@ -760,9 +760,9 @@ LvlUp_LevelUp:                  ; X = character index
     ; Now we need to loop through all of the base stats (str/int/etc) and print
     ;  a "Str Up!" msg if that stat increased.
     
-            @displayloopctr    = $6AA6
-            @displaymsgcode    = $6AA7
-            @displaybuffer     = $6AFA
+            @displayloopctr    = $06A6
+            @displaymsgcode    = $06A7
+            @displaybuffer     = $06FA
     LDA #$00
     STA @displayloopctr             ; zero the loop counter
     LDA #BTLMSG_STR
@@ -1115,22 +1115,22 @@ MultiplyXA:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 RandAX:
-    STA $68AF       ; 68AF is the 'lo' value
+    STA $04AF       ; 68AF is the 'lo' value
     INX
-    STX $68B0       ; 68B0 is hi+1.  But this STX is totally unnecessary because this value is never used
+    STX $04B0       ; 68B0 is hi+1.  But this STX is totally unnecessary because this value is never used
     
     TXA
     SEC
-    SBC $68AF       ; subtract to get the range.
-    STA $68B6       ; 68B6 = range
+    SBC $04AF       ; subtract to get the range.
+    STA $04B6       ; 68B6 = range
     
     JSR BattleRNG_L
-    LDX $68B6
+    LDX $04B6
     JSR MultiplyXA  ; random()*range
     
     TXA             ; drop the low 8 bits, put high 8 bits in A  (effectively:  divide by 256)
     CLC
-    ADC $68AF       ; + lo
+    ADC $04AF       ; + lo
     
     RTS
 
@@ -1148,7 +1148,7 @@ RandAX:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawEOBCombatBox:
-    STA $68B3               ; backup the combo box ID
+    STA $04B3               ; backup the combo box ID
     
     LDA #BANK_THIS          ; set the current bank for the music driver
     STA a:cur_bank          ; seems weird to do this here...
@@ -1161,7 +1161,7 @@ DrawEOBCombatBox:
     LDA lut_EOBText+1, Y    ; and put in YX
     TAY
     
-    LDA $68B3               ; restore combo box ID in A
+    LDA $04B3               ; restore combo box ID in A
     JSR DrawCombatBox_L     ; A = box ID, YX = pointer to string
     
     INC btl_combatboxcount  ; count this combat box
@@ -1195,11 +1195,11 @@ RespondDelay_UndrawAllCombatBoxes:
 
 RespondDelay:
     LDA btl_responddelay
-    STA $6AD0               ; loop counter
+    STA $06D0               ; loop counter
   @Loop:
       JSR WaitForVBlank_L   ; Do a frame
       JSR MusicPlay         ; update music
-      DEC $6AD0             ; repeat for desired number of frames
+      DEC $06D0             ; repeat for desired number of frames
       BNE @Loop
     RTS
     
@@ -1424,11 +1424,11 @@ ChaosDeath_FadeNoise:
     
 ChaosDeath:
     LDA #110
-    STA $68B3           ;   loop down counter
+    STA $04B3           ;   loop down counter
   @WaitLoop:                ; wait for 110 frames (wait for the fanfare music to get 
       JSR WaitForVBlank_L   ;   through the main jingle part)
       JSR MusicPlay
-      DEC $68B3
+      DEC $04B3
       BNE @WaitLoop
       
     LDA #$80                ; stop music playback
@@ -1620,10 +1620,12 @@ PrepareEnemyFormation:
     ;   This clears things like number of available slots for each enemy, as well
     ;   as enemy stats.
     LDA #$00
-    LDX #$DE
-    LDY #$00
-    : STA $6BB2, Y
-      INY
+    LDX #$21
+    : STA $07B2-1, X            ; (Ultimate: in two parts, the monsters' numbers are still at $6BD3)
+      DEX
+      BNE :-
+    LDX #$BD
+    : STA btl_enemystats-1, X
       DEX
       BNE :-
       
@@ -1787,7 +1789,7 @@ PrepareEnemyFormation_SmallLarge:
 ;;      btl_enemygfxplt = the graphic and palette assignment for this enemy (graphic in high 2 bits, palette in low bit)
 ;;      btl_enemyIDs    = the actual ID for this enemy
   @GenerateEnemyGroup:
-    STA $6BCF               ; 6BCF is a temp store for the graphic assignment
+    STA $07CF               ; 6BCF is a temp store for the graphic assignment
     
     LDA btl_formdata, Y     ; pointless:  Get the ID of this enemy, but never use it
     LDY btltmp+2            ; Get the group index
@@ -1806,13 +1808,13 @@ PrepareEnemyFormation_SmallLarge:
     ORA #$00                ; ORA with 0 just to update the Z flag
     BEQ @Exit2              ; If there are no enemies, jump ahead to an RTS
     
-    STA $6BD0               ; put the number of enemies in 6BD0
+    STA $07D0               ; put the number of enemies in 6BD0
     
     ; Here the game checks to see if there is a slot available, and exits if there isn't.
     ;  but this is TOTALLY unnecessary because it does the exact same check inside the loop
     ;  that immediately follows this code
     LDY #$00
-    LDA $6BCF               ; get graphic assignment
+    LDA $07CF               ; get graphic assignment
     ASL A                   ; check bit 6 to see if it is large/small
     BPL :+
       INY                   ; Y=1 for large enemies, Y=0 for small enemies
@@ -1821,7 +1823,7 @@ PrepareEnemyFormation_SmallLarge:
     
 @Loop:
     LDY #$00
-    LDA $6BCF               ; get bit 6 of graphic again to see if it's small/large
+    LDA $07CF               ; get bit 6 of graphic again to see if it's small/large
     ASL A
     BPL :+
       INY                   ; Y=1 for large, 0 for small
@@ -1833,7 +1835,7 @@ PrepareEnemyFormation_SmallLarge:
     STA btl_smallslots, Y   ; remove one of the available slots
     
     LDX btl_enemycount      ; Get the current enemy counter as an index
-    LDA $6BCF               ; Get graphic
+    LDA $07CF               ; Get graphic
     ORA btl_tmppltassign    ; combine with palette
     STA btl_enemygfxplt, X  ; record it for this generated enemy
     
@@ -1848,7 +1850,7 @@ PrepareEnemyFormation_SmallLarge:
     TAY
     
     INC btl_enemycount      ; increment the generated enemy counter
-    DEC $6BD0               ; decrement the counter indicating how many of this type of enemy we have to make
+    DEC $07D0               ; decrement the counter indicating how many of this type of enemy we have to make
     BNE @Loop               ; loop until we've generated all of them
     
 @Exit1:
@@ -1906,7 +1908,7 @@ PrepareEnemyFormation_Fiend:
     TAX
     
     LDA #$08
-    STA $6BCF                   ; 8 rows of tiles.  Used as loop down-counter
+    STA $07CF                   ; 8 rows of tiles.  Used as loop down-counter
     
     LDA lut_FiendTSAPtrs, X     ; source TSA data in btltmp+4
     STA btltmp+4
@@ -1935,7 +1937,7 @@ PrepareEnemyFormation_Fiend:
         
     : JSR BtlTmp6_NextRow       ; update the dest PPU address to point to next row
     
-      DEC $6BCF                 ; dec row counter
+      DEC $07CF                 ; dec row counter
       BNE @RowLoop              ; loop until all 8 rows are drawn
     
     JSR ApplyPalette_FiendChaos             ; apply this fiend's palette
@@ -2009,7 +2011,7 @@ PrepareEnemyFormation_Chaos:
     JSR ReadAttributesFromPPU
     
     LDA #$0C
-    STA $6BCF               ; row counter (used as loop down-counter).  Draw $C rows
+    STA $07CF               ; row counter (used as loop down-counter).  Draw $C rows
     
     LDA #<data_ChaosTSA     ; load source pointer to btltmp+4
     STA btltmp+4            ;  source is the Chaos TSA
@@ -2039,7 +2041,7 @@ PrepareEnemyFormation_Chaos:
         
     : JSR BtlTmp6_NextRow   ; adjust dest pointer to point to next row
     
-      DEC $6BCF             ; dec row counter and loop until we've drawn all rows
+      DEC $07CF             ; dec row counter and loop until we've drawn all rows
       BNE @RowLoop
     
     ; Once all rows are drawn, apply Chaos's palette
@@ -2062,7 +2064,7 @@ FinalizeEnemyFormation_FiendChaos:
     STA btl_enemycount      ; There is exactly 1 enemy for Fiend/Chaos formations
     LDA btlform_enids       ; Just use the first enemy ID as the only enemy in this formation
     STA btl_enemyIDs
-    STA $6BC9               ; ???  Duplicated to 6BC9?  Why?  I doubt this is ever used
+    STA $07C9               ; ???  Duplicated to 6BC9?  Why?  I doubt this is ever used
     JMP WriteAttributes_ClearUnusedEnStats
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2315,7 +2317,7 @@ DrawFormation_9Small:
     
     LDX #$00
     LDY #$00
-    STY $6BCF           ; temporary counter:  how many enemies we have drawn
+    STY $07CF           ; temporary counter:  how many enemies we have drawn
                         ;   which is confusing, because this is also stored in X for this routine
                         ;   This value and X are always in sync.
                         ; Best I can figure is X is the src counter, and $6BCF is the dest counter
@@ -2351,12 +2353,12 @@ DrawFormation_9Small:
     ;  It also means the enemies span 4 bytes of attributes rather than just 1 byte
     
 @AttributeLoop:
-    LDA $6BCF           ; pointless, not used
+    LDA $07CF           ; pointless, not used
     
     TXA                 ; back up src enemy counter
     PHA
     
-    LDX $6BCF           ; get dst en counter
+    LDX $07CF           ; get dst en counter
     LDA @lut_AttributeOffset, X
     TAY                 ; put offset to attribute data in Y
     
@@ -2383,7 +2385,7 @@ DrawFormation_9Small:
     JSR @ApplyAtAndShift        ; Write lower-right
     
     INX                         ; increment src counter
-    INC $6BCF                   ; increment dest counter
+    INC $07CF                   ; increment dest counter
     DEC btltmp+6                ; count down the number of enemies we have left to draw
     BNE @AttributeLoop          ; Loop until there are no more remaining
     
@@ -2415,7 +2417,7 @@ DrawFormation_9Small:
     
     LDA #$00
     STA btltmp+2            ; default to use graphic 0
-    LDA $6BC0, Y            ; but check the high byte of the assigned graphic for this enemy
+    LDA $07C0, Y            ; but check the high byte of the assigned graphic for this enemy
     BPL :+                  ; if set...
       INC btltmp+2          ;    use graphic 1 instead
       
@@ -2648,7 +2650,7 @@ DrawFormation_Mix:
     
   @SmallEnemyAttr:
     LDA #$00
-    STA $6BCF           ; The small enemy index (0-5)
+    STA $07CF           ; The small enemy index (0-5)
     LDA #$02
     STA $6C91           ; The actual enemy index (2-7 for small enemies)
   @SmallEnemyAttrLoop:
@@ -2676,7 +2678,7 @@ DrawFormation_Mix:
     :   LDA #$50
     
     ;; apply attributes for top half of enemy
-    : LDX $6BCF
+    : LDX $07CF
       PHA
       LDA @lut_SmallEn_AtOffset, X
       TAX                   ; attribute offset in X
@@ -2695,7 +2697,7 @@ DrawFormation_Mix:
       : LDA #$05
       
     ;; apply attributes for bottom half of enemy
-    : LDX $6BCF
+    : LDX $07CF
       PHA
       LDA @lut_SmallEn_AtOffset, X
       TAX
@@ -2705,7 +2707,7 @@ DrawFormation_Mix:
     
   @NextSmallEnemy:
       INC $6C91       ; increment actual index
-      INC $6BCF       ; and small enemy index
+      INC $07CF       ; and small enemy index
       LDA $6C91
       CMP #$09        ; keep looping until we do all ?9? enemies (it should only be 8, since the 9th enemy will always be blank)
       BNE @SmallEnemyAttrLoop
@@ -2751,7 +2753,7 @@ DrawFormation_Mix:
     LDA #$02
     STA $6C91       ; 6C91 is the 'actual' index  (0-7)
     LDA #$00
-    STA $6BCF       ; 6BCF is 2* the 'small' index (0,2,4,6,8,A) - used to index  @lut_SmallEn_DrawPos
+    STA $07CF       ; 6BCF is 2* the 'small' index (0,2,4,6,8,A) - used to index  @lut_SmallEn_DrawPos
   @DrawSmallLoop:
       LDX $6C91
       LDA btl_enemyIDs, X           ; see if this enemy exists
@@ -2766,13 +2768,13 @@ DrawFormation_Mix:
       BPL :+
         INC btltmp+2
         
-    : LDX $6BCF                     ; get 'small' index
+    : LDX $07CF                     ; get 'small' index
       LDA @lut_SmallEn_DrawPos, X   ; put the target PPU address in btltmp+0
       STA btltmp+0
       LDA @lut_SmallEn_DrawPos+1, X
       STA btltmp+1
-      INC $6BCF
-      INC $6BCF                     ; increment small index
+      INC $07CF
+      INC $07CF                     ; increment small index
       
       JSR DrawSmallEnemy
   @DrawNextSmallEnemy:
@@ -3195,3 +3197,31 @@ data_EpilogueCHR:
 data_EpilogueNT =       data_EpilogueCHR + $800         ; $B000
 data_BridgeCHR  =       data_EpilogueNT  + $400         ; $B400
 data_BridgeNT   =       data_BridgeCHR   + $800         ; $BC00
+
+;;  FiendTiles (Ultimate, for the bestiary): u_list+28 = the 64 tiles of fiend A (0-3), $0350 = their palettes
+.export FiendTiles
+FiendTiles:
+    ASL A
+    TAX
+    LDA lut_FiendTSAPtrs, X
+    STA tmp
+    LDA lut_FiendTSAPtrs+1, X
+    STA tmp+1
+    LDY #63
+  : LDA (tmp), Y
+    STA u_list+28, Y
+    DEY
+    BPL :-
+    LDY #64+5                   ; which palette: the four bytes that cover the picture
+    LDA (tmp), Y
+    STA $0350
+    INY
+    LDA (tmp), Y
+    STA $0351
+    LDY #64+9
+    LDA (tmp), Y
+    STA $0352
+    INY
+    LDA (tmp), Y
+    STA $0353
+    RTS

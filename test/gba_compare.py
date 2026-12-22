@@ -135,6 +135,26 @@ def level():
     q = [*gt(p + 15, "B"), *gt(p + 22, "H"), *gt(p + 26, "H"), *gt(p + 29, "5B"), *gt(p + 34, "3H")]
     same("level", nes, q, c)
 
+# ---- who acts first: speeds from the same dice, on both sides
+def order():
+    clear()
+    n = 1 + random.randrange(9)
+    dice(40)
+    ids = [random.randrange(128) for _ in range(n)] + [255] * (9 - n)
+    agi = [random.choice((1, 20, 60, 99, 99)) for _ in range(4)]
+    for i in range(4):
+        pk(UNIT(i) + 55, "B", agi[i])
+        g.w(0x6100 + 64 * i + 0x11, agi[i]), g.w(0x6100 + 64 * i + 0x31, 0)
+    for i, e in enumerate(ids):
+        pk(UNIT(4 + i) + 55, "B", ROM[0x223F4C + 32 * e + 13] if e != 255 else 0)
+        g.w(S["btl_enemyIDs"] + i, e)
+    gba(0x79D34, CTL)
+    q = list(dict.fromkeys(x for x in gt(CTL + 8, "13B") if x < 4 + n))       # (places without a monster give 0 again)
+    g.call("U_TurnOrder")
+    nes = [g.r(S["btl_turnorder"] + k) for k in range(13)]
+    nes = [x & 3 if x & 0x80 else x + 4 for x in nes]
+    same("order", (sorted(nes), [x for x in nes if x < 4 + n]), (list(range(13)), q), (agi, ids))
+
 # ---- physical attacks
 def physical():
     clear()
@@ -264,6 +284,7 @@ def spell(n=None, fx=None):
 section("attack, accuracy, defense, evade", derived, N)
 section("level up", level, N)
 section("physical attacks", physical, N)
+section("who acts first", order, N)
 section("damage spells", lambda: spell(fx=(1, 2)), N)
 section("cures", lambda: spell(fx=(6, 7)), N)
 section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)

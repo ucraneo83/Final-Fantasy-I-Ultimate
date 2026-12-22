@@ -53,14 +53,13 @@ def config():
     check(g.r(S["respondrate"]) == 6 and g.r(S["cfg_speed"]) == 7, "config: battle speed 1 goes round to 7")
     tap(g, "b", 60, "b", 100)
     tap(g, "start", 60, "up", "a", 60, "a", 300, "a", 60, "b", 60)
-    b = bytearray(0x2000)
-    b[0x400:0x800] = g.wram[0x400:0x800]
+    b = battery(g)
     h = Game(sav=bytes(b))
     check(h.r(S["cfg_flags"]) == 3 and h.r(S["respondrate"]) == 6 and h.r(S["play_time"] + 3) == 8, "config and play time are in the save")
     g = Game(level=5)
     g.w(S["respondrate"], 4)                            # (set on the title screen)
     tap(g, "start", 60, "up", "a", 60, "a", 300, "a", 60, "b", 60)
-    b[0x400:0x800] = g.wram[0x400:0x800]
+    b = battery(g)
     check(Game(sav=bytes(b)).r(S["respondrate"]) == 4, "the battle speed of the title screen is saved")
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
 

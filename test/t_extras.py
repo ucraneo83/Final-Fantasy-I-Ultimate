@@ -1,0 +1,277 @@
+"""Three save files, key items, forgetting a spell, automatic names, the bestiary and
+who acts first.   python3 test/t_extras.py [part ...] [-v]
+"""
+import random
+from common import *
+
+BAG = 0x6020
+CH = lambda c: 0x6100 + 64 * c
+PARTS = [a for a in ARGS if a[0] != "-"]
+SIZE, KEPT = 667, 643
+
+
+def tap(g, *keys):
+    for k in keys:
+        g.wait(k) if isinstance(k, int) else (g.press(k), g.wait(12))
+
+
+def battery(g):
+    b = bytearray(0x2000)
+    b[0x400:0xBD3] = g.wram[0x400:0xBD3]
+    return b
+
+
+def boot(sav):
+    """to the title screen"""
+    g = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), bytes(sav))
+    g.step(150)
+    if g.r(SY["cur_file"]) == 0:
+        pass
+    g.press("start"), g.step(100)
+    return g
+
+
+def load(sav, n):
+    """file n (0-2) from the title screen, like a player"""
+    g = Game(sav=False)
+    h = Game.__new__(Game)
+    h.__dict__.update({k: v for k, v in g.__dict__.items() if k not in ("h",)}) if False else None
+    g = Game(sav=bytes(sav)) if n == 0 else None
+    if g is None:
+        class Other(Game):
+            def go_on(s):
+                s.step(120), s.press("start"), s.step(60), s.press("start"), s.step(60)
+                for _ in range(n):
+                    s.press("down"), s.step(12)
+                s.press("a"), s.step(200)
+        g = Other(sav=bytes(sav))
+    return g
+
+
+SY = Game(sav=False).sym
+
+
+from dlgtool import tilemap
+D = tilemap()
+NAMES = {l[:3]: l[4:].rstrip("\n") for l in open(os.path.join(ROOT, "src/gba/names_plain.txt"))}
+
+
+def row(g, y, nt=0):
+    return bytes(g.nt[nt + 32 * y:nt + 32 * y + 32])
+
+
+def screen(g):
+    return [row(g, y) for y in range(30)]
+
+
+def find(g, name):
+    t = bytes(D.tiles(name))
+    return [(y, r.index(t)) for y, r in enumerate(screen(g)) if t in r]
+
+
+def files():
+    random.seed(4)
+    games = []
+    g = Game(classes="0,3,4,5", level=10, gold=111, spells="all")
+    sav = battery(g)
+    check(bytes(sav[0x400:0x402]) == bytes([0x9E, 0x84]), "a save of the original game became file 1")
+    for n in range(3):
+        g = Game(classes=("0,3,4,5", "1,2,8,9", "6,7,10,11")[n], level=10 + 15 * n, gold=1000 * (n + 1), spells="all")
+        g.wram[0x400:0xBD3] = sav[0x400:0xBD3]
+        for i in range(0x20, 0xE7):
+            g.w(0x6000 + i, random.randrange(100))
+        for i in range(256):
+            g.w(0x6200 + i, random.randrange(8))
+        for i in range(25):
+            g.w(SY["bestiary"] + i, random.randrange(256))
+        if n == 2:
+            g.warp(13), g.wait(200)
+        now = bytes(g.wram[:0x400]), bytes(g.wram[SY["bestiary"] - 0x6000:][:25])
+        tap(g, "start", 60, "up", "a", 100)
+        for _ in range(n):
+            tap(g, "down")
+        if n:
+            tap(g, "a", 60)
+        else:
+            tap(g, "a", 60)
+        tap(g, "a", 60, "b", 60)
+        check(g.r(SY["cur_file"]) == n + 1 and g.badvram[0] == 0, "saved to file %d" % (n + 1))
+        games.append(now)
+        sav = battery(g)
+    for n in range(3):
+        g = load(sav, n)
+        a, b = games[n][0], bytes(g.wram[:0x400])
+        skip = set(range(0xF5, 0x100)) | set(range(0xE7, 0xF0)) | set(range(0x10, 0x15)) | set(range(0x325, 0x33F)) | set(range(0x364, 0x378))     # (the place in a map)
+        d = [hex(i) for i in range(0x400) if a[i] != b[i] and i not in skip]
+        check(not d and games[n][1] == bytes(g.wram[SY["bestiary"] - 0x6000:][:25]) and g.r(SY["cur_file"]) == n + 1, "file %d comes back whole: %s" % (n + 1, d[:8]))
+        check((g.r(SY["mapflags"]) & 1) == (n == 2), "file %d: the right place" % (n + 1))
+    # a damaged file is empty; the others are still there
+    bad = bytearray(sav)
+    bad[0x400 + SIZE + 300] ^= 4
+    g = load(bad, 1)
+    check(g.r(SY["cur_file"]) == 0, "a damaged file can't be loaded")
+    g = load(bad, 2)
+    check(g.r(SY["cur_file"]) == 3, "but the one after it can")
+    # overwriting asks first
+    g = load(sav, 0)
+    g.w(0x601C, 77), g.w(0x601D, 0)
+    tap(g, "start", 60, "up", "a", 100, "down", "a", 60)
+    check(bytes(g.wram[0x400:0xBD3]) == bytes(sav[0x400:0xBD3]), "another file: nothing is written before the answer")
+    tap(g, "b", 60, "b", 100, "b", 100)
+    check(bytes(g.wram[0x400:0xBD3]) == bytes(sav[0x400:0xBD3]) and g.r(SY["cur_file"]) == 1, "B: nothing happens")
+    tap(g, "start", 60, "up", "a", 100, "down", "a", 60, "a", 60)
+    check(bytes(D.tiles("77 G")) in bytes(screen(g)[14]), "and the box shows what was just saved")
+    tap(g, "a", 60, "b", 60)
+    check(g.r(SY["cur_file"]) == 2 and bytes(g.wram[0x400:0x400 + SIZE]) == bytes(sav[0x400:0x400 + SIZE]) and g.r24(0x6400 + SIZE + 4 + 0x1C) % 65536 == 77, "A: only that file is replaced")
+    # the inn saves to the file in use
+    g = load(sav, 2)
+    g.w(SY["tileprop"], SY["TP_TELE_EXIT"]), g.wait(300)
+    old = bytes(g.wram[0x400:0xBD3])
+    g.w(0x601C, 200), g.w(0x601D, 0), g.w(0x601E, 0)
+    g.shop(51), g.wait(150), tap(g, "a", 90, "a", 200)
+    new = bytes(g.wram[0x400:0xBD3])
+    check(new[:2 * SIZE] == old[:2 * SIZE] and new[2 * SIZE:] != old[2 * SIZE:], "the inn saves to the file in use")
+    # a new game with three full files: the inn does not take one of them
+    g = load(sav, 0)
+    g.w(SY["cur_file"], 0)
+    g.shop(51), g.wait(150), tap(g, "a", 90, "a", 200)
+    check(bytes(g.wram[0x400:0xBD3]) == bytes(sav[0x400:0xBD3]), "a new game and no empty file: the inn does not overwrite one")
+    for n in (1, 2):
+        s = bytearray(sav)
+        s[0x400 + n * SIZE] = 0
+        g = load(s, 0)
+        g.w(SY["cur_file"], 0)
+        g.shop(51), g.wait(150), tap(g, "a", 90, "a", 200)
+        check(g.r(SY["cur_file"]) == n + 1, "a new game: the inn takes the empty file %d" % (n + 1))
+    # nothing to load: the cursor is on New Game
+    g = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), bytes(0x2000))
+    g.step(200), g.press("start"), g.step(80)
+    check(g.r(SY["cursor"]) == 1, "no file: the cursor is on New Game")
+
+
+def keyitems():
+    g = Game(items="lute:1,crown:1,heal:5")
+    tap(g, "start", 60, "a", 90)
+    l = lambda: [g.r(SY["u_list"] + k) for k in range(g.r(SY["cursor_max"]))]
+    check(l() == [0x16], "the items")
+    tap(g, "select", 90)
+    check(l() == [1, 2], "SELECT: the key items")
+    check(any(bytes(D.tiles("instrument")) in bytes(r) for r in screen(g)), "and what the Lute is")
+    tap(g, "select", 90)
+    check(l() == [0x16], "SELECT: the items again")
+    g.w(BAG + 0x16, 0)
+    tap(g, "b", 60, "a", 90)
+    check(l() == [1, 2] and g.badvram[0] == 0, "no items: the key items are shown at once")
+
+
+def forget():
+    g = Game(classes="5,3,4,0", level=50, spells="all")
+    sp = lambda: [g.r(0x6300 + k) for k in range(32)]
+    old = sp()
+    tap(g, "start", 60, "down", "a", "a", 90, "right", 20, "select", 60, "b", 60)
+    check(sp() == old, "forget: B keeps it")
+    tap(g, "select", 60, "a", 90)
+    check(sp() == [old[0], old[2], 0] + old[3:], "forget: gone, and the next one moves up")
+    tap(g, "down", "down", "right", "select", 60, "a", 90)
+    g.wait(30)
+    now = sp()
+    check(sum(1 for x in now if x) == sum(1 for x in old if x) - 2 and g.badvram[0] == 0, "forget: another one")
+
+
+def names():
+    ok = set(open(os.path.join(ROOT, "src/gba/autonames.bin"), "rb").read()[4 * k:4 * k + 4] for k in range(25))
+    seen = set()
+    for t in range(5):
+        g = Game(sav=False)
+        g.step(300 + 7 * t), g.press("start"), g.step(100)
+        tap(g, "a", 150, 13 * t + 1, "select", 60)
+        n = [bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for k in range(4)) for c in range(4)]
+        check(len(set(n)) == 4 and set(n) <= ok, "automatic names: %s" % n)
+        seen |= set(n)
+        tap(g, "start", 60, "start", 60, "start", 60, "start", 60)
+        tap(g, "a", 400)
+        m = [bytes(g.r(CH(c) + 2 + k) for k in range(4)) for c in range(4)]
+        check(m == n and g.r(SY["cur_file"]) == 0 and g.r24(0x601C) == 500, "and the game starts with them")
+    check(len(seen) > 8, "different ones each time (%d)" % len(seen))
+    # nothing happens by itself, one press gives one set of names, and START needs a name
+    g = Game(sav=False)
+    g.step(300), g.press("start"), g.step(100), tap(g, "a", 150)
+    n = lambda: bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for c in range(4) for k in range(4))
+    check(set(n()) == {0xFF} and g.r(SY["char_index"]) == 0, "no names before SELECT")
+    tap(g, "start", 60)
+    check(g.r(SY["char_index"]) == 0, "START does nothing without a name")
+    tap(g, "select", 40)
+    a = n()
+    g.wait(120)
+    check(n() == a and g.r(SY["char_index"]) == 0, "one press, one set of names")
+    # it always ends: a framecounter of 255 once went round for ever
+    ends = True
+    for st in range(0, 256, 5):
+        for fc in (127, 255):
+            g.w(SY["btl_rngstate"], st), g.w(SY["framecounter"], fc)
+            g.sub("U_AutoNames")
+            ends &= len({n()[4 * c:4 * c + 4] for c in range(4)}) == 4
+    check(ends, "always four different names")
+
+
+def beasts():
+    g = Game(level=50, classes="0,0,0,0", weapons="0:39*,1:39*,2:39*,3:39*")
+    check(not any(g.r(SY["bestiary"] + k) for k in range(25)), "bestiary: empty at first")
+    g.battle(0)
+    g.trap("U_Drops")
+    ids = set()
+    for i in range(9000):
+        g.hold("a" if i % 12 < 4 else ""), g.step()
+        if g.hits():
+            ids = {g.r(SY["bt_ids"] + k) for k in range(9) if g.r(SY["bt_ids"] + k) != 0xFF and any(g.r(SY["btl_enemystats"] + 20 * k + 13 + j) for j in range(4))}
+        if ids and g.bank not in (0x0B, 0x0C, 0x10):
+            break
+    g.hold(""), g.step(200)
+    got = {8 * k + b for k in range(25) for b in range(8) if g.r(SY["bestiary"] + k) >> b & 1}
+    check(got == ids and ids, "bestiary: the defeated ones: %s" % got)
+    # every page and every monster can be drawn
+    for k in range(16):
+        g.w(SY["bestiary"] + k, 0xFF)
+    tap(g, "start", 60, "down", "down", "down", "down", "down", "a", 60, "up", "a", 90, "a", 60)
+    seen, frame = set(), []
+    for _ in range(127):
+        m = g.r(SY["bs_cur"])
+        seen.add(m)
+        s = screen(g)
+        name = NAMES["M%02X" % m]
+        right = [s[y][30] for y in range(2, 14)] + [s[y][30] for y in range(16, 28)]
+        if len(set(right)) != 1 or bytes(D.tiles(name)) not in bytes(s[4]):
+            frame.append(name)
+        g.press("right"), g.wait(24)
+    check(not frame, "bestiary: every name in its box, no hole in the frame: %s" % frame[:5])
+    check(seen == set(range(127)) and g.badvram[0] == 0, "bestiary: all 127 pictures (%d)" % len(seen))
+    tap(g, "b", 60, "b", 60, "b", 90, "b", 200)
+    check(g.r(SY["mapflags"]) & 1 == 0 and g.badvram[0] == 0, "and back on the map")
+
+
+def order():
+    """over many rounds: the faster ones first"""
+    g = Game(level=20, classes="0,3,4,5")
+    g.battle(1), g.step(400)
+    first = {}
+    for c, a in enumerate((99, 60, 20, 1)):
+        g.w(CH(c) + 0x11, a), g.w(CH(c) + 0x31, 0)
+    for k in range(9):
+        g.w(SY["btl_enemyIDs"] + k, 0xFF)
+    R, pos = random.Random(2), [0] * 4
+    for _ in range(300):
+        g.dice([R.randrange(65536) for _ in range(13)])
+        g.sub("U_TurnOrder")
+        o = [g.r(SY["btl_turnorder"] + k) for k in range(13)]
+        if sorted(o) != list(range(9)) + [0x80, 0x81, 0x82, 0x83]:
+            check(False, "everybody has one turn: %s" % o)
+        for c in range(4):
+            pos[c] += o.index(0x80 + c)
+    g.dice(None)
+    check(pos[0] < pos[1] < pos[2] < pos[3], "agility 99, 60, 20, 1: average places %s" % [round(p / 300, 1) for p in pos])
+
+
+for f in (files, keyitems, forget, names, beasts, order):
+    if not PARTS or f.__name__ in PARTS:
+        f()
+done()
