@@ -111,7 +111,8 @@ in mixed formations; the FOG of an enemy adds up.
 
 ## Saves
 Three files. Save in the main menu asks for one, and asks again before replacing another game.
-Inns and tents save to the file in use, inns with the place in the town; a new game without one takes the first empty file, and if
+Inns and tents save to the file in use, and after loading one stands on the world map (outside of the town), as in the
+original; Save in the menu keeps the exact place. A new game without one takes the first empty file, and if
 there is none it is not saved there (the inn says so). A damaged file counts as empty.
 
 - $6400-$6BD2: 3 x 667 bytes: "U4", checksum, the used parts of $6000-$63FF (`lut_Kept`) and

@@ -193,12 +193,16 @@ def inn():
     tap(g, "a", 60, "b", 200)
     h = Game(sav=bytes(battery(g)))
     h.wait(100)
-    at = lambda q: (q.r(SY["mapflags"]) & 1, q.r(SY["cur_map"]), (q.r(SY["sm_scroll_x"]) + 7) & 63, (q.r(SY["sm_scroll_y"]) + 7) & 63)
-    check(at(h) == (1, town, x, y) and h.r24(0x601C) == 970, "loaded: at the door of the inn, not outside of the town: %s" % (at(h),))
-    h.press("down", hold=8), h.wait(60)
-    check(at(h) == (1, town, x, (y + 1) & 63) and h.badvram[0] == 0, "and one can walk: %s" % (at(h),))
-    h.press("up", hold=8), h.wait(200)
-    check(any(bytes(D.tiles("Inn")) in bytes(r) for r in screen(h)), "and go in again")
+    out = lambda q: (q.r(SY["ow_scroll_x"]), q.r(SY["ow_scroll_y"]))
+    check(h.r(SY["mapflags"]) & 1 == 0 and out(h) == out(g) and h.r24(0x601C) == 970, "loaded: outside of the town, as in the original: %s" % (out(h),))
+    h.press("down", hold=12), h.wait(60)
+    check(out(h) != out(g) and h.badvram[0] == 0, "and one can walk")
+    # Save in the menu, at the same door: the exact place
+    at = lambda q: (q.r(SY["mapflags"]) & 1, q.r(SY["cur_map"]), q.r(SY["sm_scroll_x"]), q.r(SY["sm_scroll_y"]))
+    tap(g, "start", 80, "up", "a", 100, "a", 60, "a", 60, "b", 120)
+    h = Game(sav=bytes(battery(g)))
+    h.wait(100)
+    check(at(h) == at(g) and at(h)[:2] == (1, town), "Save in the menu: the same place in the town: %s" % (at(h),))
 
 
 def keyitems():

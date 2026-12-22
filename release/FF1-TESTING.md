@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 9 (2026-12-22), `ff1-ult.nes` CRC32 `D3F9FE4C`. When something looks wrong, a
+Build 10 (2026-12-22), `ff1-ult.nes` CRC32 `496C2A26`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -21,7 +21,7 @@ screenshot and the save file (`.sav`) are enough.
 | Equip in battle: numbers, spells that were cast before, bag, turn | 40 changes |
 | Saves of build 3: bag and worn gear | 4 saves |
 | Three files: save, load, replace, damaged file, inn with and without an empty file | 20 checks |
-| Inn in Cornelia as played: through the door, sleep, switch off, load, walk, go in again | 7 checks |
+| Inn in Cornelia as played: through the door, sleep, switch off, load outside of the town, walk; Save in the menu keeps the place | 7 checks |
 | Battle boxes: every edge, with every monster's name; nothing in the last lines | 128 monsters |
 | A save made by build 4 itself, loaded here | 0 different |
 | Where every item, weapon and armor comes from, against the GBA ROM | 177: 108 can be found, as there |
@@ -33,7 +33,7 @@ screenshot and the save file (`.sav`) are enough.
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 9)
+## Please try (new in builds 9 and 10)
 1. **Your save**: does it go on? If it was made in an extra dungeon, you are in front of the cave, and
    the cave is gone.
 2. **Rooms** in castles and towns: do people get in your way?
@@ -41,7 +41,7 @@ screenshot and the save file (`.sav`) are enough.
 
 ## Still good to try from build 6
 1. **Battle**: is every box whole on your screen now, names, damage and messages?
-2. **Inn**: sleep, switch off, load: at the door of the inn, in town.
+2. **Inn**: sleep, switch off, load: outside of the town.
 3. **New game**: SELECT changes only the selected character.
 
 ## Still good to try from build 5
