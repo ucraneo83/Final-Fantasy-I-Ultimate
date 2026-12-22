@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 10 (2026-12-22), `ff1-ult.nes` CRC32 `496C2A26`. When something looks wrong, a
+Build 11 (2026-12-22), `ff1-ult.nes` CRC32 `316EEC58`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -30,6 +30,7 @@ screenshot and the save file (`.sav`) are enough.
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
 | Config, play time, Order, battle cursor | done |
+| Main menu: gil (0, 108, 999999) and orbs in the middle of their boxes, also after the item menu | 27 checks |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 

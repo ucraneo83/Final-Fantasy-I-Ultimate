@@ -8473,6 +8473,7 @@ DrawMainMenu:
 DrawMainMenuGoldBox:
     LDA #5               ; draw main/item box number 5 (the GP box)
     JSR DrawMainItemBox
+    DEC dest_y           ; Ultimate: the box has one line inside, the text goes on it
     LDA #$01             ; draw menu string ID=$01  (current GP, followed by " G")
     JMP DrawMenuString
 
@@ -8961,12 +8962,12 @@ DrawMagicMenuMainBox:
 ;;  Item menu boxes are also used for the magic menu.
 
 lut_MainItemBoxes:
-    .BYTE   $02,$02,$08,$07    ; main menu - box holding the orbs
+    .BYTE   $02,$02,$08,$08    ; main menu - box holding the orbs
     .BYTE   $0B,$01,$0A,$0E    ; main menu - Character 0's stat box
     .BYTE   $15,$01,$0A,$0E    ; main menu - Character 1's stat box
     .BYTE   $0B,$0F,$0A,$0E    ; main menu - Character 2's stat box
     .BYTE   $15,$0F,$0A,$0E    ; main menu - Character 3's stat box
-    .BYTE   $01,$09,$0A,$04    ; main menu - GP box
+    .BYTE   $01,$0A,$0A,$03    ; main menu - GP box (Ultimate: one line inside, the option box needs the room)
     .BYTE   $02,$0D,$08,$10    ; main menu - option box (containing further menu options)
     .BYTE   $01,$01,$08,$04    ; item menu - "ITEM" title box
     .BYTE   $01,$16,$1E,$07    ; item menu - Description box at the bottom
