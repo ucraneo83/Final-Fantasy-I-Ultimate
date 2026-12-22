@@ -9,28 +9,58 @@
 .include "Constants.inc"
 .include "gba/dlg.inc"
 .include "gba/soc_nums.inc"
+.include "gba/soc_dun.inc"
 
 .export U_SocEnter, U_SocMap, U_SocDress, U_SocTileset, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk
+.export U_SocTravel, U_SocBoard, U_SocAfter
 .export soc_chr
-.import FarJsr
+.import FarJsr, U_ChestGil
+.import lut_SocCaveX, lut_SocCaveY
 
-SHRINE_ORDER  = 1               ; index in lut_SocFloors: 0 entrance, 1 last floor, 2-5 the others
-SHRINE_POOL   = 4
-
-T_CHEST = $64                   ; (tools/soc.py)
+T_RFLOOR = $2E                  ; (tools/soc.py) floor and chest in a room
+T_CHEST = $64
 T_RCHEST = $65
 T_SEALED = $6A
+BOSS = $1B                      ; the number of an object that is a boss
+K_GRASS = 0                     ; what the squares of a world are (+ $80: an airship can land there)
+K_RIVER = 4
+K_SEA = 5
+K_ROCK = 6
+K_DOCK = 7
+K_OTHER = 8
 
 .segment "BANK_15"
 
   .include "gba/soc_floors.inc"
-soc_maps: .incbin "gba/soc_maps.bin"
-soc_sets: .incbin "gba/soc_sets.bin"
-soc_items: .incbin "gba/soc_items.bin"      ; 4 for each floor, then the one of the last floor
-soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB for each set outdoors
+soc_items: .incbin "gba/soc_items.bin"      ; 5 for each depth, 2 bytes: item, $FF or gil (the first of a dungeon is at
+                                            ;  lut_DunRow)
+soc_depths: .incbin "gba/soc_depths.bin"    ; for each depth: the floor that is always there (0 = one of the pool),
+                                            ;  how many chests
+soc_kinds: .incbin "gba/soc_kinds.bin"      ; the tiles of the worlds: K_...
+lut_DunOrb: .byte orb_earth-orb_fire, orb_fire-orb_fire, orb_water-orb_fire, orb_air-orb_fire
+lut_SetTile:  .byte $6E, $14, $45, $64, $2B, 0     ; the tile of the world map with the right backdrop for battles
+lut_KindTile: .byte 0, $45, $55, $14, $44, $17, 0, 0, 0     ; (and on the worlds)
 
-lut_SetTile:  .byte $64, $14, $45           ; the tile of the world map with the right backdrop for battles
-lut_Chests:   .byte 2, 2, 3, 4              ; how many a floor has (0x21B408 of the GBA)
+;;  soc_dun = the dungeon that map cur_map belongs to
+Dungeon:
+    LDX #SOC_DUNGEONS
+    LDA cur_map
+    AND #$7F
+  : DEX
+    CMP lut_DunFirst, X
+    BCC :-
+    STX soc_dun
+    RTS
+
+;;  X = the row of this depth in soc_depths and soc_items
+Row:
+    JSR Dungeon
+    LDA lut_DunRow, X
+    CLC
+    ADC soc_floor
+    TAX
+    DEX
+    RTS
 
 ;;  sp = the data of floor cur_map, after the map and the set
 FloorPtr:
@@ -41,13 +71,13 @@ FloorPtr:
     STA soc_p
     LDA lut_SocFloors+1, X
     STA soc_p+1
-    LDY #2
+    LDY #3                      ; (address and bank of the map)
     LDA (soc_p), Y
     STA soc_set
-    INY
+    LDY #5                      ; (4: number of its first boss)
     RTS
 
-;;  Y = the start of list number X of the floor: its count.  (starts, exits, chests, objects, seals)
+;;  Y = the start of list number X of the floor: its count.  (starts, exits, chests, objects, seals, more)
 List:
     STX soc_t
     JSR FloorPtr
@@ -72,7 +102,7 @@ List:
     BNE @Loop
   @Done:
     RTS
-  @Size: .byte 2, 5, 2, 4, 2
+  @Size: .byte 2, 5, 2, 5, 2
 
 ;;  a number that follows from the seed: 0 to A-1
 Rnd:
@@ -122,7 +152,22 @@ U_SocEnter:
     STA soc_floor
     STA soc_open
     STA soc_boss
-    LDA #$80
+    STA soc_veh
+    LDX #SOC_DUNGEONS-1         ; which cave
+  : LDA ow_scroll_x
+    CLC
+    ADC #7
+    CMP lut_SocCaveX, X
+    BNE :+
+      LDA ow_scroll_y
+      CLC
+      ADC #7
+      CMP lut_SocCaveY, X
+      BEQ :++
+  : DEX
+    BNE :--
+  : LDA lut_DunFirst, X
+    ORA #$80
     STA cur_map
     ; <- flow into
 
@@ -215,22 +260,86 @@ U_SocStep:
   @NextFloor:
     LDA #0
     STA soc_open
+    STA soc_boss
     INC soc_floor
     JSR FloorMap
+    JSR Vehicles
     JSR Start
     SEC
     RTS
 
+;;  the ship and the airship of a world: where they are first
+Vehicles:
+    LDX #5
+    JSR List
+    LDA #0
+    STA soc_veh
+    STA soc_vnext
+    LDA (soc_p), Y
+    BEQ @Exit
+    INY
+    LDA (soc_p), Y
+    STA soc_shipx
+    INY
+    LDA (soc_p), Y
+    STA soc_shipy
+    INY
+    LDA (soc_p), Y
+    STA soc_airx
+    INY
+    LDA (soc_p), Y
+    STA soc_airy
+    JSR Levistone
+    BCS @Exit
+      LDA #$FF
+      STA soc_airx
+  @Exit:
+    RTS
+
+Levistone:                      ; C set if the party has it, or had it
+    LDA item_floater
+    ORA airship_vis
+    CMP #1
+    RTS
+
 ;;  cur_map = the map of floor soc_floor (1...)
 FloorMap:
+    JSR Row
+    TXA
+    ASL A
+    TAX
+    LDA soc_depths, X
+    BEQ @Pool
+      ORA #$80
+      STA cur_map
+      RTS
+  @Pool:
+    LDY soc_floor               ; how many of the pool came before it
+    LDA #0
+    STA soc_t+4
+  @Count:
+    DEY
+    BEQ @Counted
+    DEX
+    DEX
+    LDA soc_depths, X
+    BNE @Count
+    INC soc_t+4
+    BNE @Count
+  @Counted:
+    LDX soc_dun
+    LDA lut_DunPoolN, X
+    STA soc_t+3
     LDA #0
     JSR Seed
-    LDX #SHRINE_POOL-1          ; the floors, shuffled
-  : TXA
+    LDX soc_t+3
+    DEX
+  : TXA                         ; the floors, shuffled
     STA u_list, X
     DEX
     BPL :-
-    LDY #SHRINE_POOL-1
+    LDY soc_t+3
+    DEY
   @Shuffle:
     TYA
     CLC
@@ -245,17 +354,28 @@ FloorMap:
     STA u_list, Y
     DEY
     BNE @Shuffle
-    LDX soc_floor
-    CPX #SHRINE_POOL+1
-    BCS @Last
-      LDA u_list-1, X
-      CLC
-      ADC #$82
-      STA cur_map
-      RTS
-  @Last:
-    LDA #$81
+    LDY soc_t+4
+    LDX soc_dun
+    LDA u_list, Y
+    CLC
+    ADC lut_DunPool, X
+    ORA #$80
     STA cur_map
+    JSR FloorPtr
+    LDA soc_set
+    CMP #SET_WORLD              ; a world: one of three
+    BNE @Exit
+      LDA #3
+      JSR Rnd
+      CMP #1
+      BNE :+
+        JSR Levistone           ; (the way out of the second one is by airship)
+        LDA #1
+        ADC #$FF                ; 1 with it, 0 without
+    : CLC
+      ADC cur_map
+      STA cur_map
+  @Exit:
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -270,26 +390,30 @@ U_SocMap:
     INY
     LDA (soc_p), Y
     STA tmp+1
-    LDA #<.BANK(soc_maps)
+    INY
+    LDA (soc_p), Y
     STA tmp+5
     RTS
 
-;;  soc_here = a bit for each place of a chest that has one.  B5 always has its own
+;;  soc_here = a bit for each place of a chest that has one
 ChestMask:
     LDA #0
     STA soc_here
-    LDA cur_map
-    CMP #$81
-    BEQ @Fixed
-    LDX soc_floor
+    LDA soc_floor
     BEQ @Exit                   ; (none at the entrance)
-    LDA lut_Chests-1, X
+    JSR Row
+    TXA
+    ASL A
+    TAX
+    LDA soc_depths+1, X
     STA soc_t+3
+    BEQ @Exit
     LDA soc_floor
     JSR Seed
     LDX #2
     JSR List
     LDA (soc_p), Y              ; how many places
+    BEQ @Exit
     STA soc_t+4
     CMP soc_t+3
     BCS @Pick
@@ -307,9 +431,6 @@ ChestMask:
     DEC soc_t+3
     BNE @Pick
   @Exit:
-    RTS
-  @Fixed:
-    INC soc_here
     RTS
 lut_SocBit: .byte 1, 2, 4, 8, 16, 32, 64, 128
 
@@ -349,13 +470,13 @@ U_SocDress:
       JSR Cell
       TYA
       PHA
-      LDX #T_CHEST
-      LDA cur_map
-      CMP #$81
+      JSR GetCell
+      CMP #T_RFLOOR
       BNE :+
-        INX                     ; (T_RCHEST: in a room)
-    : TXA
-      JSR SetCell
+        LDA #T_RCHEST
+        BNE :++
+    : LDA #T_CHEST
+    : JSR SetCell
       PLA
       TAY
   @NoChest:
@@ -388,97 +509,142 @@ Shut:
     RTS
 
 SetCell:                        ; tile A at soc_t+5
+    JSR CellPtr
+    STA (tmp+6), Y
+    RTS
+GetCell:
+    JSR CellPtr
+    LDA (tmp+6), Y
+    RTS
+  CellPtr:
     LDY soc_t+5
     STY tmp+6
     LDY soc_t+6
     STY tmp+7
     LDY #0
-    STA (tmp+6), Y
     RTS
 
-;;  U_SocTileset: the properties, tiles and colours of the floor's set at $0400
-U_SocTileset:
-    JSR FloorPtr
-    LDX soc_set
-    LDA @Lo, X
-    STA soc_p
-    LDA @Hi, X
-    STA soc_p+1
-    LDA #0
-    STA tmp+2
-    LDA #>tileset_data
-    STA tmp+3
+;;  the object at place X: Y = its data at (soc_p).  C clear = there is none.  (Of more than
+;;  15 people some are not there in this visit; on a world the first 6 places are for the ship...)
+Object:
+    LDA soc_set
+    CMP #SET_WORLD
+    BNE :+
+      TXA
+      SEC
+      SBC #6
+      TAX
+      BCC @None
+  : STX soc_t+3
     LDX #3
-    LDY #0
-  : LDA (soc_p), Y
-    STA (tmp+2), Y
+    JSR List
+    LDA (soc_p), Y
+    STA soc_t+4
     INY
-    BNE :-
-    INC soc_p+1
-    INC tmp+3
-    DEX
-    BNE :-
-  : LDA (soc_p), Y
-    STA (tmp+2), Y
-    INY
-    CPY #$B0
-    BNE :-
+    LDA soc_t+3
+    CMP soc_t+4
+    BCS @None
+    LDX soc_t+4
+    CPX #16
+    BCC @This
+      LDA soc_floor             ; many: from one of them on, every seventh
+      ORA #$10
+      JSR Seed
+      LDA soc_t+4
+      JSR Rnd
+      LDX soc_t+3
+      BEQ @This
+    : CLC
+      ADC #7
+      CMP soc_t+4
+      BCC :+
+        SBC soc_t+4
+    : DEX
+      BNE :--
+  @This:
+    STA soc_t+5                 ; * 5
+    ASL A
+    ASL A
+    ADC soc_t+5
+    STA soc_t+5
+    TYA
+    ADC soc_t+5
+    TAY
+    SEC
     RTS
-  @Lo: .byte <soc_sets, <(soc_sets+$3B0), <(soc_sets+$760)
-  @Hi: .byte >soc_sets, >(soc_sets+$3B0), >(soc_sets+$760)
+  @None:
+    CLC
+    RTS
 
 ;;  U_SocObjects: 15 objects in the form of lut_MapObjects at u_list (number 0 = none)
 U_SocObjects:
+    JSR Dungeon
+    JSR FloorPtr
     LDA #0
     LDX #44
   : STA u_list, X
     DEX
     BPL :-
-    LDX #3
-    JSR List
-    LDA (soc_p), Y
-    STA soc_t+3
-    INY
-    LDX #0
+    LDA #0
   @Object:
-    DEC soc_t+3
-    BMI @Exit
-    LDA (soc_p), Y              ; number, column, row, flags
+    STA soc_here                ; the place
+    TAX
+    JSR Object
+    BCC @Next
+    LDA soc_here
+    ASL A
+    ADC soc_here
+    TAX
+    LDA (soc_p), Y              ; number, column, row, flags, text
     STA u_list, X
+    CMP #OBJID_LUTEPLATE        ; what shuts the entrance: gone with the Fiend
+    BNE :+
+      JSR Orb
+      BEQ @There
+      BNE @Gone
+  : CMP #BOSS                   ; a boss: gone when it was defeated
+    BNE @There
+      LDA soc_here
+      CLC
+      ADC #1
+      CMP soc_boss
+      BNE @There
+  @Gone:
+    LDA #0
+    STA u_list, X
+  @There:
     INY
     LDA (soc_p), Y
     INY
     INY
     ORA (soc_p), Y
-    ORA #$40                    ; (they stand still)
     STA u_list+1, X
     DEY
     LDA (soc_p), Y
     STA u_list+2, X
-    INY
-    INY
-    LDA u_list, X
-    CMP #OBJID_LUTEPLATE        ; what shuts the entrance: gone with the first Fiend
-    BNE :+
-      LDA orb_earth
-      BEQ @Next
-      BNE @Gone
-  : CMP #$1B                    ; a boss: gone when it was defeated
-    BNE @Next
-      LDA @Third, X
-      CMP soc_boss
-      BNE @Next
-  @Gone:
-    LDA #0
-    STA u_list, X
   @Next:
-    INX
-    INX
-    INX
+    LDA soc_here
+    CLC
+    ADC #1
+    CMP #15
     BNE @Object
-  @Exit:
+    LDA soc_veh                 ; (after loading a file, too)
+    STA soc_vnext
     RTS
-  @Third: .byte 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4
+
+;;  Z clear if the crystal of this dungeon shines.  X, Y kept
+Orb:
+    TYA
+    PHA
+    LDY soc_dun
+    LDA lut_DunOrb, Y
+    TAY
+    LDA orb_fire, Y
+    STA soc_t+5
+    PLA
+    TAY
+    LDA soc_t+5
+    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  talking
@@ -509,21 +675,44 @@ U_SocChest:
     STA soc_bit
     AND soc_open
     BNE @Open
-    LDA cur_map
-    CMP #$81
-    BNE :+
-      LDA soc_items+16
+    STX soc_t
+    JSR Row                     ; (row * 5 + place) * 2
+    LDA #0
+    STA soc_p+1
+    TXA
+    STX soc_p
+    ASL A
+    ASL A
+    ROL soc_p+1
+    ADC soc_p
+    BCC :+
+      INC soc_p+1
+      CLC
+  : ADC soc_t
+    BCC :+
+      INC soc_p+1
+  : ASL A
+    ROL soc_p+1
+    CLC
+    ADC #<soc_items
+    STA soc_p
+    LDA soc_p+1
+    ADC #>soc_items
+    STA soc_p+1
+    LDY #1
+    LDA (soc_p), Y
+    CMP #$FF
+    BEQ :+
+      TAX                       ; gil
+      DEY
+      LDA (soc_p), Y
+      STA tmp
+      TXA
+      FARJSR U_ChestGil
       CLC
       RTS
-  : STX soc_t
-    LDA soc_floor
-    SEC
-    SBC #1
-    ASL A
-    ASL A
-    ORA soc_t
-    TAX
-    LDA soc_items, X
+  : DEY
+    LDA (soc_p), Y
     CLC
     RTS
   @Open:
@@ -532,41 +721,280 @@ U_SocChest:
 
 ;;  U_SocTalk: object X of mapobj.  A = dialogue $100 + A; C set = a battle: Y = its formation
 U_SocTalk:
-    TXA                         ; its place in the list
+    JSR Dungeon                 ; (X of before is in talkobj)
+    LDA talkobj                 ; its place in the list
     LSR A
     LSR A
     LSR A
     LSR A
-    TAY
-    LDA cur_map
-    CMP #$81
+    STA soc_here
+    TAX
+    JSR Object
+    LDA (soc_p), Y
+    CMP #BOSS
     BEQ @Boss
-    LDA #DLGX_SHRINE_SEAL
-    CPY #0
-    BNE :+
-      LDA #DLGX_SHRINE_SHUT
-      LDY orb_earth
-      BEQ :+
-        LDA #DLGX_SHRINE_OPEN
-  : CLC
-    RTS
-  @Boss:
+    PHA
     INY
-    STY soc_boss
-    LDA #0
-    STA mapobj_id, X            ; it is gone
-    TYA
-    PHA
-    JSR Shut                    ; and the door is barred
-    PLA
+    INY
+    INY
+    INY
+    LDA (soc_p), Y
     TAY
-    LDA @Text-1, Y
-    PHA
+    PLA
+    CMP #OBJID_LUTEPLATE
+    BEQ @Text
+    LDX soc_floor               ; who stands at the entrance knows about the Fiend: the next text
+    BNE @Text
+      JSR Orb
+      BEQ @Text
+        INY
+  @Text:
     TYA
     CLC
-    ADC #SOC_BOSSFORM-1
+    RTS
+  @Boss:
+    TYA
+    PHA
+    LDX soc_here
+    INX
+    STX soc_boss
+    LDX talkobj
+    LDA #0
+    STA mapobj_id, X            ; it is gone
+    JSR Shut                    ; and the door is barred
+    LDY #4
+    LDA (soc_p), Y              ; the first boss of this floor
+    CLC
+    ADC soc_boss
+    TAX
+    DEX
+    PLA
+    TAY
+    INY
+    INY
+    INY
+    INY
+    LDA (soc_p), Y
+    PHA
+    TXA
     TAY
     PLA
     SEC
     RTS
-  @Text: .byte DLGX_SHRINE_BOSS1, DLGX_SHRINE_BOSS2, DLGX_SHRINE_BOSS3, DLGX_SHRINE_BOSS4
+
+;;  U_SocAfter: after a battle.  C set = something is said, dialogue $100 + A, and then there is
+;;  another battle, formation Y: Scarmiglione rises again
+U_SocAfter:
+    LDA btlformation
+    BNE @No
+    JSR Dungeon
+    CPX #1
+    BNE @No
+    LDA soc_boss
+    BEQ @No                     ; (formation 0 is only his)
+    LDA #DLGX_HELL_AGAIN
+    LDY #4
+    SEC
+    RTS
+  @No:
+    CLC
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  the worlds: on foot, by canoe, ship and airship.  soc_veh = 0, 2, 4, 8 as in the original;
+;;  soc_vnext = what it is at the end of the step
+
+;;  C set, and A = what the square (tmp+4, tmp+5) is
+Kind:
+    LDA tmp+5
+    LSR A
+    LSR A
+    ORA #>mapdata
+    STA soc_p+1
+    LDA tmp+5
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ORA tmp+4
+    STA soc_p
+    LDY #0
+    LDA (soc_p), Y
+    TAX
+    LDA soc_kinds, X
+    RTS
+
+;;  X, Y = where the party is
+Here:
+    LDA sm_scroll_y
+    CLC
+    ADC #7
+    AND #$3F
+    TAY
+    LDA sm_scroll_x
+    CLC
+    ADC #7
+    AND #$3F
+    TAX
+    RTS
+
+;;  U_SocTravel: may the party go to (tmp+4, tmp+5)?  A = 0: no; 1: yes, and nothing happens there;
+;;  2: as far as this is concerned
+U_SocTravel:
+    LDA soc_vnext
+    STA soc_veh
+    CMP #8
+    BNE :+
+      LDA #1
+      RTS
+  : JSR Kind
+    AND #$7F
+    STA soc_t
+    TAX
+    LDA lut_KindTile, X
+    STA ow_tile
+    LDA soc_veh
+    CMP #4
+    BEQ @Ship
+      LDA tmp+4                 ; the ship is there: on board
+      CMP soc_shipx
+      BNE :+
+      LDA tmp+5
+      CMP soc_shipy
+      BNE :+
+        LDA #4
+        STA soc_vnext
+        LDA #1
+        RTS
+    : CPX #K_SEA
+      BEQ @No
+      CPX #K_ROCK
+      BEQ @No
+      CPX #K_RIVER
+      BNE @Land
+        LDA item_canoe
+        ORA has_canoe
+        BEQ @No
+        LDA #2
+        STA soc_vnext
+        BNE @Yes
+  @Ship:
+    CPX #K_SEA
+    BEQ @Yes
+    CPX #K_DOCK
+    BEQ @Leave
+    CPX #K_RIVER
+    BNE @No
+      LDA item_canoe
+      ORA has_canoe
+      BEQ @No
+      JSR @Moor
+      LDA #2
+      BNE @Now
+  @Leave:
+    JSR @Moor
+  @Land:
+    LDA #0
+  @Now:
+    STA soc_veh
+    STA soc_vnext
+  @Yes:
+    LDA #2
+    RTS
+  @No:
+    LDA #0
+    RTS
+  @Moor:
+    JSR Here
+    STX soc_shipx
+    STY soc_shipy
+    RTS
+
+;;  U_SocBoard: A was pressed, looking at (tmp+4, tmp+5).  C set = that was for the airship
+U_SocBoard:
+    LDA soc_vnext
+    STA soc_veh
+    CMP #8
+    BEQ @Land
+    CMP #0
+    BNE @No
+    JSR Here
+    CPX soc_airx
+    BNE @No
+    CPY soc_airy
+    BNE @No
+      JSR Kind                  ; (a chest comes first)
+      CPX #T_CHEST
+      BEQ @No
+      LDA #8
+      BNE @Set
+  @No:
+    CLC
+    RTS
+  @Land:
+    JSR Here
+    STX tmp+4
+    STY tmp+5
+    JSR Kind
+    BPL @Done                   ; not there
+      JSR Here
+      STX soc_airx
+      STY soc_airy
+      LDA #0
+      STA ow_tile
+  @Set:
+    STA soc_veh
+    STA soc_vnext
+  @Done:
+    SEC
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  the maps, and what they are drawn with
+
+.segment "BANK_19"
+  .incbin "gba/soc_maps0.bin"
+.segment "BANK_1A"
+  .incbin "gba/soc_maps1.bin"
+
+.segment "BANK_18"
+soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB each: forest, desert, world
+soc_sets: .incbin "gba/soc_sets.bin"
+
+;;  U_SocTileset: the properties, tiles and colours of the floor's set (soc_set) at $0400
+U_SocTileset:
+    LDX soc_set
+    LDA @Lo, X
+    STA soc_p
+    LDA @Hi, X
+    STA soc_p+1
+    LDA #0
+    STA tmp+2
+    LDA #>tileset_data
+    STA tmp+3
+    LDX #3
+    LDY #0
+  : LDA (soc_p), Y
+    STA (tmp+2), Y
+    INY
+    BNE :-
+    INC soc_p+1
+    INC tmp+3
+    DEX
+    BNE :-
+  : LDA (soc_p), Y
+    STA (tmp+2), Y
+    INY
+    CPY #$B0
+    BNE :-
+    RTS
+  @Lo:
+.repeat 6, k
+    .byte <(soc_sets+k*$3B0)
+.endrepeat
+  @Hi:
+.repeat 6, k
+    .byte >(soc_sets+k*$3B0)
+.endrepeat

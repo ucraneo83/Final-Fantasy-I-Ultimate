@@ -3,6 +3,7 @@
 Most of them are monsters of the base game in other colours, so the NES's pictures serve; the
 three colours of each follow from how the GBA recolours them. Nothing of the output is committed.
 """
+import multiprocessing
 import struct
 from soc import lz
 
@@ -10,6 +11,7 @@ G_ENEMY, G_AI, G_AIOF = 0x223F4C, 0x22F17C, 0x22F0B8   # 32 bytes each; 16 bytes
 G_FORM = 0x2288B4                                      # 20 bytes: kind, cannot run, surprise, music; 4 x (monster, from, to, -)
 G_PIC = 0x222604 + 12 * 39                             # 12 bytes per monster: pictures, colours, layout
 FIRST, COUNT = 128, 67
+NEW_ATTACKS = 3                 # Thunder, Scorch, Ray: number 26 and on
 # the NES's 64 colours as red, green, blue
 RGB = [int(c, 16) for c in """545454 001E74 081090 300088 440064 5C0030 540400 3C1800 202A00 083A00 004000 003C00 00323C 000000 000000 000000
 989698 084CC4 3032EC 5C1EE4 8814B0 A01464 982220 783C00 545A00 287200 087C00 007628 006678 000000 000000 000000
@@ -65,7 +67,8 @@ def recolour(g, new, base, nes):
     return out
 
 
-def build(g, prg, put, element, gear, pictures, encounters, bosses):
+def build(g, prg, put, element, gear, pictures, encounters, rowof, bosses):
+    """encounters, bosses: for each dungeon"""
     u16 = lambda o: struct.unpack_from("<H", g, o)[0]
     stats, inte, agi, drop = bytearray(), bytearray(), bytearray(), bytearray()
     for m in range(FIRST, FIRST + COUNT):
@@ -89,8 +92,8 @@ def build(g, prg, put, element, gear, pictures, encounters, bosses):
         for k in range(2, 10):
             r[k] = spell[b[k]]
         for k in range(11, 15):
-            # (the same numbers in both, and the same names; from 26 on they are new)
-            r[k] = b[k] if b[k] < 26 or b[k] == 0xFF else 0xFF
+            # (the same numbers in both, and the same names)
+            r[k] = b[k] if b[k] < 26 + NEW_ATTACKS or b[k] == 0xFF else 0xFF
         if all(x == 0xFF for x in r[11:15]):
             r[1] = 0
         ai += r
@@ -111,9 +114,10 @@ def build(g, prg, put, element, gear, pictures, encounters, bosses):
             kind[m], col[m] = page[b], nes if m < FIRST else recolour(g, m, b, nes)
 
     # formations: 16 bytes like the NES's, 8 colours, 4 pictures (page + $10 second + $20 large, $FF none)
-    forms, index = bytearray(), {}
+    forms, index = [], []            # for each dungeon: first its bosses
 
     def form(n):
+        forms, index = lists
         if n in index:
             return index[n]
         r = g[G_FORM + 20 * n:G_FORM + 20 * n + 20]
@@ -142,14 +146,19 @@ def build(g, prg, put, element, gear, pictures, encounters, bosses):
             ids[k], qty[k] = m - FIRST if m >= FIRST else m, x[1] << 4 | x[2]
             assert m >= FIRST or m >= COUNT, n
         pals += [pals[0]] * (2 - len(pals))
-        forms.extend([r[0] << 4, gfx, *ids, *qty, 0, 0, r[2], assign | (r[1] & 1), 0, 0])
+        # nine small ones, four large ones, or both (2 + 6): by the NES's pictures (the GBA has a wolf as a large one)
+        sizes = {kind[x[0]] >> 5 & 1 for x in groups}
+        forms.extend([(2 if len(sizes) == 2 else sizes.pop()) << 4, gfx, *ids, *qty, 0, 0, r[2], assign | (r[1] & 1), 0, 0])
         forms.extend([0x0F, *pals[0], 0x0F, *pals[1], *slots])
-        index[n] = len(index)
+        index[n] = len(forms) // 28 - 1
         return index[n]
-    rows = [[form(n) for n in row] for row in encounters]
-    chr_, lays, where = bytearray(), bytearray(), bytearray()
-    for k, m in enumerate(bosses):
-        tiles, lay, side, pals = boss(g, m, STARTS)
+    chr_, lays, where, shown = bytearray(), bytearray(), bytearray(), bytearray()
+    flat = [m for b in bosses for m in b]
+    bossforms = []
+    with multiprocessing.get_context("fork").Pool() as pool:
+        drawn = pool.starmap(boss, [(g, m, STARTS) for m in flat])
+    for k, m in enumerate(flat):
+        tiles, lay, side, pals = drawn[k]
         # the palettes of 4 x 4 blocks of 32 x 32 points from (0, 32) on; the picture starts at (16, 48)
         old, att = prg[0x2D420 + 0xA8:0x2D420 + 0xB8], bytearray()
         for b in range(16):
@@ -161,14 +170,35 @@ def build(g, prg, put, element, gear, pictures, encounters, bosses):
         where += struct.pack("<HB", len(chr_), len(tiles))
         chr_ += b"".join(tiles)
         lays += bytes(lay) + att
-        forms.extend([0x40, 0, m - FIRST, 0xFF, 0xFF, 0xFF, 0x11, 0, 0, 0, 0, 0, 4, 1, 0, 0])
-        forms.extend([0x0F, *pals[0], 0x0F, *pals[1], 0xFE, k, 0xFF, 0xFF])
+        bossforms.append(bytes([0x40, 0, m - FIRST, 0xFF, 0xFF, 0xFF, 0x11, 0, 0, 0, 0, 0, 4, 1, 0, 0,
+                                0x0F, *pals[0], 0x0F, *pals[1], 0xFE, k, 0xFF, 0xFF]))
+        for b in range(16):                 # the same for the bestiary: from (0, 0) on, the picture starts at (16, 16)
+            v = 0
+            for q in range(4):
+                x, y = b % 4 * 2 + (q & 1) - 1, b // 4 * 2 + (q >> 1) - 1
+                v |= (side[y][x] + 1 if 0 <= x < 7 and 0 <= y < 6 else 3) << 2 * q
+            shown.append(v)
+        kind[m], col[m] = 0x80 | k, pals[0]
+    put("soc_bossatt.bin", shown)
+    # the bestiary: picture (as in soc_gfx, or $80 + boss, $FF = not there yet) and colours
+    put("soc_beast.bin", b"".join(bytes([kind.get(m, 0xFF)]) + bytes(col.get(m, (0, 0, 0))) for m in range(FIRST, FIRST + COUNT)))
     put("soc_bosschr.bin", chr_)
     put("soc_bosslay.bin", lays)
     put("soc_bosswhere.bin", where)
-    put("soc_nums.inc", ("SOC_BOSSFORM = %d\nSOC_BOSSES = %d\n" % (len(index), len(bosses))).encode())
-    put("soc_forms.bin", forms)
-    put("soc_encounters.bin", bytes(x for r in rows for x in r))
+    rows, start = [], []
+    for b, enc in zip(bosses, encounters):
+        lists = bytearray().join(bossforms[flat.index(m)] for m in b), {}
+        rows += [form(n) for row in enc for n in row]
+        start.append(sum(map(len, forms)))
+        forms.append(lists[0])
+        index.append(lists[1])
+        assert len(lists[0]) // 28 <= 255
+    put("soc_nums.inc", ("SOC_BOSSES = %d\n.macro SOC_FORMS where\n    .word %s\n.endmacro\n" % (
+        len(flat), ", ".join("where+%d" % x for x in start))).encode())
+    put("soc_bosspal.bin", b"".join(b[16:24] for b in bossforms))
+    put("soc_forms.bin", b"".join(forms))
+    put("soc_encounters.bin", bytes(rows))
+    put("soc_rowof.bin", bytes(rowof))
     return index, kind, col
 
 

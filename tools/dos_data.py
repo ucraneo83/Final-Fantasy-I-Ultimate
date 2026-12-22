@@ -119,13 +119,16 @@ def main():
         st += r[0:4] + r[5:15] + b"\0\0"
     put("start.bin", st)
 
-    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks
+    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks + the new ones
     def gba_id(n):
         if n < 64:
             return (n // 8) * 4 + n % 8 + 1 + (28 if n % 8 >= 4 else 0)
         return n - 1 if n >= 66 else None
     magic, cost = bytearray(prg[N_MAGIC:N_MAGIC + 92 * 8]), bytearray()
-    for n in range(92):
+    for n in range(92, 92 + soc_monsters.NEW_ATTACKS):      # (the rest as an old one for the same targets)
+        t = gba[G_SPELL + 16 * gba_id(n) + 1]
+        magic += next(magic[8 * k:8 * k + 8] for k in range(66, 92) if magic[8 * k + 3] == t)
+    for n in range(92 + soc_monsters.NEW_ATTACKS):
         g = gba_id(n)
         rec = magic[8 * n:8 * n + 8]
         if g is None:                    # potions: 50 HP, and the cure of poison
@@ -314,17 +317,10 @@ def main():
                     pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
     put("pictures.bin", b"".join(pic))
 
-    # Soul of Chaos: the floors (tools/soc.py), and 4 things for each of the 4 floors with chests + the last one
-    soc.build(gba, prg, put)
-    items = b""
-    for k in range(4):
-        o = struct.unpack_from("<I", gba, 0x21B3F4 + 4 * k)[0] & 0xFFFFFF
-        items += bytes(gear(*gba[o + 4 * i:o + 4 * i + 2]) for i in range(4))
-    put("soc_items.bin", items + bytes([gear(*gba[G_CHEST + 4 * 0xFC:G_CHEST + 4 * 0xFC + 2])]))
-
-    # ... and its monsters: 8 formations for each floor of the caves, the forest, the desert, and the last floor
-    rows = [struct.unpack_from("<8H", gba, b + 16 * f) for b in (0x217CF4, 0x217C54, 0x217F34) for f in range(4)]
-    soc_monsters.build(gba, prg, put, element, gear, pic, rows + [struct.unpack_from("<8H", gba, 0x217E34)], (128, 129, 130, 131))
+    # Soul of Chaos: the floors, what is in their chests, and their monsters
+    soc.build(gba, prg, put, out)
+    put("soc_items.bin", soc.things(gba, gear))
+    soc_monsters.build(gba, prg, put, element, gear, pic, *soc.encounters(gba), [d["bosses"] for d in soc.DUNGEONS])
 
     # the names that "Auto-Name" gives, the ones of up to 4 letters
     def letters(o):

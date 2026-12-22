@@ -8,7 +8,7 @@ numbers and the short words of the interface only.
 - The GBA kept the numbers of the NES dialogue ($01-$FF). Event scenes have their own
   numbers; `DIALOGUE` in the tool says which ones make up an NES dialogue, `EXTRA` adds
   texts the NES did not have.
-- 281 texts, 393 pages of 8 x 24 letters, 20 KB in banks 11 and 12 (even and odd numbers;
+- 329 texts, 447 pages of 8 x 24 letters, 22 KB in banks 11 and 12 (even and odd numbers;
   pair codes that can hold pairs again). The code is in `src/ult_dialogue.asm`.
 - An arrow at the lower right means there is another page: A turns it. Walking closes the
   box only on the last page. While a page turns, each frame draws one line and splits the

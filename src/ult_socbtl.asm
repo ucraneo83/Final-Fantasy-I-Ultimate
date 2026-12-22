@@ -7,8 +7,9 @@
 .include "macros.inc"
 .include "Constants.inc"
 .include "gba/soc_nums.inc"
+.include "gba/soc_dun.inc"
 
-.export U_SocBattle, U_SocForm, U_SocMore, U_SocBossCHR, U_SocBossLay, U_SocBossPal
+.export U_SocBattle, U_SocForm, U_SocMore, U_SocBossCHR, U_SocBossLay, U_SocBossPal, U_SocBeast, U_SocBossShow
 .import FarJsr, Roll
 
 FORM = 28                       ; bytes: 16 as in lut_BattleFormations, 8 colours, 4 pictures
@@ -16,36 +17,55 @@ FORM = 28                       ; bytes: 16 as in lut_BattleFormations, 8 colour
 .segment "BANK_16"
 
 soc_forms:      .incbin "gba/soc_forms.bin"
-soc_encounters: .incbin "gba/soc_encounters.bin"        ; 8 for each: 3 sets * 4 floors, the last floor
+soc_encounters: .incbin "gba/soc_encounters.bin"        ; rows of 8
+soc_rowof:      .incbin "gba/soc_rowof.bin"             ; for each floor: its row for depth 1 (a world: for land, then water)
+lut_DunForms:   SOC_FORMS soc_forms                     ; each dungeon has its own formations: first the bosses
 soc_stats:      .incbin "gba/soc_stats.bin"
 u_socmore:      .incbin "gba/soc_more.bin"      ; intelligence, agility, then drops (item, chance)
 
 ;;  U_SocBattle: a formation for this place
 U_SocBattle:
-    LDX #12
     LDA cur_map
-    CMP #$81
-    BEQ :+
-    LDA soc_set
-    ASL A
-    ASL A
-    CLC
-    ADC soc_floor
+    AND #$7F
     TAX
-    DEX
-  : TXA
+    LDY soc_floor
+    DEY
+    LDA soc_set
+    CMP #SET_WORLD
+    BNE :+
+      LDY #0
+      LDA soc_vnext             ; ship or canoe
+      BEQ :+
+        INY
+  : TYA
+    CLC
+    ADC soc_rowof, X
+    LDX #0
+    STX soc_t+1
     ASL A
+    ROL soc_t+1
     ASL A
+    ROL soc_t+1
     ASL A
+    ROL soc_t+1
     STA soc_t
     LDA #8
     LDX #0
     FARJSR Roll
     ORA soc_t
-    TAX
-    LDA soc_encounters, X
+    CLC
+    ADC #<soc_encounters
+    STA soc_p
+    LDA soc_t+1
+    ADC #>soc_encounters
+    STA soc_p+1
+    LDY #0
+    LDA (soc_p), Y
     STA btlformation
     RTS
+
+lut_SocFirst: .byte $80
+    SOC_NEXT
 
 ;;  U_SocForm: everything about formation btlformation: btl_formdata, soc_pals, soc_gfx, soc_stat
 U_SocForm:
@@ -73,12 +93,23 @@ U_SocForm:
     LDA tmp+1
     SBC tmp+3
     STA tmp+1
+    LDX #SOC_DUNGEONS-1         ; which dungeon
+    LDA cur_map
+  : CPX #0
+    BEQ :+
+    CMP lut_SocFirst, X
+    BCS :+
+    DEX
+    BPL :-
+  : TXA
+    ASL A
+    TAX
     CLC
     LDA tmp
-    ADC #<soc_forms
+    ADC lut_DunForms, X
     STA tmp
     LDA tmp+1
-    ADC #>soc_forms
+    ADC lut_DunForms+1, X
     STA tmp+1
     LDY #15
   : LDA (tmp), Y
@@ -169,6 +200,88 @@ U_SocMore:
   @Add: .byte 0, SOC_MONSTERS
 lut_Stat: .byte <soc_stat, <(soc_stat+20), <(soc_stat+40), <(soc_stat+60)
 
+;;  U_SocBeast: for the bestiary: u_list = the 20 numbers of new monster X and two palettes;
+;;  A = its picture (soc_gfx of a boss is set)
+U_SocBeast:
+    STX soc_t+1
+    LDA #0
+    STA tmp+1
+    TXA                         ; * 20
+    ASL A
+    ASL A
+    ROL tmp+1
+    STA tmp
+    LDY tmp+1
+    STY tmp+3
+    ASL A
+    ROL tmp+1
+    ASL A
+    ROL tmp+1
+    CLC
+    ADC tmp
+    STA tmp
+    LDA tmp+1
+    ADC tmp+3
+    STA tmp+1
+    CLC
+    LDA tmp
+    ADC #<soc_stats
+    STA tmp
+    LDA tmp+1
+    ADC #>soc_stats
+    STA tmp+1
+    LDY #19
+  : LDA (tmp), Y
+    STA u_list, Y
+    DEY
+    BPL :-
+    LDA #0                      ; * 4: picture, three colours
+    STA tmp+1
+    LDA soc_t+1
+    ASL A
+    ASL A
+    ROL tmp+1
+    CLC
+    ADC #<soc_beast
+    STA tmp
+    LDA tmp+1
+    ADC #>soc_beast
+    STA tmp+1
+    LDY #3
+  : LDA (tmp), Y
+    STA u_list+20, Y
+    STA u_list+24, Y
+    DEY
+    BPL :-
+    PHA
+    LDA #$0F
+    STA u_list+20
+    STA u_list+24
+    PLA
+    BPL @Exit
+      AND #$7F                  ; a boss: both palettes, as in its battle
+      STA soc_gfx+1
+      TAX
+      LDY #0
+      LDA lut_BossPal, X
+      TAX
+    : LDA soc_bosspal, X
+      STA u_list+20, Y
+      INX
+      INY
+      CPY #8
+      BNE :-
+      LDA soc_gfx+1
+      ORA #$80
+  @Exit:
+    RTS
+lut_BossPal:
+.repeat SOC_BOSSES, k
+    .byte k*8
+.endrepeat
+soc_bosspal: .incbin "gba/soc_bosspal.bin"      ; both palettes of each
+soc_beast: .incbin "gba/soc_beast.bin"
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  the pictures of the bosses: 14 x 12 tiles, from tile $12 on
 
@@ -248,3 +361,67 @@ U_SocBossPal:
     BNE :-
     RTS
   @Offset: .byte $08, $09, $0A, $0B, $10, $11, $12, $13, $18, $19, $1A, $1B, $20, $21, $22, $23
+
+;;  U_SocBossShow: a boss in the bestiary: at column 2, row 2.  Screen off
+U_SocBossShow:
+    LDX soc_gfx+1
+    LDA lut_LayLo, X
+    STA tmp
+    LDA lut_LayHi, X
+    STA tmp+1
+    LDA $2002
+    LDA #$42
+    STA tmp+2
+    LDA #$20
+    STA tmp+3
+    LDY #0
+    LDX #12
+  @Row:
+    LDA tmp+3
+    STA $2006
+    LDA tmp+2
+    STA $2006
+    TXA
+    PHA
+    LDX #14
+  : LDA (tmp), Y
+    STA $2007
+    INY
+    DEX
+    BNE :-
+    LDA tmp+2
+    CLC
+    ADC #$20
+    STA tmp+2
+    BCC :+
+      INC tmp+3
+  : PLA
+    TAX
+    DEX
+    BNE @Row
+    LDA soc_gfx+1               ; the palettes: 4 x 4 bytes
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    TAX
+    LDY #$C0
+  @Palettes:
+    LDA #$23
+    STA $2006
+    STY $2006
+    LDA #4
+    STA tmp
+  : LDA soc_att, X
+    STA $2007
+    INX
+    DEC tmp
+    BNE :-
+    TYA
+    CLC
+    ADC #8
+    TAY
+    CPY #$E0
+    BNE @Palettes
+    RTS
+soc_att: .incbin "gba/soc_bossatt.bin"

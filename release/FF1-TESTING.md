@@ -1,12 +1,12 @@
 # FF1 Ultimate: what to test
 
-Build 7 (2026-12-22), `ff1-ult.nes` CRC32 `BE6AF4E7`. When something looks wrong, a
+Build 8 (2026-12-22), `ff1-ult.nes` CRC32 `F719C4A4`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
 | What | How much |
 |---|---|
-| Every dialogue, page by page, on the screen | 281 texts, 393 pages |
+| Every dialogue, page by page, on the screen | 329 texts, 447 pages |
 | Who says what at each step of the story (people with several texts) | 42 cases |
 | Every name in full on every screen (battle, bag, equip, magic, shops) | 845 checks |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
@@ -25,17 +25,36 @@ screenshot and the save file (`.sav`) are enough.
 | Battle boxes: every edge, with every monster's name; nothing in the last lines | 128 monsters |
 | Earthgift Shrine on foot: 8 whole visits, every chest, a save on every floor | done |
 | Its four bosses: words, fight to the end, loot, barred door, way out | 4 of 4 |
-| Its 26 formations fought to the end, HP and intelligence as in the GBA ROM | 26 of 26 |
+| Its formations fought to the end, HP and intelligence as in the GBA ROM | 46 of 46 |
 | The battles that come by themselves: only the ones of that floor and depth | 4 visits |
 | The order of its floors | all 24 come |
+| Hellfire Chasm on foot: whole visits, every chest, a save on every floor | 6 visits |
+| Its bosses: words, fight to the end, loot, barred door, the way on and out | 5 of 5 |
+| Its 72 formations fought to the end (long ones shortened after 40 seconds) | 72 of 72 |
+| Its battles that come by themselves, on land and at sea | 4 visits |
+| Every formation of both dungeons started 12 times: who, how many, never nobody | 118 of 118 |
+| In a room with somebody at the door: one gets out | done |
+| The three worlds: a way to every chest place, to Thule and out; no river without a canoe, no landing at a coast without a dock, none on water; around the world by airship; saves on board and in the air | 3 of 3 |
+| The people of the maze and the bats: they walk, and one can talk to them | 4 visits |
+| A file saved by build 7 in Earthgift Shrine | goes on |
 | A save made by build 4 itself, loaded here | 0 different |
-| Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
+| Bestiary: who is recorded, name, frame and picture page of each monster | 186 monsters |
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
 | Config, play time, Order, battle cursor | done |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 
-## Please try (new in build 7)
+## Please try (new in build 8)
+1. **Hellfire Chasm**: with the airship to the marshy peninsula in the north, north-west of Cornelia
+   (Marilith must be defeated). Land on the grass at its east end and walk west.
+2. **The worlds**: on some visits a floor is a little world. The ship waits near the start. With the
+   levistone or the airship of your own, an airship stands in a desert: A to take off and to land.
+   Where the ship waits is my guess: I could not find it in the GBA's data.
+3. **The bosses**: 4,000 to 15,000 HP. Too hard, too easy?
+4. **The maze**: do the people get in your way too much?
+5. **Bestiary**: the new monsters and bosses.
+
+## Still good to try from build 7
 1. **Earthgift Shrine**: from Cornelia west, the cave at the foot of the mountains (Lich must be
    defeated). Talk to the dwarf before and after that.
 2. **The floors**: forest, desert (the stairs are at the oasis), caves. Do they look right on your screen?

@@ -963,9 +963,17 @@ soc_seed        = $6E99     ; 2: the order of the floors and the chests of this 
 soc_floor       = $6E9B     ; 0 = the entrance, 1... = how deep
 soc_open        = $6E9C     ; the chests of this floor that were opened
 soc_boss        = $6E9D     ; 1-4 = the boss that was defeated in this visit
-soc_more        = $6E9E     ; 2: free
+soc_veh         = $6E9E     ; on a floor that is a world: 0 = on foot, 2 = canoe, 4 = ship, 8 = airship
+soc_shipx       = $6E9F     ; the ship there
+  ; (these 3 have a sum of their own in the save)
+soc_shipy       = $6EAD
+soc_airx        = $6EAE     ; the airship there ($FF = none)
+soc_airy        = $6EAF
   ; and only to work with:
-soc_set         = $6EA0     ; tileset: 0 = caves, 1 = forest, 2 = desert
+soc_set         = $6EA0     ; tileset: 0 = caves, 1 = forest, 2 = desert, 3 = volcano, 4 = blue caves, 5 = a world
+SET_WORLD       = 5
+soc_vnext       = $6E7E     ; soc_veh at the end of this step
+soc_dun         = $6E7F     ; the dungeon: 0 = Earthgift Shrine, 1 = Hellfire Chasm
 soc_bit         = $6EA1
 soc_here        = $6EA2
 soc_r           = $6EA3     ; 2

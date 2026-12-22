@@ -6,7 +6,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
+.export U_Chest, U_ChestGil, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
 .export U_BeastDrop
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
@@ -31,6 +31,7 @@ U_Chest:
       LDA tmp
       RTS
   @Gil:
+U_ChestGil:                     ; (the same for tmp + 256 * A gil)
     STA tmp+1
     STA u_mc+1
     LDA tmp
@@ -53,7 +54,7 @@ U_Chest:
     INX
     DEY
     BNE :-
-  : LDA @Text, Y
+  : LDA U_GilText, Y
     STA dlg_item, X
     BEQ :+
     INX
@@ -61,7 +62,7 @@ U_Chest:
     BNE :-
   : LDA #$FF
     RTS
-  @Text: .byte " gil", 0
+U_GilText: .byte " gil", 0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_UseItem: item A on character X, outside of battle.  C set = no effect
@@ -627,7 +628,22 @@ U_Drops:
 
 ;;  U_BeastDrop: A = what monster X leaves, Y = the chance in percent (0 = nothing)
 U_BeastDrop:
-    TXA
+    CPX #$80
+    BCC :+
+      TXA                       ; Soul of Chaos
+      AND #$7F
+      TAY
+      LDA #3
+      FARJSR U_SocMore
+      PHA
+      LDA #2
+      FARJSR U_SocMore
+      STA u_itemid
+      PLA
+      TAY
+      LDA u_itemid
+      RTS
+  : TXA
     ASL A
     TAX
     LDY u_drops+1, X

@@ -263,21 +263,28 @@ def beasts():
     got = {8 * k + b for k in range(25) for b in range(8) if g.r(SY["bestiary"] + k) >> b & 1}
     check(got == ids and ids, "bestiary: the defeated ones: %s" % got)
     # every page and every monster can be drawn
-    for k in range(16):
-        g.w(SY["bestiary"] + k, 0xFF)
+    beast = open(os.path.join(ROOT, "src/gba/soc_beast.bin"), "rb").read()
+    shown = [m for m in range(128) if m != 127] + [128 + k for k in range(len(beast) // 4) if beast[4 * k] != 0xFF]    # (the others cannot be met yet)
+    for m in shown + [127]:
+        g.w(SY["bestiary"] + m // 8, g.r(SY["bestiary"] + m // 8) | 1 << m % 8)
     tap(g, "start", 60, "down", "down", "down", "down", "down", "a", 60, "up", "a", 90, "a", 60)
     seen, frame = set(), []
-    for _ in range(127):
+    for _ in range(194):
         m = g.r(SY["bs_cur"])
+        m += m > 126
+        if m not in shown:
+            g.press("right"), g.wait(24)
+            continue
         seen.add(m)
         s = screen(g)
         name = NAMES["M%02X" % m]
+        words = [name] if m < 127 else name.split(" ")          # (long ones in two lines)
         right = [s[y][30] for y in range(2, 14)] + [s[y][30] for y in range(16, 28)]
-        if len(set(right)) != 1 or bytes(D.tiles(name)) not in bytes(s[4]):
+        if len(set(right)) != 1 or not all(any(bytes(D.tiles(w)) in bytes(l) for l in s[3:8]) for w in words):
             frame.append(name)
         g.press("right"), g.wait(24)
     check(not frame, "bestiary: every name in its box, no hole in the frame: %s" % frame[:5])
-    check(seen == set(range(127)) and g.badvram[0] == 0, "bestiary: all 127 pictures (%d)" % len(seen))
+    check(seen == set(shown) and len(shown) >= 180 and g.badvram[0] == 0, "bestiary: all %d pictures" % len(shown))
     tap(g, "b", 60, "b", 60, "b", 90, "b", 200)
     check(g.r(SY["mapflags"]) & 1 == 0 and g.badvram[0] == 0, "and back on the map")
 

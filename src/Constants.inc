@@ -541,5 +541,5 @@ I_MINDP        = $3E
 I_SPEEDP       = $3F
 I_LUCKP        = $40
 I_END          = $41
-ATTACK_ITEMS   = 92      ; attack numbers of the items (Potion = the first one)
+ATTACK_ITEMS   = 95      ; attack numbers of the items (Potion = the first one)
 lut_SpellNamePtrTbl = $B900 ; BANK_ITEMS
