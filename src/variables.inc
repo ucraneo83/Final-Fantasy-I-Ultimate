@@ -901,3 +901,36 @@ dlg_nextf       = $034F     ;  0 = none, 1 = number $000+, 2 = number $100+
 dlg_hi          = $0350     ; 1 = the dialogue number is $100+ (DLGX_...)
 dlg_line        = $0352     ; 25 tiles
 dlg_item        = $036C     ; 18: item name for the chest text, 0 = end
+
+  ; kept in the save
+cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the battle cursor remembers
+cfg_speed       = unsram + $F5      ; battle speed + 1, 0 = never set
+play_time       = unsram + $F7      ; frames, seconds, minutes, hours
+
+  ; where the party was, when the game was saved in the menu inside of a map: only
+  ;  in the save, not while playing (bytes of the magic data that nothing uses)
+sm_mark         = ch_magicdata + $24    ; $A5 = this save is inside of a map
+sm_map          = ch_magicdata + $25
+sm_x            = ch_magicdata + $26
+sm_y            = ch_magicdata + $27
+sm_inroom       = ch_magicdata + $28
+sm_owtile       = ch_magicdata + $29
+sm_levels       = ch_magicdata + $2A    ; how many maps lie between here and the overworld (10 at most)
+sm_lx           = ch_magicdata + $2B    ;  and the place in each of them
+sm_ly           = ch_magicdata + $35
+sm_lroom        = ch_magicdata + $64
+sm_lmap         = ch_magicdata + $6E
+SM_MARK         = $A5
+SM_MAXLEVELS    = 10
+
+  ; where the battle cursor was (Config: Memory)
+mem_cmd         = $03B5     ; 4: the command, by character
+mem_list        = $03B9     ; 5: the entry of the spell list, by character, and of the item list
+
+  ; buying and selling (the shop's own bytes are where strings are made)
+sh_item         = $0344
+sh_price        = $0345     ; 2
+sh_total        = $0347     ; 3
+sh_max          = $034A
+sh_sell         = $034B     ; 1 = selling
+sh_char         = $034C

@@ -21,6 +21,20 @@ T.run(function()
       T.w(0x51, i); T.w(0x50, 1); T.wait(200); T.press("a"); T.wait(120); shot("shop" .. i)
       T.press("b"); T.wait(80); T.press("b"); T.wait(80); T.press("a"); T.wait(80); T.press("a"); T.wait(200)
     end
+  elseif part == "new" then                 -- save in a dungeon, Config, best gear, amounts
+    T.press("start"); T.wait(80)
+    for _ = 1, 5 do T.press("down"); T.wait(10) end
+    T.press("a"); T.wait(80); T.press("right"); T.wait(20); shot("config"); T.press("b"); T.wait(80)
+    for _ = 1, 2 do T.press("down"); T.wait(10) end
+    T.press("a"); T.wait(20); T.press("a"); T.wait(150); T.press("select"); T.wait(200); shot("best")
+    T.press("b"); T.wait(80); T.press("b"); T.wait(100)
+    T.w(0x51, 1); T.w(0x50, 1); T.wait(200); T.press("a"); T.wait(120); T.press("down"); T.wait(10); T.press("a"); T.wait(120)
+    T.press("right"); T.wait(40); shot("amount"); T.press("a"); T.wait(150); shot("bought")
+    T.press("b"); T.wait(80); T.press("b"); T.wait(200)
+    T.w(0x45, 0x8E); T.wait(300); shot("cave")
+    T.press("start"); T.wait(80); T.press("up"); T.wait(10); T.press("a"); T.wait(60); shot("save"); T.press("a"); T.wait(300); shot("saved")
+    T.press("a"); T.wait(80); T.press("b"); T.wait(150); shot("cave")
+    emu.reset(); T.wait(200); shot("title"); T.press("start"); T.wait(80); T.press("start"); T.wait(300); shot("continued")
   elseif part == "talk" then
     T.w(0x620B, T.r(0x620B) | 2)             -- (the party understands Lufenian: long texts)
     T.w(0x45, 0x88); T.wait(300); shot("town")

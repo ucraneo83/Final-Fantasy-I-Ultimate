@@ -43,9 +43,24 @@ both on the same dice.
 - Weapons and armor are in one bag for everybody, up to 99 of each: chests, shops and the
   smith put them there, shops buy from it. A chest with a 100th piece stays closed.
 - EQUIP in the main menu: five slots; damage, hit, defense and evade are shown before
-  confirming. Left and right change the character.
+  confirming. Left and right change the character. SELECT puts on the best gear of the bag:
+  the weapon by attack, then accuracy; the rest by defense, then evasion.
 - Items in battle: potions, and the gear that casts a spell (the character's own and the
   bag's).
+
+## Shops and gil
+- The amount is chosen before buying and selling (up and down 1, left and right 10), with
+  how many are in the bag and worn. For gear, what every character has now and would have.
+- Item shops buy too. Prices of Dawn of Souls, selling for half; 500 gil at the start.
+
+## Main menu
+- Order (it was only on SELECT), Config and Save are new.
+- Config: dash with B held or always (B then walks); the battle cursor starts on Attack or
+  where each character left it (command, spell, item); battle speed. Kept in the save.
+- Save works anywhere, inside of towns and dungeons too, and shows the place and the time
+  played. The maps on the way back are saved with it, so stairs, Teleport and Exit work as
+  before. More than 10 maps deep (only in the pillars of the Citadel of Trials) the nearest
+  ones are left out: Teleport then goes further back.
 
 ## Moving
 - B held: twice the speed on foot, in the canoe and the ship.
@@ -64,4 +79,5 @@ in mixed formations; the FOG of an enemy adds up.
 A save of the original game is converted when it is continued: level, stats, spells and
 the gear in use stay, the other gear goes to the bag, the MP are estimated from the
 level, and the EXP are moved inside the level's range of the new table. Ultimate marks
-its saves with "FF1" and a format number at $60F0.
+its saves with "FF1" and a format number at $60F0. $60F4-$60FA: Config, battle speed and the
+time played; $6324 and on ($A5 = inside of a map): the place and the maps on the way back.

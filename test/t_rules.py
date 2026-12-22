@@ -140,7 +140,7 @@ def saves():
     sav = bytes(g.wram)
     h = Game(sav=sav)
     a, b = sav[0x400:0x800], bytes(h.wram[0x000:0x400])
-    diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xFD, 0xFE, 0xFF)]
+    diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xF7, 0xF8, 0xF9, 0xFA, 0xFD, 0xFE, 0xFF)]   # (the time played, the checksum)
     check(sav[0x4F0:0x4F4] == b"FF1\2" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
 
 def house():
@@ -194,15 +194,15 @@ def shops():
     g.shop(1), g.step(150)
     g.press("a", 3, 120), g.press("down", 3, 30), g.press("a", 3, 120), g.press("a", 3, 120)
     b1 = bag()
-    check(b1[0x1D] == b0[0x1D] + 1 and g.r24(0x601C) == 49995, "shop: a weapon goes to the bag")
-    g.press("down", 3, 30), g.press("a", 3, 120)
+    check(b1[0x1D] == b0[0x1D] + 1 and g.r24(0x601C) == 49996, "shop: a weapon goes to the bag")
+    g.press("b", 3, 60), g.press("down", 3, 30), g.press("a", 3, 120)
     for _ in range(5):
         g.press("down", 3, 60)
     check(g.r(g.sym["u_page"]) == 1, "shop: the list to sell has pages")
     g.press("a", 3, 120), g.press("a", 3, 120)
     b2 = bag()
     gone = [i for i in b1 if b1[i] != b2.get(i, 0)]
-    check(len(gone) == 1 and g.r24(0x601C) > 49995, f"shop: sold {gone}, {g.r24(0x601C)} G")
+    check(len(gone) == 1 and g.r24(0x601C) > 49996, f"shop: sold {gone}, {g.r24(0x601C)} G")
     # sell everything
     for _ in range(60):
         if not bag():

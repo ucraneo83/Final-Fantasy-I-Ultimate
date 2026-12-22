@@ -17,7 +17,7 @@
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .export BattleCrossPageJump_L, ClearBattleMessageBuffer_L
-.export lut_NTRowStartLo, lut_NTRowStartHi
+.export lut_NTRowStartLo, lut_NTRowStartHi, SMBack
 
 
 
@@ -172,6 +172,77 @@ GameStart:
     LDA unsram_vehicle              ; fetch vehicle from unsram (wouldn't
     STA vehicle_next                ;   this always be 'on-foot'?)
     STA vehicle
+
+    LDX respondrate                 ; the battle speed of the title screen, or if that
+    BNE :+                          ;  was not touched the one in the save
+      LDX cfg_speed
+      BEQ :+
+      DEX
+  : STX respondrate
+    INX
+    STX cfg_speed
+
+    LDA sm_mark                     ; saved inside of a map?
+    CMP #SM_MARK
+    BEQ ResumeInMap
+    JMP DoOverworld
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  Resume in map  (Ultimate)
+;;
+;;    Every map is entered with a JSR from the one before, so the way back is on
+;;  the stack. Here the stack is made as it was when the game was saved.
+
+ResumeInMap:
+    LDA #0
+    STA sm_mark
+    LDX #$FF
+    TXS
+    PHA                             ; (DoOWTransitions, that does not return)
+    PHA
+    LDA #>(OWBack-1)                ; leaving the first map leads to the overworld
+    PHA
+    LDA #<(OWBack-1)
+    PHA
+    LDA #BANK_TELEPORTINFO
+    JSR SwapPRG
+    LDY #0
+  @Level:
+    CPY sm_levels
+    BEQ @Here
+      LDA sm_lx, Y
+      PHA
+      LDA sm_ly, Y
+      PHA
+      LDA sm_lroom, Y
+      PHA
+      LDX sm_lmap, Y
+      TXA
+      PHA
+      LDA lut_Tilesets, X
+      PHA
+      LDA #>(SMBack-1)
+      PHA
+      LDA #<(SMBack-1)
+      PHA
+      INY
+      BNE @Level
+  @Here:
+    LDA sm_x
+    STA sm_scroll_x
+    LDA sm_y
+    STA sm_scroll_y
+    LDA sm_inroom
+    STA inroom
+    LDA sm_owtile
+    STA ow_tile
+    LDX sm_map
+    STX cur_map
+    LDA lut_Tilesets, X
+    STA cur_tileset
+    JMP DoStandardMap
+
     
   ; JMP DoOverworld                 ; <- Flow into DoOverworld!
 
@@ -419,7 +490,7 @@ DoOWTransitions:
     STA inroom
 
     JSR DoStandardMap       ; then JSR to the standard map code.  This JSR will only return
-                            ;  if/when the player warps out of the map.  At which point...
+    OWBack = *              ;  if/when the player warps out of the map.  At which point...
     JMP DoOverworld         ; we jump to reload and start the overworld all over again.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2146,7 +2217,7 @@ StandardMapLoop:
 
   @Teleport:
     CMP #TP_TELE_NORM     ; lastly, see if this is a normal teleport (to standard map)
-    BNE @ExitTeleport     ;    or exit teleport (to overworld map)
+    BNE SM_ExitTeleport     ;    or exit teleport (to overworld map)
 
   @NormalTeleport:        ; normal teleport!
     LDA sm_scroll_x       ;  push the scroll (player position), inroom flags,
@@ -2186,7 +2257,7 @@ StandardMapLoop:
     STA cur_tileset
 
     JSR DoStandardMap       ; JSR to DoStandardMap -- which runs a NEW instance of this loop
-                            ;  this will only return if/when the player WARPs back to this floor
+    SMBack = *              ;  this will only return if/when the player WARPs back to this floor
     PLA                     ; and which point we pull all the above stuff we pushed
     STA cur_tileset         ;  to return to the position we were at before the normal teleport
     PLA
@@ -2201,7 +2272,7 @@ StandardMapLoop:
     JMP DoStandardMap       ; then JMP to DoStandardMap to reload everything that needs reloading
                             ;   and do the map loop
 
-@ExitTeleport:
+SM_ExitTeleport:
     CMP #TP_TELE_EXIT       ; lastly... check to ensure this is an exit teleport.  It always will be
     BNE ProcessSMInput      ;   unless the battle marker bit was set, too -- in which case just jump
                             ;   over to input processing (should never happen)
@@ -3942,8 +4013,13 @@ StartMapMove:
     BEQ @Exit
 
   @Dash:                 ; Ultimate: B held doubles the speed
-    BIT joy
-    BVC @Exit
+    LDA cfg_flags        ; (or without it: Config)
+    LSR A
+    LDA joy
+    BCC :+
+      EOR #$40
+  : AND #$40
+    BEQ @Exit
     ASL move_speed
 
   @Exit:

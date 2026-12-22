@@ -588,6 +588,10 @@ U_BagAdd:
 ;;  New game: the start of each class (0x4E580), an empty bag
 
 U_NewGame:
+    LDA #<500                   ; gil, as on the GBA
+    STA gold
+    LDA #>500
+    STA gold+1
     JSR ClearBag
     LDX #0
   @Char:

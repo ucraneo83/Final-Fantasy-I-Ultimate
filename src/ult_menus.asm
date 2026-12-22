@@ -6,11 +6,12 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_SaveInfo, U_ShopAmount
 
 .import FarJsr, ItemName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
+.import ShopFrame, PrintNumber_6Digit, AddGPToParty
 .import U_Recalc, U_BagAdd, U_Dec3, SpellCost, CharIndex, u_armtype
 
 BANK_THIS = $10
@@ -263,8 +264,11 @@ U_EquipMenu:
     STA eq_x
     STA eq_y
     JSR DrawBuf
+    TEXTAT 3, 4, EqBest
     TEXTAT 3, 7, EqSlots
     TEXTAT 23, 7, EqStats
+    LDA #0
+    STA joy_select
     LDA u_slot
     PHA
     LDA #4
@@ -299,6 +303,8 @@ U_EquipMenu:
       RTS
   : LDX joy_a
     BNE @Open
+    LDX joy_select
+    BNE @Best
     LSR A
     BCS @NextChar
     LSR A
@@ -330,6 +336,11 @@ U_EquipMenu:
     ADC submenu_targ
     AND #3
     STA submenu_targ
+    JMP EquipOpen
+
+  @Best:
+    JSR BestGear
+    FARJSR PlaySFX_MenuSel
     JMP EquipOpen
 
   @Open:
@@ -414,27 +425,11 @@ U_EquipMenu:
     JMP @Moved
 
   @Equip:
-    JSR SlotItem                ; what was in the slot goes to the bag
-    STA eq_was
-    CMP #0
-    BEQ :+
-      JSR U_BagAdd
-      BCC :+
-      JSR PlaySFX_Error         ; no room for it
+    JSR PutOn
+    BCC :+
+      JSR PlaySFX_Error         ; no room for what was in the slot
       JMP @Loop
-  : LDX u_cur
-    LDA u_list, X
-    BEQ :+
-      TAX
-      DEC items, X
-  : JSR NewValue
-    LDA u_slot
-    JSR SlotIndex
-    LDA eq_new
-    STA ch_weapons, X
-    LDX eq_char
-    JSR U_Recalc
-    JSR DrawSlot
+  : JSR DrawSlot
     JSR GetStats
     LDA #23
     JSR DrawStats
@@ -450,6 +445,88 @@ U_EquipMenu:
     JSR DrawListPage
     JMP EquipSlots
 
+;;  entry u_cur goes on, what was in the slot goes to the bag (C set: no room there)
+PutOn:
+    JSR SlotItem
+    CMP #0
+    BEQ :+
+      JSR U_BagAdd
+      BCS @Exit
+  : LDX u_cur
+    LDA u_list, X
+    BEQ :+
+      TAX
+      DEC items, X
+  : JSR NewValue
+    LDA u_slot
+    JSR SlotIndex
+    LDA eq_new
+    STA ch_weapons, X
+    LDX eq_char
+    JSR U_Recalc
+    CLC
+  @Exit:
+    RTS
+
+;;  the best of the bag for all slots: a weapon by its attack, then its accuracy; the
+;;  rest by defense, then evasion
+BestGear:
+    LDA #4
+    STA u_slot
+  @Slot:
+    JSR GetStats
+    JSR @Score
+    LDA #$FF                    ; (what is worn stays, if nothing is better)
+    STA eq_top
+    JSR BuildList
+    LDA u_count
+    BEQ @NextSlot
+    LDA #0
+    STA u_cur
+  @Try:
+    JSR Preview
+    LDX #0
+    LDA u_slot
+    BEQ :+
+      LDX #2
+  : LDA u_stats, X
+    CMP eq_page
+    BCC @NextEntry
+    BNE @Better
+      LDA eq_was
+      CMP u_stats+1, X
+      BCS @NextEntry
+  @Better:
+    JSR @Score
+    LDA u_cur
+    STA eq_top
+  @NextEntry:
+    INC u_cur
+    LDA u_cur
+    CMP u_count
+    BNE @Try
+    LDA eq_top
+    BMI @NextSlot
+      STA u_cur
+      JSR PutOn
+  @NextSlot:
+    DEC u_slot
+    BPL @Slot
+    LDA #0
+    STA u_slot
+    RTS
+
+  @Score:                       ; keep the two numbers that count for the slot
+    LDX #0
+    LDA u_slot
+    BEQ :+
+      LDX #2
+  : LDA u_stats, X
+    STA eq_page
+    LDA u_stats+1, X
+    STA eq_was
+    RTS
+
 ;;  a frame with the cursor at eq_x, eq_y and the character; A = directions just pressed
 EquipFrame:
     JSR ClearOAM
@@ -464,6 +541,7 @@ EquipFrame:
     STA spr_y
     LDA eq_char
     JSR DrawOBSprite
+FrameButtons:
     FARJSR MenuFrame
     LDA joy_a
     ORA joy_b
@@ -551,6 +629,7 @@ NewValue:
 ;;  u_stats = the numbers with entry u_cur in place
 Preview:
     JSR NewValue
+PreviewNew:                     ; (with eq_new in slot u_slot)
     LDA u_slot
     JSR SlotIndex
     LDA ch_weapons, X
@@ -673,6 +752,8 @@ EqSlots:
     .byte "WPN", 1, "ARM", 1, "SHD", 1, "HLM", 1, "GLV", 0
 EqStats:
     .byte "ATK", 1, "ACC", 1, "DEF", 1, "EVA", 0
+EqBest:
+    .byte "SELECT: best gear", 0
 EqNoStats:
     .byte "   ", 1, "   ", 1, "   ", 1, "   ", 0
 EqRemove:
@@ -910,3 +991,543 @@ U_DrawItemPage:
     AND #$0F
     BNE @Entry
     RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_Config: dash, battle cursor, battle speed
+
+CFG_LINES = 3
+
+U_Config:
+    LDA #0
+    STA $2001
+    STA menustall
+    STA u_cur
+    FARJSR ClearNT
+    BOXAT 1, 1, 10, 4
+    BOXAT 1, 5, 30, 11
+    BOXAT 1, 16, 30, 6
+    TEXTAT 2, 3, CfTitle
+    TEXTAT 4, 7, CfNames
+    TEXTAT 3, 18, CfHelp
+    JSR DrawConfig
+    FARJSR TurnMenuScreenOn_ClearOAM
+    LDA #1
+    STA menustall
+    LDA #$0F
+    STA joy_prevdir
+  @Loop:
+    LDA u_cur
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ADC #7*8
+    STA spr_y
+    LDA #$10
+    STA spr_x
+    JSR ClearOAM
+    JSR DrawCursor
+    JSR FrameButtons            ; A = directions just pressed
+    LDX joy_b
+    BEQ :+
+      RTS
+  : LDX joy_a                   ; (A is like right)
+    BEQ :+
+      LDX #0
+      STX joy_a
+      LDA #$01
+  : LSR A
+    BCS @Right
+    LSR A
+    BCS @Left
+    LSR A
+    BCS @Down
+    LSR A
+    BCC @Loop
+      DEC u_cur
+      BPL @Loop
+      LDA #CFG_LINES-1
+      STA u_cur
+      BPL @Loop
+  @Down:
+      INC u_cur
+      LDA u_cur
+      CMP #CFG_LINES
+      BNE @Loop
+      LDA #0
+      STA u_cur
+      BEQ @Loop
+  @Left:
+      LDA #7                    ; (-1)
+      BNE @Change
+  @Right:
+      LDA #1
+  @Change:
+    LDX u_cur
+    BEQ @Dash
+    DEX
+    BEQ @Memory
+      CLC
+      ADC respondrate
+      AND #7
+      STA respondrate
+      TAX
+      INX
+      STX cfg_speed
+      BPL @Redraw
+  @Dash:
+      LDA #1
+      BNE @Flip
+  @Memory:
+      LDA #2
+  @Flip:
+      EOR cfg_flags
+      STA cfg_flags
+  @Redraw:
+    JSR DrawConfig
+    JMP @Loop
+
+DrawConfig:                     ; the values
+    LDA cfg_flags
+    LSR A
+    BCS :+
+      TEXTAT 19, 7, CfHold
+      JMP :++
+  : TEXTAT 19, 7, CfAlways
+  : LDA cfg_flags
+    AND #2
+    BNE :+
+      TEXTAT 19, 9, CfReset
+      JMP :++
+  : TEXTAT 19, 9, CfMemory
+  : LDA respondrate
+    CLC
+    ADC #$81
+    STA str_buf
+    LDA #0
+    STA str_buf+1
+    LDA #19
+    STA eq_x
+    LDA #11
+    STA eq_y
+    JMP DrawBuf
+
+CfTitle:  .byte "Config", 0
+CfNames:  .byte "Dash", 1, "Battle cursor", 1, "Battle speed", 0
+CfHold:   .byte "Hold B", 0
+CfAlways: .byte "Always", 0
+CfReset:  .byte "Reset ", 0
+CfMemory: .byte "Memory", 0
+CfHelp:   .byte "Left and right: change", 5, "B: back", 0
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_SaveInfo: the first line of the save box: the place, and the time played
+
+U_SaveInfo:
+    LDA mapflags
+    LSR A
+    LDA #PLACE_WORLD
+    BCC :+
+      LDA cur_map
+  : ASL A
+    TAX
+    LDA lut_Places, X
+    STA text_ptr
+    LDA lut_Places+1, X
+    STA text_ptr+1
+    LDX #2
+    LDY #24
+    JSR DrawAt
+    LDA play_time+3             ; hh:mm
+    LDX #0
+    JSR U_Dec3
+    LDA u_dig+1
+    STA str_buf
+    LDA u_dig+2
+    STA str_buf+1
+    LDA #$C6
+    STA str_buf+2
+    LDA play_time+2
+    LDX #0
+    JSR U_Dec3
+    LDA u_dig+1
+    CMP #$FF
+    BNE :+
+      LDA #$80
+  : STA str_buf+3
+    LDA u_dig+2
+    STA str_buf+4
+    LDA #0
+    STA str_buf+5
+    LDA #24
+    STA eq_x
+    STA eq_y
+    JMP DrawBuf
+
+lut_Places:
+  .include "gba/places.inc"             ; (tools/dos_text.py)
+PLACE_WORLD = 61
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_ShopAmount: how many of sh_item (at sh_price) to buy, or to sell for half the
+;;  price (u_idx = 1), with what the party has, and what gear would do for each one.
+;;  A = 0 done, 1 no, 2 not enough gil, 3 no room
+
+U_ShopAmount:
+    LDX sh_item
+    LDA u_idx
+    STA sh_sell
+    BEQ @Buy
+      LSR sh_price+1
+      ROR sh_price
+      LDA #<999999              ; (as much as fits in the purse)
+      STA eq_x
+      LDA #>999999
+      STA eq_y
+      LDA #^999999
+      STA eq_top
+      LDA items, X
+      BNE @Limit
+  @Buy:
+    LDA gold
+    STA eq_x
+    LDA gold+1
+    STA eq_y
+    LDA gold+2
+    STA eq_top
+    LDA #99
+    SEC
+    SBC items, X
+    BNE @Limit
+      LDA #3
+      RTS
+  @Limit:
+    STA eq_was                  ; not more than this
+    LDA #0
+    STA sh_max
+    STA sh_total
+    STA sh_total+1
+    STA sh_total+2
+  @More:
+    JSR AddPrice
+    LDA eq_x
+    CMP sh_total
+    LDA eq_y
+    SBC sh_total+1
+    LDA eq_top
+    SBC sh_total+2
+    BCC @Enough
+    INC sh_max
+    LDA sh_max
+    CMP eq_was
+    BNE @More
+  @Enough:
+    LDA sh_max
+    BNE :+
+      LDA #2
+      RTS
+  : LDA #1
+    STA u_count
+
+    BOXAT 9, 17, 22, 12
+    LDA sh_item
+    LDX #0
+    JSR NameToBuf
+    LDA #0
+    STA str_buf, X
+    LDA #10
+    STA eq_x
+    LDA #18
+    STA eq_y
+    JSR DrawBuf
+    TEXTAT 10, 19, ShHave
+    LDX sh_item
+    LDA items, X
+    LDX #15
+    LDY #19
+    JSR DrawNumber
+    LDA sh_item
+    CMP #TCITYPE_WEPSTART
+    BCC :+
+      JSR DrawGear
+  :
+    LDA joy
+    AND #$0F
+    STA joy_prevdir
+
+  @Draw:
+    LDA #0                      ; the price of all
+    STA sh_total
+    STA sh_total+1
+    STA sh_total+2
+    LDX u_count
+  : JSR AddPrice
+    DEX
+    BNE :-
+    LDA u_count
+    LDX #10
+    LDY #20
+    JSR DrawNumber
+    LDA sh_total
+    STA tmp
+    LDA sh_total+1
+    STA tmp+1
+    LDA sh_total+2
+    STA tmp+2
+    FARJSR PrintNumber_6Digit
+    LDX #16
+    LDY #20
+    JSR DrawAt
+    TEXTAT 22, 20, ShGil
+    LDA #$40
+    STA shopcurs_x
+    LDA #$A0
+    STA shopcurs_y
+  @Loop:
+    LDA #0
+    STA joy_a
+    STA joy_b
+    FARJSR ShopFrame
+    LDA joy_b
+    BNE @No
+    LDA joy_a
+    BNE @Yes
+    LDA joy
+    AND #$0F
+    BEQ :+
+    CMP joy_prevdir
+    BNE @New
+      DEC eq_page               ; held down: again and again
+      BNE @Loop
+      LDY #4
+      BNE @Change
+  @New:
+      LDY #20
+  @Change:
+    STY eq_page
+  : STA joy_prevdir
+    LDX u_count
+    LSR A
+    BCS @Right
+    LSR A
+    BCS @Left
+    LSR A
+    BCS @Down
+    LSR A
+    BCC @Loop
+      INX                       ; up: one more, and after the most 1 again
+      CPX sh_max
+      BCC @Set
+      BEQ @Set
+      LDX #1
+      BNE @Set
+  @Down:
+      DEX
+      BNE @Set
+      LDX sh_max
+      BNE @Set
+  @Right:                       ; ten more
+      TXA
+      CLC
+      ADC #10
+      TAX
+      CPX sh_max
+      BCC @Set
+      LDX sh_max
+      BNE @Set
+  @Left:
+      TXA
+      SEC
+      SBC #10
+      TAX
+      BEQ :+
+      BCS @Set
+    : LDX #1
+  @Set:
+    STX u_count
+    JMP @Draw
+
+  @No:
+    LDA #0
+    STA joy_a
+    STA joy_b
+    LDA #1
+    RTS
+
+  @Yes:
+    LDA #0
+    STA joy_a
+    STA joy_b
+    LDX sh_item
+    LDA sh_sell
+    BNE @Sell
+      LDA items, X
+      CLC
+      ADC u_count
+      STA items, X
+      LDA gold
+      SEC
+      SBC sh_total
+      STA gold
+      LDA gold+1
+      SBC sh_total+1
+      STA gold+1
+      LDA gold+2
+      SBC sh_total+2
+      STA gold+2
+      LDA #0
+      RTS
+  @Sell:
+      LDA items, X
+      SEC
+      SBC u_count
+      STA items, X
+      LDA sh_total
+      STA tmp
+      LDA sh_total+1
+      STA tmp+1
+      LDA sh_total+2
+      STA tmp+2
+      JSR AddGPToParty
+      LDA #0
+      RTS
+
+AddPrice:                       ; sh_total += sh_price
+    LDA sh_total
+    CLC
+    ADC sh_price
+    STA sh_total
+    LDA sh_total+1
+    ADC sh_price+1
+    STA sh_total+1
+    BCC :+
+      INC sh_total+2
+  : RTS
+
+DrawNumber:                     ; A in three columns at X, Y
+    STX eq_x
+    STY eq_y
+    LDX #0
+    JSR U_Dec3
+    LDX #2
+  : LDA u_dig, X
+    STA str_buf, X
+    DEX
+    BPL :-
+    LDA #0
+    STA str_buf+3
+    JMP DrawBuf
+
+;;  how many are worn, and the numbers of every character now and with it
+DrawGear:
+    TEXTAT 19, 19, ShWorn
+    LDA sh_item                 ; the slot, and the byte that is kept there
+    CMP #TCITYPE_ARMSTART
+    BCS @Armor
+      SBC #TCITYPE_WEPSTART-2   ; (C is clear)
+      LDX #0
+      BEQ :+
+  @Armor:
+      TAY
+      LDX u_armtype-TCITYPE_ARMSTART, Y
+      INX
+      SBC #TCITYPE_ARMSTART-1
+  : ORA #$80
+    STA eq_new
+    STX u_slot
+    CPX #0
+    BNE :+
+      TEXTAT 17, 22, ShWeapon
+      JMP :++
+  : TEXTAT 17, 22, ShArmor
+  : LDA #0
+    STA u_pend                  ; worn
+    STA sh_char
+  @Char:
+    LDA sh_char
+    JSR CharIndex
+    STX eq_char
+    LDA u_slot
+    JSR SlotIndex
+    LDA ch_weapons, X
+    ORA #$80
+    CMP eq_new
+    BNE :+
+      INC u_pend
+  : LDX eq_char                 ; the name
+    LDY #0
+  : LDA ch_name, X
+    STA str_buf, Y
+    INX
+    INY
+    CPY #4
+    BNE :-
+    LDA #$FF
+  : STA str_buf, Y
+    INY
+    CPY #20
+    BNE :-
+    LDA #0
+    STA str_buf+20
+    LDX sh_item
+    JSR CanEquip
+    BEQ @Can
+      LDA #$C2
+      STA str_buf+8
+      STA str_buf+16
+      BNE @Show
+  @Can:
+      JSR GetStats
+      LDX #5
+      JSR @Two
+      JSR PreviewNew
+      LDX #9
+      JSR @Two
+  @Show:
+    LDA #10
+    STA eq_x
+    LDA sh_char
+    CLC
+    ADC #23
+    STA eq_y
+    JSR DrawBuf
+    INC sh_char
+    LDA sh_char
+    CMP #4
+    BNE @Char
+    LDA u_pend
+    LDX #27
+    LDY #19
+    JMP DrawNumber
+
+  @Two:                         ; the two numbers of the slot at X and at X + 8
+    STX u_t
+    LDY #0
+    LDA u_slot
+    BEQ :+
+      LDY #2
+  : LDA u_stats+1, Y
+    PHA
+    LDA u_stats, Y
+    JSR @One
+    LDA u_t
+    CLC
+    ADC #8
+    STA u_t
+    PLA
+  @One:
+    LDX #0
+    JSR U_Dec3
+    LDX u_t
+    LDY #0
+  : LDA u_dig, Y
+    STA str_buf, X
+    INX
+    INY
+    CPY #3
+    BNE :-
+    RTS
+
+ShHave:   .byte "Stock", 0
+ShWorn:   .byte "Equipped", 0
+ShGil:    .byte " gil", 0
+ShWeapon: .byte "ATK     ACC", 0
+ShArmor:  .byte "DEF     EVA", 0
