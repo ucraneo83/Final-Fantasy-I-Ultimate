@@ -623,6 +623,7 @@ EndOfBattleWrapUp:
       CMP #$FF                  ; up to the spaces after the name
       BNE :+
         LDA u_name+1, Y
+        BEQ :++
         CMP #$FF
         BEQ :++
         LDA #$FF

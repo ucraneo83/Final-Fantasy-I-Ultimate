@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 4 (2026-12-22), `ff1-ult.nes` CRC32 `7235BDA5`. When something looks wrong, a
+Build 4 (2026-12-22), `ff1-ult.nes` CRC32 `588DEA0C`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
