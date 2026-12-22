@@ -355,14 +355,14 @@ item_orb_start  = items + $12
   orb_water       = item_orb_start + 1
   orb_air         = item_orb_start + 2
   orb_earth       = item_orb_start + 3
-item_qty_start  = item_orb_start + 4
-  item_tent       = item_qty_start + 0
-  item_cabin      = item_qty_start + 1
-  item_house      = item_qty_start + 2
-  item_heal       = item_qty_start + 3
-  item_pure       = item_qty_start + 4
-  item_soft       = item_qty_start + 5
-item_stop       = item_qty_start + 6
+item_qty_start  = items + I_POTION
+item_tent       = items + I_BAG
+item_cabin      = items + I_TENT
+item_house      = items + I_COTTAGE
+item_heal       = items + I_POTION
+item_pure       = items + I_ANTIDOTE
+item_soft       = items + I_NEEDLE
+item_stop       = items + I_END
 
 ch_stats        = unsram + $0100  ; MUST be on page bound.  Each character allowed $40 bytes, so use 00,40,80,C0 to index ch_stats
 
@@ -833,8 +833,8 @@ ch_baseevade    = ch_stats + $28
 ch_curmp16      = ch_magicdata + $20    ; 2 bytes each: one MP pool
 ch_maxmp16      = ch_magicdata + $22
 
-bag_first       = $1C               ; first and last+1 item id kept in the bag
-bag_stop        = $6C
+bag_first       = TCITYPE_WEPSTART  ; first and last+1 item id kept in the bag
+bag_stop        = TCITYPE_GPSTART
 save_mark       = unsram + $F0      ; 4 bytes: "this save has the Ultimate format"
 
   ; battle, one per enemy slot
@@ -934,3 +934,21 @@ sh_total        = $0347     ; 3
 sh_max          = $034A
 sh_sell         = $034B     ; 1 = selling
 sh_char         = $034C
+
+ch_bonus        = ch_stats + $30        ; str, agi, int, vit that the gear adds (signed)
+ch_orighp       = ch_stats + $34        ; max HP and MP before the tonics of this battle,
+ch_origmp       = ch_stats + $36        ;  0 = no tonic
+bt_ids          = unsram + $E7          ; 9: the monsters the battle started with
+
+  ; shop: what the characters could do with the item at the cursor
+sh_look         = $034D     ; 4: LOOK_...
+sh_lookon       = $0351     ; 1 = show it
+sh_last         = $0352     ; the line it was made for
+sh_delay        = $0353     ; frames until the text of the shopkeeper gives way
+sh_line         = $0354     ; lines still to be drawn: one per frame, so that no button is missed
+LOOK_NO         = 0
+LOOK_UP         = 1
+LOOK_SAME       = 2
+LOOK_DOWN       = 3
+LOOK_WORN       = 4
+LOOK_LEARN      = 5

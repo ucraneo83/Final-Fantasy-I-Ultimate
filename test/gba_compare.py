@@ -65,16 +65,16 @@ def find_armor(a):
         s = ROM[0x19FA58 + 28 * i:0x19FA58 + 28 * i + 28]
         if s[4] == a[1] and s[5] == a[0] and el8(s[8] | s[9] << 8) == a[2] and s[6] == 0 and not any(s[10:16]):
             return i
-GARM = [find_armor(a) for a in ARM]
-TYPE = [0] * 16 + [1] * 9 + [2] * 7 + [3] * 8
-check(sum(x is None for x in GARM) <= 4, f"armor with the same numbers in both games: {sum(x is not None for x in GARM)}/40")
+GARM = list(range(1, 71))                           # (Ultimate has all of the GBA's gear, in its order)
+TYPE = [0] * 27 + [1] * 14 + [2] * 16 + [3] * 13
+check(all(find_armor(a) for a in ARM if a[1] > 1), "the armor of the NES has the same numbers in both games")
 
 def character(cls=None):
     """the same random character on both sides"""
     c = dict(cls=random.randrange(12) if cls is None else cls, lv=random.randrange(98), st=[random.choice((random.randrange(1, 100), 99)) for _ in range(5)],
              acc=random.randrange(256), eva=random.randrange(256), mdef=random.randrange(256),
-             hp=random.randrange(25, 1000), mp=random.randrange(0, 1000), wep=random.randrange(41))
-    c["arm"] = [random.choice([0] + [i + 1 for i in range(40) if TYPE[i] == t and GARM[i]]) if random.random() < .7 else 0 for t in range(4)]
+             hp=random.randrange(25, 1000), mp=random.randrange(0, 1000), wep=random.randrange(65))
+    c["arm"] = [random.choice([0] + [i + 1 for i in range(70) if TYPE[i] == t]) if random.random() < .7 else 0 for t in range(4)]
     b = 0x6100
     for i in range(0x40):
         g.w(b + i, 0)
@@ -221,7 +221,7 @@ def spell(n=None, fx=None):
     g.w(S["btl_attacker"], (0x80 | cu) if cu < 4 else cu - 4)
     for w, i, l in ((tu, 7, tl), (cu, it, lk)):
         if w < 4:
-            g.w(0x6100 + 0x40 * w + 0x12, i), g.w(0x6100 + 0x40 * w + 0x14, l)
+            g.w(0x6100 + 0x40 * w + 0x12, i), g.w(0x6100 + 0x40 * w + 0x14, l), g.w(0x6100 + 0x40 * w + 0x32, 0)
         else:
             g.w(S["u_enint"] + w - 4, i), g.w(S["u_enluck"] + w - 4, l)
     g.w(S["btl_defender"], (0x80 | tu) if tu < 4 else tu - 4)

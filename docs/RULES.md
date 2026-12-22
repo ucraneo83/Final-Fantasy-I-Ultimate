@@ -22,8 +22,7 @@ both on the same dice.
   Mages 1, 4, 9, 15, 22, 29, 37; Knights (levels 1-3) and Ninjas (1-4) 15. Below it the
   shop refuses, and the menus show `--`. Who may learn what is as on the NES.
 - Knights and Ninjas have 0 MP at the class change and gain them per level.
-- LIFE, LIF2 and SOFT work in battle. Silence stops spells, not items or potions.
-- HEAL potion: 50 HP.
+- LIFE, LIF2 and SOFT work in battle. Silence stops spells, not items.
 
 ## Battle
 - Chance to hit: 205 + accuracy - evade (-40 blind attacker, +40 blind target, +40 for
@@ -45,12 +44,37 @@ both on the same dice.
 - EQUIP in the main menu: five slots; damage, hit, defense and evade are shown before
   confirming. Left and right change the character. SELECT puts on the best gear of the bag:
   the weapon by attack, then accuracy; the rest by defense, then evasion.
-- Items in battle: potions, and the gear that casts a spell (the character's own and the
-  bag's).
+- All 64 weapons and 70 armors of the GBA are in the tables, with the evade and the stats
+  they add (`test/gba_compare.py`). In the base game that means Deathbringer, Kikuichimonji,
+  Rune Staff and Genji Armor, which some monsters drop.
+- Equip in battle: gear can be changed before choosing the action, as often as one likes;
+  the turn is not used up. What spells did to the numbers stays.
+
+## Items
+- The 43 items of the GBA, with its effects (codes 0x3110C for the menu, 0x7BE2C for battle).
+  HP: Potion 50, Hi-Potion 150, X-Potion all. MP: Ether 50, Turbo Ether 150, Dry Ether all.
+  Elixir and Megalixir (everybody): all of both. Phoenix Down: back with 1 HP. Remedy: all
+  ailments but death and stone. Emergency Exit: out of a dungeon.
+- Outdoors: Sleeping Bag 100 HP, Tent 200 HP and 100 MP, Cottage all (measured in the GBA game).
+- Apples and Soma Drop: +10, +5 maximum HP, +5 maximum MP. The five Plus: 1 (half of the
+  times), 2 or 3.
+- Only in battle: fangs, curtains, Spider's Silk, Hermes' Shoes, Vampire Fang and Cockatrice
+  Claw cast their spell; Giant's and Faerie Tonic: 200 more maximum HP or MP until the end of
+  the battle; Strength Tonic attack + 10, Protect Drink defense + 10, Speed Drink accuracy + 32.
+- An item that another character has already asked for in the same round is not in the list.
+- Gear that casts a spell on one target asks for the target.
+- Chests: 224 of the 249 on the maps have the same things in both games; the others have what
+  the GBA has (`CHESTS` in `tools/dos_data.py`: which chest is which). Shops: the GBA's stock.
+- Drops: 49 of the 128 monsters leave something, with the GBA's chance (a roll of 0-99 not
+  above the number); not the ones that run away.
 
 ## Shops and gil
 - The amount is chosen before buying and selling (up and down 1, left and right 10), with
-  how many are in the bag and worn. For gear, what every character has now and would have.
+  how many are in the bag and worn, and what the item is.
+- While browsing gear: the change of attack and accuracy, or defense and evasion, for every
+  character. The ones it makes better move and have an arrow up; down, "=" and "E" (worn) too;
+  the ones that cannot use it crouch. Magic shops: first the spell, then who learns it, with
+  who can, who has it already, and the level it takes.
 - Item shops buy too. Prices of Dawn of Souls, selling for half; 500 gil at the start.
 
 ## Main menu
@@ -63,7 +87,7 @@ both on the same dice.
   ones are left out: Teleport then goes further back.
 
 ## Moving
-- B held: twice the speed on foot, in the canoe and the ship.
+- B held: twice the speed in towns and dungeons. Not on the world map.
 
 ## Bugs of the original that are fixed
 TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resistances
@@ -79,5 +103,6 @@ in mixed formations; the FOG of an enemy adds up.
 A save of the original game is converted when it is continued: level, stats, spells and
 the gear in use stay, the other gear goes to the bag, the MP are estimated from the
 level, and the EXP are moved inside the level's range of the new table. Ultimate marks
-its saves with "FF1" and a format number at $60F0. $60F4-$60FA: Config, battle speed and the
+its saves with "FF1" and a format number at $60F0 (3: new item numbers; format 2, of builds
+1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the
 time played; $6324 and on ($A5 = inside of a map): the place and the maps on the way back.

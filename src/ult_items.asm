@@ -1,0 +1,684 @@
+;;  FF1 Ultimate: the items of Dawn of Souls: chests, the menu, battle, what monsters
+;;    drop, gear changes in battle.  Called with FARJSR.
+
+.include "variables.inc"
+.include "macros.inc"
+.include "Constants.inc"
+.include "text.inc"
+
+.export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
+.export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
+
+.import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
+.import AddMaxHP, AddMaxMP
+.import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
+
+.segment "BANK_10"
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_Chest: what is in chest X: A = item, or $FF = gil: the amount in tmp (3 bytes),
+;;  and "1455 gil" in dlg_item
+
+U_Chest:
+    LDA u_chest, X
+    STA tmp
+    LDA u_chest+$100, X
+    CMP #$FF
+    BNE @Gil
+      LDA tmp
+      RTS
+  @Gil:
+    STA tmp+1
+    STA u_mc+1
+    LDA tmp
+    STA u_mc
+    LDA #0
+    STA tmp+2
+    LDA #10
+    STA u_ma
+    LDY #0                      ; the digits from the last one on
+  : JSR Div16
+    ORA #$80
+    PHA
+    INY
+    LDA u_mc
+    ORA u_mc+1
+    BNE :-
+    LDX #0
+  : PLA
+    STA dlg_item, X
+    INX
+    DEY
+    BNE :-
+  : LDA @Text, Y
+    STA dlg_item, X
+    BEQ :+
+    INX
+    INY
+    BNE :-
+  : LDA #$FF
+    RTS
+  @Text: .byte " gil", 0
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_UseItem: item A on character X, outside of battle.  C set = no effect
+
+U_UseItem:
+    STX u_char
+    JSR Record
+    LDX u_char
+    LDA ch_ailments, X
+    BEQ @Alive
+      CMP #3
+      BEQ @Alive
+      CMP #1
+      BNE @Stone
+        LDA u_items, Y          ; dead: only a Phoenix Down
+        CMP #$10
+        BNE @No
+        LDA #0
+        STA ch_ailments, X
+        STA ch_curhp+1, X
+        LDA #1
+        STA ch_curhp, X
+        CLC
+        RTS
+    @Stone:
+      LDA u_itemid
+      CMP #I_NEEDLE
+      BNE @No
+    @Cure:
+      LDA #0
+      STA ch_ailments, X
+      CLC
+      RTS
+  @No:
+    SEC
+    RTS
+
+  @Alive:
+    LDA u_items, Y
+    CMP #$0D
+    BNE :+
+      JMP AddHP
+  : CMP #$0E
+    BNE :+
+      JMP AddMP
+  :
+    CMP #$0F
+    BEQ @Both
+    CMP #$11
+    BEQ @Poison
+    CMP #$12
+    BNE :+
+      LDA u_itemid
+      CMP #I_ANTIDOTE
+      BNE @No
+  @Poison:
+      LDA ch_ailments, X
+      CMP #3
+      BEQ @Cure
+      BNE @No
+  : CMP #8
+    BCS @No
+    JMP Raise
+
+  @Both:                        ; Elixir: all of both
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    BNE :+
+    LDA ch_curhp+1, X
+    CMP ch_maxhp+1, X
+    BNE :+
+    LDA ch_curmp16, X
+    CMP ch_maxmp16, X
+    BNE :+
+    LDA ch_curmp16+1, X
+    CMP ch_maxmp16+1, X
+    BEQ @No
+  : LDA ch_maxhp, X
+    STA ch_curhp, X
+    LDA ch_maxhp+1, X
+    STA ch_curhp+1, X
+    LDA ch_maxmp16, X
+    STA ch_curmp16, X
+    LDA ch_maxmp16+1, X
+    STA ch_curmp16+1, X
+    CLC
+    RTS
+
+;;  HP or MP of the item at Y for character X.  C set = there was nothing missing
+AddHP:
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    LDA ch_curhp+1, X
+    SBC ch_maxhp+1, X
+    BCS @Exit
+    LDA ch_curhp, X
+    ADC u_items+2, Y            ; (C is clear)
+    STA ch_curhp, X
+    LDA ch_curhp+1, X
+    ADC u_items+3, Y
+    STA ch_curhp+1, X
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    LDA ch_curhp+1, X
+    SBC ch_maxhp+1, X
+    BCC @Exit
+      LDA ch_maxhp, X
+      STA ch_curhp, X
+      LDA ch_maxhp+1, X
+      STA ch_curhp+1, X
+    CLC
+  @Exit:
+    RTS
+
+AddMP:
+    LDA ch_curmp16, X
+    CMP ch_maxmp16, X
+    LDA ch_curmp16+1, X
+    SBC ch_maxmp16+1, X
+    BCS @Exit
+    LDA ch_curmp16, X
+    ADC u_items+2, Y
+    STA ch_curmp16, X
+    LDA ch_curmp16+1, X
+    ADC u_items+3, Y
+    STA ch_curmp16+1, X
+    LDA ch_curmp16, X
+    CMP ch_maxmp16, X
+    LDA ch_curmp16+1, X
+    SBC ch_maxmp16+1, X
+    BCC @Exit
+      LDA ch_maxmp16, X
+      STA ch_curmp16, X
+      LDA ch_maxmp16+1, X
+      STA ch_curmp16+1, X
+    CLC
+  @Exit:
+    RTS
+
+;;  the raisers: kind 1 max HP, 2 max MP, 3-7 a stat by 1 (half of the times), 2 or 3
+Raise:
+    CMP #1
+    BEQ @HP
+    CMP #2
+    BEQ @MP
+    TAY
+    LDA @Stat-3, Y
+    CLC
+    ADC u_char
+    TAY
+    LDA ch_str, Y
+    CMP #99
+    BCS @Exit
+    LDA btl_rngstate            ; (the dice of the battles stand still in the menus)
+    CLC
+    ADC framecounter
+    STA btl_rngstate
+    TYA
+    PHA
+    LDA #4
+    LDX #0
+    JSR Roll
+    CMP #1
+    BCS :+
+      LDA #1
+  : STA u_t
+    PLA
+    TAY
+    LDA ch_str, Y
+    CLC
+    ADC u_t
+    CMP #99
+    BCC :+
+      LDA #99
+  : STA ch_str, Y
+    LDX u_char
+    JSR U_Recalc
+    CLC
+  @Exit:
+    RTS
+  @Stat: .byte 0, 3, 1, 2, 4    ; strength, stamina, agility, intellect, luck
+  @HP:
+    LDA u_items+2, Y
+    JSR AddMaxHP
+    CLC
+    RTS
+  @MP:
+    LDA u_items+2, Y
+    JSR AddMaxMP
+    CLC
+    RTS
+
+;;  Y, u_t+7 = place of item A in u_items.  X kept
+Record:
+    STA u_itemid
+    SEC
+    SBC #I_POTION
+    ASL A
+    ASL A
+    TAY
+    STY u_t+7
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_BattleItems: u_list = the items that work in battle, then the gear that casts
+;;  a spell: what the character btlcmd_curchar has on, and the bag's.  u_count = how many
+
+U_BattleItems:
+    LDA #0
+    STA u_count
+    STA u_kind
+    LDA #3
+    STA u_pgmask
+    LDX #I_POTION
+  @Item:
+    TXA
+    JSR Record
+    LDA u_items+1, Y
+    CMP #1
+    BEQ :+                      ; (only outside of battle)
+      JSR U_Avail
+      BEQ :+
+      LDY u_count
+      TXA
+      STA u_list, Y
+      INC u_count
+  : INX
+    CPX #I_END
+    BNE @Item
+
+    LDA btlcmd_curchar
+    JSR CharIndex
+    LDA ch_weapons, X
+    LDY #TCITYPE_WEPSTART-1
+    JSR @Own
+    LDA #4
+    STA u_t
+  : LDA ch_armor, X
+    LDY #TCITYPE_ARMSTART-1
+    JSR @Own
+    INX
+    DEC u_t
+    BNE :-
+    LDX #bag_first
+  @Bag:
+    LDA items, X
+    BEQ :+
+      TXA
+      JSR @Try
+  : INX
+    CPX #bag_stop
+    BNE @Bag
+    RTS
+
+  @Own:
+    AND #$7F
+    BEQ @TryDone
+    STY u_t+1
+    CLC
+    ADC u_t+1
+  @Try:                         ; item A: if it casts, and is not in the list yet
+    STA u_itemid
+    JSR U_ItemSpell
+    BEQ @TryDone
+    LDY #0
+  : CPY u_count
+    BEQ :+
+    LDA u_list, Y
+    CMP u_itemid
+    BEQ @TryDone
+    INY
+    BNE :-
+  : LDA u_itemid
+    STA u_list, Y
+    INC u_count
+  @TryDone:
+    RTS
+
+;;  U_Avail: A = how many of item X are left for the character btlcmd_curchar: the ones
+;;  before may have asked for some.  X kept
+U_Avail:
+    LDA items, X
+    STA u_t+6
+    LDY #3
+  @Loop:
+    CPY btlcmd_curchar
+    BEQ :+
+    LDA btl_charcmdconsumetype, Y
+    CMP #2
+    BNE :+
+    TXA
+    CMP btl_charcmdconsumeid, Y
+    BNE :+
+    LDA u_t+6
+    BEQ :+
+      DEC u_t+6
+  : DEY
+    BPL @Loop
+    LDA u_t+6
+    RTS
+
+;;  U_ItemAttack: A = the attack number of item A
+U_ItemAttack:
+    JSR Record
+    LDA u_items, Y
+    CMP #$12
+    BEQ @Spell
+    CMP #$10
+    BEQ @Life
+    LDA u_itemid
+    CMP #I_GIANT
+    BCS @Tonic
+      SEC
+      SBC #<(I_POTION-ATTACK_ITEMS)
+      CMP #ATTACK_ITEMS+8       ; (no Phoenix Down in between)
+      BCC :+
+        SBC #1
+    : RTS
+  @Tonic:
+      SBC #<(I_GIANT-(ATTACK_ITEMS+9))
+      RTS
+  @Life:
+    LDX #18
+    BNE :+
+  @Spell:
+    LDX u_items+2, Y            ; (the GBA's number)
+  : DEX
+    TXA                         ; white 0-31, black 32-63 -> ours: 4 white, 4 black per level
+    AND #3
+    STA u_t
+    TXA
+    AND #$1C
+    ASL A
+    ORA u_t
+    CPX #32
+    BCC :+
+      ORA #4
+  : RTS
+
+;;  U_ItemFx: effects $14 (A = 0) and on, for the one in the btlmag_defender bytes:
+;;  MP, HP and MP, more maximum HP, more maximum MP, accuracy.  C set = done
+U_ItemFx:
+    TAY
+    LDA btlmag_defender_ailments
+    AND #AIL_DEAD | AIL_STONE
+    BEQ :+
+      CLC
+      RTS
+  : LDA btl_defender
+    JSR CharIndex
+    TYA
+    BEQ @MP
+    DEY
+    BEQ @Both
+    DEY
+    BEQ @MaxHP
+    DEY
+    BEQ @MaxMP
+      LDA u_defhit
+      CLC
+      ADC btlmag_effectivity
+      BCC :+
+        LDA #255
+    : STA u_defhit
+      SEC
+      RTS
+  @Both:
+    LDA btlmag_defender_hpmax
+    STA btlmag_defender_hp
+    LDA btlmag_defender_hpmax+1
+    STA btlmag_defender_hp+1
+  @MP:
+    LDA btlmag_effectivity
+    CMP #255
+    BEQ @AllMP
+      CLC
+      ADC ch_curmp16, X
+      STA ch_curmp16, X
+      LDA ch_curmp16+1, X
+      ADC #0
+      STA ch_curmp16+1, X
+      LDA ch_curmp16, X
+      CMP ch_maxmp16, X
+      LDA ch_curmp16+1, X
+      SBC ch_maxmp16+1, X
+      BCC @Done
+  @AllMP:
+    LDA ch_maxmp16, X
+    STA ch_curmp16, X
+    LDA ch_maxmp16+1, X
+    STA ch_curmp16+1, X
+  @Done:
+    SEC
+    RTS
+  @MaxHP:
+    LDA ch_orighp, X
+    ORA ch_orighp+1, X
+    BNE :+
+      LDA ch_maxhp, X
+      STA ch_orighp, X
+      LDA ch_maxhp+1, X
+      STA ch_orighp+1, X
+  : LDA btlmag_effectivity
+    JSR AddMaxHP
+    LDA ch_maxhp, X
+    STA btlmag_defender_hpmax
+    LDA ch_maxhp+1, X
+    STA btlmag_defender_hpmax+1
+    SEC
+    RTS
+  @MaxMP:
+    LDA ch_origmp, X
+    ORA ch_origmp+1, X
+    BNE :+
+      LDA ch_maxmp16, X
+      STA ch_origmp, X
+      LDA ch_maxmp16+1, X
+      STA ch_origmp+1, X
+  : LDA btlmag_effectivity
+    JSR AddMaxMP
+    SEC
+    RTS
+
+;;  U_BattleEnd: the tonics wear off
+U_BattleEnd:
+    LDX #0
+  @Char:
+    LDA ch_orighp, X
+    ORA ch_orighp+1, X
+    BEQ @NoHP
+      LDA ch_orighp, X
+      STA ch_maxhp, X
+      LDA ch_orighp+1, X
+      STA ch_maxhp+1, X
+      LDA ch_curhp, X
+      CMP ch_maxhp, X
+      LDA ch_curhp+1, X
+      SBC ch_maxhp+1, X
+      BCC @NoHP
+        LDA ch_maxhp, X
+        STA ch_curhp, X
+        LDA ch_maxhp+1, X
+        STA ch_curhp+1, X
+  @NoHP:
+    LDA ch_origmp, X
+    ORA ch_origmp+1, X
+    BEQ @NoMP
+      LDA ch_origmp, X
+      STA ch_maxmp16, X
+      LDA ch_origmp+1, X
+      STA ch_maxmp16+1, X
+      LDA ch_curmp16, X
+      CMP ch_maxmp16, X
+      LDA ch_curmp16+1, X
+      SBC ch_maxmp16+1, X
+      BCC @NoMP
+        LDA ch_maxmp16, X
+        STA ch_curmp16, X
+        LDA ch_maxmp16+1, X
+        STA ch_curmp16+1, X
+  @NoMP:
+    LDA #0
+    STA ch_orighp, X
+    STA ch_orighp+1, X
+    STA ch_origmp, X
+    STA ch_origmp+1, X
+    TXA
+    CLC
+    ADC #$40
+    TAX
+    BCC @Char
+    RTS
+
+;;  U_Drops: what the defeated monsters leave goes to the bag, and to u_list (u_count)
+U_Drops:
+    LDA #0
+    STA u_count
+    STA u_idx
+    STA u_row                   ; 20 bytes per monster
+  @Monster:
+    LDX u_idx
+    LDA bt_ids, X
+    CMP #$80
+    BCS @Next
+    LDY u_row
+    LDA btl_enemystats+en_exp, Y    ; the ones that ran away are worth nothing
+    ORA btl_enemystats+en_exp+1, Y
+    ORA btl_enemystats+en_gp, Y
+    ORA btl_enemystats+en_gp+1, Y
+    BEQ @Next
+    LDA bt_ids, X
+    ASL A
+    TAY
+    LDA u_drops+1, Y
+    BEQ @Next
+    STA u_col
+    LDA u_drops, Y
+    STA u_itemid
+    LDA #100
+    LDX #0
+    JSR Roll
+    CMP u_col
+    BEQ :+
+    BCS @Next
+  : LDX u_count
+    LDA u_itemid
+    STA u_list, X
+    INC u_count
+    JSR U_BagAdd
+  @Next:
+    LDA u_row
+    CLC
+    ADC #20
+    STA u_row
+    INC u_idx
+    LDA u_idx
+    CMP #9
+    BNE @Monster
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  Gear changes in battle. The turn is not used up.
+
+EQ_CHAR = $03AE                 ; (eq_char of ult_menus)
+
+U_EqSlots:                      ; u_list = what character btlcmd_curchar has on
+    LDA btlcmd_curchar
+    JSR CharIndex
+    STX EQ_CHAR
+    LDA #4
+    STA u_slot
+  : JSR SlotItem
+    LDX u_slot
+    STA u_list, X
+    DEC u_slot
+    BPL :-
+    LDA #5
+    STA u_count
+    LDA #1
+    STA u_kind
+    LDA #3
+    STA u_pgmask
+    RTS
+
+U_EqGear:                       ; u_list = what can go to slot u_cur
+    LDA u_cur
+    STA u_slot
+    LDA #2
+    STA u_kind
+    JMP BuildList
+
+;;  entry u_cur goes on.  What spells and tonics have done to the numbers in battle is
+;;  kept in u_stats (U_EqAfter puts it on the new numbers).  C set = no room in the bag
+U_EqPut:
+    LDX EQ_CHAR
+    LDY #btlch_dmg
+    LDA (btl_ib_charstat_ptr), Y
+    SEC
+    SBC ch_dmg, X
+    STA u_stats
+    LDY #btlch_hitrate
+    LDA (btl_ib_charstat_ptr), Y
+    SEC
+    SBC ch_hitrate, X
+    STA u_stats+1
+    LDY #btlch_absorb
+    LDA (btl_ib_charstat_ptr), Y
+    SEC
+    SBC ch_absorb, X
+    STA u_stats+2
+    LDY #btlch_evade
+    LDA (btl_ib_charstat_ptr), Y
+    SEC
+    SBC ch_evade, X
+    STA u_stats+3
+    LDY #btlch_elemresist
+    LDA ch_resist, X
+    EOR #$FF
+    AND (btl_ib_charstat_ptr), Y
+    STA u_stats+4
+    LDY #btlch_numhitsmult
+    LDA (btl_ib_charstat_ptr), Y
+    STA u_stats+5
+    JMP PutOn
+
+U_EqAfter:
+    LDY #btlch_dmg
+    LDA u_stats
+    JSR @Add
+    LDY #btlch_hitrate
+    LDA u_stats+1
+    JSR @Add
+    LDY #btlch_absorb
+    LDA u_stats+2
+    JSR @Add
+    LDY #btlch_evade
+    LDA u_stats+3
+    JSR @Add
+    LDY #btlch_elemresist
+    LDA (btl_ib_charstat_ptr), Y
+    ORA u_stats+4
+    STA (btl_ib_charstat_ptr), Y
+    LDY #btlch_numhitsmult
+    LDA u_stats+5
+    STA (btl_ib_charstat_ptr), Y
+    RTS
+  @Add:                         ; the byte at Y += A (signed), 0-255
+    STA u_t
+    CMP #$80
+    BCS @Less
+      CLC
+      ADC (btl_ib_charstat_ptr), Y
+      BCC :+
+        LDA #255
+    : STA (btl_ib_charstat_ptr), Y
+      RTS
+  @Less:
+      CLC
+      ADC (btl_ib_charstat_ptr), Y
+      BCS :+
+        LDA #0
+    : STA (btl_ib_charstat_ptr), Y
+      RTS

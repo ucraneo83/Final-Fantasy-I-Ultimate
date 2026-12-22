@@ -3272,3 +3272,7 @@ PlayTimeAndMusic:
             INC play_time+3
   @Play:
     JMP MusicPlay
+
+lut_SpellPrices:
+  .INCBIN "gba/spellprices.bin"
+.export lut_SpellPrices

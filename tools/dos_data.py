@@ -23,11 +23,37 @@ G_ENEMY = 0x223F4C     # 32 bytes per monster
 G_WEAPON = 0x19F33C    # 28 bytes, 1-based
 G_ARMOR = 0x19FA58     # 28 bytes, 1-based
 G_ITEM = 0x19F08C      # 16 bytes: effect, power, buying and selling price
+G_SHOP = 0x1DFB04       # 8 bytes: kind and count, pointer to the list
+G_CHEST = 0x217FB4     # 4 bytes by chest number: type, id, 0, 80 or gil
 G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, items
 
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
 
 FX_POTION = 19         # fixed HP; the other effect numbers are the NES's
+
+
+NES_ARMOR = list(range(16)) + list(range(27, 36)) + list(range(41, 48)) + list(range(57, 65))
+# how the weapons that the NES does not have look (its own graphics and palettes)
+LOOKS = [(0x8C, 0x28), (0x80, 0x28), (0x84, 0x24), (0x8C, 0x27), (0xA4, 0x2A), (0xA4, 0x24), (0x80, 0x22), (0x90, 0x2C),
+         (0x8C, 0x25), (0x80, 0x23), (0x90, 0x28), (0x9C, 0x27), (0x9C, 0x20), (0x9C, 0x22), (0x9C, 0x24), (0x84, 0x28),
+         (0x84, 0x22), (0x84, 0x20), (0x94, 0x24), (0x98, 0x23), (0x98, 0x28), (0x98, 0x22), (0x98, 0x25), (0xA4, 0x28)]
+# NES shop -> GBA shop: weapons, armor, white and black magic, items
+SHOPS = {1: 0, 2: 5, 3: 10, 4: 17, 5: 21, 6: 29, 11: 1, 12: 6, 13: 11, 14: 18, 15: 22, 16: 30, 61: 2, 62: 7, 63: 12,
+          64: 23, 65: 31, 66: 26, 21: 3, 22: 8, 23: 13, 26: 14, 24: 19, 25: 24, 31: 4, 32: 9, 33: 15, 36: 16,
+          34: 20, 35: 25, 27: 32, 37: 34, 28: 33, 29: 27, 38: 35, 39: 28, 30: 36, 40: 37}
+# NES chest -> GBA chest (255 = none), found by their places on the maps
+CHESTS = [255, 6, 7, 8, 9, 10, 11, 0, 1, 2, 5, 3, 4, 12, 13, 14, 15, 16, 18, 17, 135, 136, 137, 140, 130, 129, 127,
+          128, 139, 134, 142, 143, 144, 117, 118, 119, 120, 123, 121, 122, 124, 125, 126, 241, 243, 242, 30,
+          31, 32, 33, 29, 34, 35, 36, 37, 38, 39, 40, 42, 44, 43, 41, 52, 53, 51, 46, 47, 48, 49, 45, 151,
+          152, 153, 154, 161, 163, 165, 167, 171, 170, 169, 166, 162, 164, 168, 172, 160, 159, 158, 157, 156,
+          155, 180, 179, 178, 186, 187, 181, 182, 183, 184, 176, 177, 173, 175, 174, 190, 192, 193, 194, 195,
+          196, 199, 197, 255, 204, 203, 207, 206, 202, 205, 200, 201, 19, 25, 26, 27, 21, 22, 23, 20, 28, 116,
+          115, 114, 112, 113, 107, 109, 108, 105, 106, 104, 111, 110, 255, 255, 255, 255, 55, 56, 57, 58, 59,
+          60, 61, 62, 63, 64, 65, 66, 68, 67, 71, 70, 69, 72, 73, 75, 76, 77, 74, 78, 79, 80, 84, 81, 85, 82,
+          83, 244, 145, 146, 147, 148, 149, 150, 255, 255, 255, 255, 255, 255, 255, 255, 255, 87, 88, 89, 90,
+          86, 93, 92, 91, 99, 100, 101, 102, 103, 98, 97, 96, 95, 94, 208, 209, 210, 211, 212, 213, 214, 215,
+          216, 217, 225, 226, 223, 222, 224, 218, 219, 221, 220, 255, 232, 231, 233, 234, 239, 237, 238, 236,
+          235, 240, 227, 229, 228, 230, 251, 250, 249, 247, 248, 245, 246, 255]
 
 
 def element(e):
@@ -134,28 +160,146 @@ def main():
         a, s = prg[N_ARMOR + 4 * i:N_ARMOR + 4 * i + 4], gba[G_ARMOR + 28 * (i + 1):G_ARMOR + 28 * (i + 2)]
         assert (a[0], a[1], a[2]) == (s[5], s[4], element(s[8] | s[9] << 8)), ("armor", i)
 
-    # prices: the NES table of 256 words, with the GBA's prices of items, gear and spells
-    price = bytearray(prg[0x37C00:0x37E00])
+    # --- item numbers of Ultimate: 1-17 key items, then all of the GBA's items, weapons and
+    # armor in its own order; idmap = the number of each NES item (saves of before)
+    ITEM, WEP, ARM, END = 0x16, 0x41, 0x81, 0xC7
+    idmap = bytearray(range(0x16))
+    idmap += bytes([ITEM + k for k in (15, 16, 17, 0, 10, 11)])
+    idmap += bytes(range(WEP, WEP + 40))
+    idmap += bytes([ARM + k for k in NES_ARMOR])
+    put("idmap.bin", idmap)
 
-    def setp(nes_id, o):
+    def gear(kind, k):                      # GBA (type, 1-based number) -> our number
+        return {1: ITEM, 2: WEP, 3: ARM}[kind] + k - 1
+
+    # weapons: 8 bytes in the NES layout; armor: 4 planes of 70 (weight, defense, element, spell);
+    # bonus: number, evade, str, agi, int, vit of the gear that has some (the rest is 0)
+    wep, arm, can, bonus = bytearray(), [bytearray() for _ in range(4)], [], bytearray()
+    for i in range(1, 65):
+        s = gba[G_WEAPON + 28 * i:G_WEAPON + 28 * i + 28]
+        gfx = prg[N_WEAPON + 8 * i - 2:N_WEAPON + 8 * i] if i <= 40 else bytes(LOOKS[i - 41])
+        wep += bytes([s[5], s[4], s[15], s[7], element(s[8] | s[9] << 8), s[10]]) + gfx
+        if i <= 40:
+            old = prg[N_WEAPON + 8 * i - 8:N_WEAPON + 8 * i]
+            assert wep[-8:-5] + wep[-4:] == old[:2] + bytes([i]) + old[4:], ("weapon", i)
+        can.append((s[2], s[3]))
+        if s[6] or any(s[11:15]):
+            bonus += bytes([WEP + i - 1, s[6], s[11], s[13], s[14], s[12]])
+    for i in range(1, 71):
+        s = gba[G_ARMOR + 28 * i:G_ARMOR + 28 * i + 28]
+        for k, x in enumerate((s[5], s[4], element(s[8] | s[9] << 8), s[7])):
+            arm[k].append(x)
+        can.append((s[2], s[3]))
+        if s[6] or any(s[10:14]):
+            bonus += bytes([ARM + i - 1, s[6], s[10], s[12], s[13], s[11]])
+    put("weapons.bin", wep)
+    put("armor.bin", b"".join(arm))
+    put("bonus.bin", b"".join(bonus[k::6] for k in range(6)))     # planes: number, evade, str, agi, int, vit
+    # who can use it: a set bit = this class cannot (0x800 fighter ... 0x001 black wizard)
+    words = []
+    for lo, hi in can:
+        w = 0
+        for c in range(6):
+            w |= (0 if lo >> c & 1 else 0x800 >> c) | (0 if hi >> c & 1 else 0x20 >> c)
+        words.append(w)
+    put("whocan.bin", struct.pack("<%dH" % len(words), *words))
+
+    # items: kind of effect, where it works (4 anywhere, 1 menu, 2 battle), power
+    put("items.bin", b"".join(gba[G_ITEM + 16 * k + 2:G_ITEM + 16 * k + 3] + gba[G_ITEM + 16 * k + 4:G_ITEM + 16 * k + 5]
+                              + gba[G_ITEM + 16 * k + 6:G_ITEM + 16 * k + 8] for k in range(43)))
+
+    # prices
+    price = bytearray(512)
+
+    def setp(tab, n, o, sells=True):
         v, sell = struct.unpack_from("<II", gba, o)
-        if nes_id < 0xB0 and sell != v // 2:     # two bracelets, that no shop has, sell for 1
-            assert sell == 1
-            v = 2
-        assert 0 < v < 65536, (nes_id, v)
-        price[2 * nes_id:2 * nes_id + 2] = v.to_bytes(2, "little")
+        if sells and sell != v // 2:        # what no shop has: it sells for less
+            v = 2 * sell
+        assert 0 < v < 65536, (n, v)
+        tab[2 * n:2 * n + 2] = v.to_bytes(2, "little")
 
-    for nes_id, k in ((0x16, 15), (0x17, 16), (0x18, 17), (0x19, 0), (0x1A, 10), (0x1B, 11)):
-        setp(nes_id, G_ITEM + 16 * k + 8)
-    armor = list(range(16)) + list(range(27, 36)) + list(range(41, 48)) + list(range(57, 65))
-    for i in range(40):
-        setp(0x1C + i, G_WEAPON + 28 * (i + 1) + 20)
-        setp(0x44 + i, G_ARMOR + 28 * (armor[i] + 1) + 20)
+    for k in range(43):
+        setp(price, ITEM + k, G_ITEM + 16 * k + 8)
+    for i in range(63):
+        setp(price, WEP + i, G_WEAPON + 28 * (i + 1) + 20)
+    for i in range(70):
+        setp(price, ARM + i, G_ARMOR + 28 * (i + 1) + 20)
+    price[2 * 15:2 * 16] = prg[0x37C00 + 2 * 15:0x37C00 + 2 * 16]        # the bottle of the caravan
+    assert price[2 * ITEM] == 40
+    put("prices.bin", price[:2 * END])
+    sp = bytearray(128)
     for i in range(64):
-        k = (i // 8) * 4 + i % 4 + (32 if i & 4 else 0)
-        setp(0xB0 + i, G_SPELL + 16 * (k + 1) + 12)
-    assert price[2 * 0x19] == 40 and price[2 * 0xB0] == 50
-    put("prices.bin", price)
+        setp(sp, i, G_SPELL + 16 * gba_id(i) + 12, False)
+    assert sp[0] == 50
+    put("spellprices.bin", sp)
+
+    # shops: NES shop number -> GBA shop
+    def stock(n):
+        a = struct.unpack_from("<I", gba, G_SHOP + 8 * n + 4)[0] & 0xFFFFFF
+        cnt = gba[G_SHOP + 8 * n] & 15
+        kind = {0xFE: 1, 0xFD: 2, 0xFC: 3}.get(gba[a])
+        if kind:
+            return bytes(gear(kind, k) for k in gba[a + 1:a + 1 + cnt])
+        nes_of = {gba_id(k): k + 1 for k in range(64)}
+        return bytes(nes_of[k] for k in gba[a:a + cnt])
+
+    old = prg[0x38300:0x38480]
+    tab, blob, seen = [], bytearray(), {}
+    for n in range(71):
+        a = struct.unpack_from("<H", old, 2 * n)[0] - 0x8300
+        lst = bytes(old[a:a + 5]).split(b"\0")[0]
+        if n in SHOPS:
+            new = stock(SHOPS[n])
+            if 21 <= n <= 40:
+                assert sorted(new) == sorted(k - 0xAF for k in lst), n
+            lst = new + b"\0"
+        elif 41 <= n <= 57 and n not in (47, 48, 49, 50):
+            lst = bytes(old[a:a + 2])                   # clinic and inn: the price
+        else:
+            lst = lst[:5] + b"\0" if n == 70 else b"\0"
+        if lst not in seen:
+            seen[lst] = len(blob)
+            blob += lst
+        tab.append(0x8300 + 142 + seen[lst])
+    blob = struct.pack("<71H", *tab) + blob
+    assert len(blob) <= 384, len(blob)
+    put("shops.bin", blob.ljust(384, b"\0"))
+
+    # chests: two planes of 256 (low, high): gil, or high = $FF and an item
+    lo, hi = bytearray(256), bytearray(256)
+    for n in range(256):
+        c, k = CHESTS[n], prg[0x3100 + n]
+        if c != 255:
+            r = gba[G_CHEST + 4 * c:G_CHEST + 4 * c + 4]
+            if r[3] & 0x80 and r[0]:
+                lo[n], hi[n] = gear(r[0], r[1]), 255
+                continue
+            if not r[3] & 0x80:
+                v = struct.unpack("<I", r)[0]
+                assert v < 0xFF00
+                lo[n], hi[n] = v & 255, v >> 8
+                continue
+        if k < 0x6C:                                    # key items, and chests the GBA does not have
+            lo[n], hi[n] = idmap[k], 255
+        else:
+            lo[n], hi[n] = prg[0x37C00 + 2 * k], prg[0x37C01 + 2 * k]
+    put("chests.bin", lo + hi)
+
+    # what the monsters drop: number and chance in percent (0 = nothing)
+    drop = bytearray()
+    for i in range(128):
+        m = gba[G_ENEMY + 32 * i:G_ENEMY + 32 * i + 32]
+        drop += bytes([gear(m[26], m[27]), m[28]]) if m[28] else b"\0\0"
+    put("drops.bin", drop)
+
+    # in battle: the potions and tonics are 14 more attacks after the 26 of the monsters
+    for g in range(102, 116):
+        s = gba[G_SPELL + 16 * g:G_SPELL + 16 * g + 16]
+        pw, fx = min(255, u16(G_SPELL + 16 * g + 2)), s[6]
+        fx = {(19, 1): 19, (19, 2): 20, (19, 3): 21, (20, 0): 22, (21, 0): 23, (22, 0): 24}.get((fx, s[8]), fx)
+        look = 0 if g < 111 else 8 * 18                 # (the colours of CURE, or of TMPR)
+        magic += bytes([0, pw, 0, s[1], fx]) + magic[look + 5:look + 8]
+    put("magic.bin", magic)
 
 
 main()

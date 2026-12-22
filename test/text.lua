@@ -35,6 +35,21 @@ T.run(function()
     T.press("start"); T.wait(80); T.press("up"); T.wait(10); T.press("a"); T.wait(60); shot("save"); T.press("a"); T.wait(300); shot("saved")
     T.press("a"); T.wait(80); T.press("b"); T.wait(150); shot("cave")
     emu.reset(); T.wait(200); shot("title"); T.press("start"); T.wait(80); T.press("start"); T.wait(300); shot("continued")
+  elseif part == "items" then               -- shop comparison, items, Equip in battle
+    for i = 0, 42 do T.w(0x6036 + i, 3) end
+    T.w(0x6061 + 38, 1); T.w(0x6061 + 40, 1); T.w(0x60A1 + 26, 1)
+    T.w(0x51, 3); T.w(0x50, 1); T.wait(200); T.press("a"); T.wait(120); T.press("down"); T.wait(60); shot("shop")
+    T.press("a"); T.wait(100); shot("amount"); T.press("b"); T.wait(60); T.press("b"); T.wait(60); T.press("b"); T.wait(200)
+    T.w(0x51, 21); T.w(0x50, 1); T.wait(260); shot("magic"); T.press("b"); T.wait(200)
+    T.press("start"); T.wait(80); T.press("a"); T.wait(120); shot("items"); T.press("a"); T.wait(100); shot("target")
+    T.press("b"); T.wait(100); T.press("b"); T.wait(100); T.press("b"); T.wait(150)
+    T.w(0x6A, 0x0A); T.w(0x45, 0x40); T.wait(2200); shot("commands")
+    for _ = 1, 2 do T.press("down"); T.wait(12) end
+    T.press("a"); T.wait(90); shot("battle_items"); T.press("b"); T.wait(90)
+    for _ = 1, 3 do T.press("down"); T.wait(12) end
+    T.press("a"); T.wait(90); shot("equip"); T.press("a"); T.wait(90); shot("gear"); T.press("down"); T.wait(12); T.press("a"); T.wait(90); shot("changed")
+    T.press("b"); T.wait(90); for i = 1, 8 do T.press("a"); T.wait(50) end
+    for i = 1, 5 do T.wait(60); shot("round") end
   elseif part == "talk" then
     T.w(0x620B, T.r(0x620B) | 2)             -- (the party understands Lufenian: long texts)
     T.w(0x45, 0x88); T.wait(300); shot("town")

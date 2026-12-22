@@ -6,12 +6,12 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_SaveInfo, U_ShopAmount
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_SaveInfo, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
 
-.import FarJsr, ItemName
+.import FarJsr, ItemName, SpellName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove
-.import ShopFrame, PrintNumber_6Digit, AddGPToParty
+.import U_DescPtr, MagicStatus, ShopFrame, PrintNumber_6Digit, AddGPToParty
 .import U_Recalc, U_BagAdd, U_Dec3, SpellCost, CharIndex, u_armtype
 
 BANK_THIS = $10
@@ -25,7 +25,7 @@ eq_x        = $03B3
 eq_y        = $03B4
 
 LIST_SIZE   = 10            ; lines of the list
-GEAR_LEN    = 14            ; letters of the longest name of gear and items
+GEAR_LEN    = 15            ; letters of the longest name of gear and items
 
 .macro TEXTAT cx, cy, txt
     LDA #<(txt)
@@ -56,16 +56,8 @@ GEAR_LEN    = 14            ; letters of the longest name of gear and items
 
 ClassBit:               ;  FT   TH   BB   RM   WM   BM      KN   NJ   MA   RW   WW   BW
    .WORD                 $800,$400,$200,$100,$080,$040,   $020,$010,$008,$004,$002,$001
-WeaponPermissions:
-  .WORD   $0DE7,$028A,$0400,$02CB,$074D,   $06CB,$07CF,$02CB,$0DE7,$028A
-  .WORD   $05C7,$02CB,$06CB,$07CF,$02CB,   $028A,$06CB,$074D,$07CF,$06CB
-  .WORD   $06CB,$02CB,$06CB,$06CB,$02CB,   $06CB,$02CB,$0504,$07CF,$0F6D
-  .WORD   $0FAE,$0FCB,$0FFE,$0FCB,$0FCA,   $0FCD,$0FCB,$0FEF,$0FDF,$0000
-ArmorPermissions:
-  .WORD   $0000,$00C3,$06CB,$07CF,$07DF,   $06CB,$07CF,$07CF,$0FDF,$0FDF
-  .WORD   $0000,$0000,$0000,$0000,$0FFD,   $0FFE,$07CF,$07CF,$07CF,$07CF
-  .WORD   $07CF,$0FDF,$0FDF,$02CB,$0208,   $0000,$07CF,$07CF,$07CF,$0FDF
-  .WORD   $0FCF,$0000,$0000,$07CF,$07CF,   $07CB,$0FCB,$07CB,$0FDF,$0000
+WeaponPermissions:                      ; 64 weapons, 70 armors
+  .INCBIN "gba/whocan.bin"
 
 ;;  CanEquip: Z set if character eq_char can use weapon or armor item X.  X, Y kept
 CanEquip:
@@ -180,7 +172,7 @@ DrawSlot:                       ; the line of slot u_slot
   @End:
     LDA #0
     STA str_buf, X
-    LDA #7
+    LDA #6
     STA eq_x
     LDA u_slot
     ASL A
@@ -265,7 +257,7 @@ U_EquipMenu:
     STA eq_y
     JSR DrawBuf
     TEXTAT 3, 4, EqBest
-    TEXTAT 3, 7, EqSlots
+    TEXTAT 2, 7, EqSlots
     TEXTAT 23, 7, EqStats
     LDA #0
     STA joy_select
@@ -288,7 +280,7 @@ U_EquipMenu:
     STA joy_prevdir
 
   EquipSlots:
-    LDA #$08
+    LDA #$00
     STA eq_x
     LDA u_slot                  ; the cursor at the slot
     ASL A
@@ -757,7 +749,7 @@ EqBest:
 EqNoStats:
     .byte "   ", 1, "   ", 1, "   ", 1, "   ", 0
 EqRemove:
-    .byte "Remove            "
+    .byte "Remove             "
     .assert * - EqRemove = GEAR_LEN+4, error, "length of the list line"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -800,11 +792,9 @@ U_DrawMagicMenu:
   @Name:
     JSR @Spell
     BEQ @NextName
-      CLC
-      ADC #MG_START
       LDY u_col
       LDX @Column, Y
-      JSR ItemName
+      JSR SpellName
       LDY #0
     : LDA u_name, Y
       STA str_buf, X
@@ -894,22 +884,22 @@ MgMPEnd:
 
 U_ItemList:
     LDX #0
-    LDY #1
+    LDY #I_POTION               ; the items first, then the key items
   @Loop:
     LDA items, Y
     BEQ @Next
       TYA
-      STA item_box, X
+      STA u_list, X
       INX
   @Next:
     INY
-    CPY #item_orb_start-items
+    CPY #I_END
     BNE :+
-      LDY #item_qty_start-items
-  : CPY #item_stop-items
-    BCC @Loop
+      LDY #1
+  : CPY #item_orb_start-items
+    BNE @Loop
     LDA #0
-    STA item_box, X
+    STA u_list, X
     STA cursor
     STX cursor_max
     CPX #1
@@ -920,77 +910,57 @@ U_ItemList:
     CLC
     RTS
 
-;;  U_DrawItemPage: the page with the entry 'cursor'. (str_buf shares its first
-;;  bytes with item_box, so the lines are built further on)
+;;  U_DrawItemPage: the page with the entry 'cursor'. 16 lines)
 
 U_DrawItemPage:
     LDA cursor
     AND #$F0
     STA u_idx
   @Entry:
-    LDX #GEAR_LEN-1
+    LDX #NAME_LEN+3
     LDA #$FF
-  : STA str_buf+$20, X
+  : STA str_buf, X
     DEX
     BPL :-
     LDA #0
-    STA str_buf+$20+GEAR_LEN
+    STA str_buf+NAME_LEN+4
     LDX u_idx
     CPX cursor_max
     BCS @Show
-    LDA item_box, X
-    PHA
-    LDX #$20
-    JSR NameToBuf
-    PLA
-    CMP #item_qty_start-items
+    LDA u_list, X
+    JSR ItemName
+    LDY #NAME_LEN-1
+  : LDA u_name, Y
+    STA str_buf, Y
+    DEY
+    BPL :-
+    LDX u_idx
+    LDA u_list, X
+    CMP #I_POTION
     BCC @Show
       TAX
       LDA items, X              ; how many
       LDX #0
       JSR U_Dec3
-      LDY #GEAR_LEN-3
-      LDA str_buf+$20+GEAR_LEN-3    ; ("Sleeping Bag" ends where the tens go)
-      CMP #$FF
-      BEQ :+
-        INY
-    : LDA u_dig+1
-      CMP #$FF
-      BEQ :+
-        STA str_buf+$20, Y
-    : LDA u_dig+2
-      STA str_buf+$21, Y
+      LDA u_dig+1
+      STA str_buf+NAME_LEN+2
+      LDA u_dig+2
+      STA str_buf+NAME_LEN+3
   @Show:
-    LDX #2                      ; the left column
+    LDA #3
+    STA eq_x
     LDA u_idx
-    LSR A
-    BCC @Draw
-      LDX #17                   ; the right one: 13 letters up to the edge of the box,
-      LDA str_buf+$20+GEAR_LEN-1
-      CMP #$FF
-      BNE :+
-        LDA #0
-        STA str_buf+$20+GEAR_LEN-1
-        BEQ @Draw
-    : DEX                       ;  or 14, one column to the left
-  @Draw:
-    LDA u_idx
-    LSR A
-    AND #$07
-    ASL A
+    AND #$0F
     CLC
-    ADC #6
-    TAY
-    LDA #<(str_buf+$20)
-    STA text_ptr
-    LDA #>(str_buf+$20)
-    STA text_ptr+1
-    JSR DrawAt
+    ADC #5
+    STA eq_y
+    JSR DrawBuf
     INC u_idx
     LDA u_idx
     AND #$0F
     BNE @Entry
     RTS
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_Config: dash, battle cursor, battle speed
 
@@ -1194,7 +1164,10 @@ U_ShopAmount:
     LDA gold+2
     STA eq_top
     LDA #99
-    SEC
+    CPX #I_POTION               ; (a key item: only one)
+    BCS :+
+      LDA #1
+  : SEC
     SBC items, X
     BNE @Limit
       LDA #3
@@ -1238,17 +1211,24 @@ U_ShopAmount:
     LDA #18
     STA eq_y
     JSR DrawBuf
-    TEXTAT 10, 19, ShHave
+    LDX #10
+    LDY #19
+    JSR DrawDesc
+    TEXTAT 10, 24, ShHave
     LDX sh_item
     LDA items, X
     LDX #15
-    LDY #19
+    LDY #24
     JSR DrawNumber
     LDA sh_item
     CMP #TCITYPE_WEPSTART
     BCC :+
-      JSR DrawGear
-  :
+      TEXTAT 19, 24, ShWorn
+      JSR CountWorn
+      LDX #27
+      LDY #24
+      JSR DrawNumber
+  : TEXTAT 10, 25, ShMany
     LDA joy
     AND #$0F
     STA joy_prevdir
@@ -1264,7 +1244,7 @@ U_ShopAmount:
     BNE :-
     LDA u_count
     LDX #10
-    LDY #20
+    LDY #26
     JSR DrawNumber
     LDA sh_total
     STA tmp
@@ -1274,12 +1254,12 @@ U_ShopAmount:
     STA tmp+2
     FARJSR PrintNumber_6Digit
     LDX #16
-    LDY #20
+    LDY #26
     JSR DrawAt
-    TEXTAT 22, 20, ShGil
+    TEXTAT 22, 26, ShGil
     LDA #$40
     STA shopcurs_x
-    LDA #$A0
+    LDA #$D0
     STA shopcurs_y
   @Loop:
     LDA #0
@@ -1416,10 +1396,9 @@ DrawNumber:                     ; A in three columns at X, Y
     STA str_buf+3
     JMP DrawBuf
 
-;;  how many are worn, and the numbers of every character now and with it
-DrawGear:
-    TEXTAT 19, 19, ShWorn
-    LDA sh_item                 ; the slot, and the byte that is kept there
+;;  u_slot and eq_new = where item sh_item goes, and the byte that is kept there
+ItemSlot:
+    LDA sh_item
     CMP #TCITYPE_ARMSTART
     BCS @Armor
       SBC #TCITYPE_WEPSTART-2   ; (C is clear)
@@ -1433,16 +1412,16 @@ DrawGear:
   : ORA #$80
     STA eq_new
     STX u_slot
-    CPX #0
-    BNE :+
-      TEXTAT 17, 22, ShWeapon
-      JMP :++
-  : TEXTAT 17, 22, ShArmor
-  : LDA #0
-    STA u_pend                  ; worn
-    STA sh_char
+    RTS
+
+CountWorn:                      ; A = how many of sh_item are worn
+    JSR ItemSlot
+    LDA #0
+    STA u_pend
+    LDX #3
   @Char:
-    LDA sh_char
+    TXA
+    PHA
     JSR CharIndex
     STX eq_char
     LDA u_slot
@@ -1452,82 +1431,418 @@ DrawGear:
     CMP eq_new
     BNE :+
       INC u_pend
-  : LDX eq_char                 ; the name
-    LDY #0
-  : LDA ch_name, X
-    STA str_buf, Y
-    INX
-    INY
-    CPY #4
-    BNE :-
-    LDA #$FF
-  : STA str_buf, Y
-    INY
-    CPY #20
-    BNE :-
-    LDA #0
-    STA str_buf+20
-    LDX sh_item
-    JSR CanEquip
-    BEQ @Can
-      LDA #$C2
-      STA str_buf+8
-      STA str_buf+16
-      BNE @Show
-  @Can:
-      JSR GetStats
-      LDX #5
-      JSR @Two
-      JSR PreviewNew
-      LDX #9
-      JSR @Two
-  @Show:
-    LDA #10
-    STA eq_x
-    LDA sh_char
-    CLC
-    ADC #23
-    STA eq_y
-    JSR DrawBuf
-    INC sh_char
-    LDA sh_char
-    CMP #4
-    BNE @Char
+  : PLA
+    TAX
+    DEX
+    BPL @Char
     LDA u_pend
-    LDX #27
-    LDY #19
-    JMP DrawNumber
+    RTS
 
-  @Two:                         ; the two numbers of the slot at X and at X + 8
-    STX u_t
-    LDY #0
+;;  U_ItemDesc: what item sh_item is, in the box that has just been drawn
+U_ItemDesc:
+    LDX #2
+    LDY #23
+DrawDesc:                       ; at column X, row Y
+    STX dest_x
+    STY dest_y
+    FARJSR U_DescPtr
+    LDA #<.BANK(U_DescPtr)
+    STA cur_bank
+    LDA #BANK_THIS
+    STA ret_bank
+    JMP DrawComplexString
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_ShopLook: once per frame while the cursor is in the list of a gear or magic shop.
+;;  For a new item: sh_look (what each character could do with it; the sprites show it)
+;;  and the table in the box at the left, after sh_delay frames.
+
+LOOKBUF = u_list                ; 10 lines of 8 letters, each with its end
+LOOKLINE = 9
+
+U_ShopLook:
+    LDA cursor
+    CMP sh_last
+    BNE @New
+    LDA sh_line
+    BNE @Draw
+    LDA sh_delay
+    BEQ @Exit
+    DEC sh_delay
+    BNE @Exit
+      LDA #10
+      STA sh_line
+  @Exit:
+    RTS
+  @New:
+    STA sh_last
+    LDX #0
+    STX sh_line
+    TAX
+    LDA item_box, X
+    STA sh_item
+    LDX #10*LOOKLINE-1
+    LDY #LOOKLINE
+  : LDA #$FF
+    CPY #LOOKLINE
+    BNE :+
+      LDY #0
+      TYA
+  : STA LOOKBUF, X
+    INY
+    DEX
+    BPL :--
+    LDA shop_type
+    CMP #2
+    BCS :+
+      JSR LookGear
+      JMP :++
+  : JSR LookMagic
+  : LDA sh_delay                ; the text waits until the cursor rests (or a message was read)
+    BNE @Exit
+      LDA #8
+      STA sh_delay
+      RTS
+  @Draw:
+    LDA text_ptr                ; (the loop of the shop needs it)
+    PHA
+    LDA text_ptr+1
+    PHA
+    LDA #10                     ; the next line, from the top on
+    SEC
+    SBC sh_line
+    PHA
+    CLC
+    ADC #5
+    TAY
+    PLA
+    STA u_t                     ; * LOOKLINE
+    ASL A
+    ASL A
+    ASL A
+    ADC u_t
+    ADC #<LOOKBUF
+    STA text_ptr
+    LDA #>LOOKBUF
+    ADC #0
+    STA text_ptr+1
+    DEC sh_line
+    LDX #1
+    JSR DrawAt
+    PLA
+    STA text_ptr+1
+    PLA
+    STA text_ptr
+    RTS
+
+LookGear:
+    JSR ItemSlot
+    LDX #0                      ; "ATK", "ACC" or "DEF", "EVA"
     LDA u_slot
     BEQ :+
-      LDY #2
-  : LDA u_stats+1, Y
-    PHA
-    LDA u_stats, Y
-    JSR @One
-    LDA u_t
-    CLC
-    ADC #8
-    STA u_t
-    PLA
-  @One:
-    LDX #0
-    JSR U_Dec3
-    LDX u_t
-    LDY #0
-  : LDA u_dig, Y
-    STA str_buf, X
+      LDX #6
+  : LDY #0
+  : LDA @Heads, X
+    STA LOOKBUF, Y
+    LDA @Heads+3, X
+    STA LOOKBUF+5*LOOKLINE, Y
     INX
     INY
     CPY #3
     BNE :-
+    LDA #0
+    STA sh_char
+  @Char:
+    JSR LookName
+    TXA                         ; (the second table)
+    CLC
+    ADC #5*LOOKLINE
+    TAY
+    LDX eq_char
+    LDA #0
+    STA u_t+7
+  : LDA ch_name, X
+    STA LOOKBUF, Y
+    INX
+    INY
+    INC u_t+7
+    LDA u_t+7
+    CMP #4
+    BNE :-
+    LDX sh_item
+    JSR CanEquip
+    BEQ @Can
+      LDA #$C2                  ; "-"
+      LDX #LOOK_NO
+      BEQ @Both
+  @Can:
+    LDA u_slot
+    JSR SlotIndex
+    LDA ch_weapons, X
+    ORA #$80
+    CMP eq_new
+    BNE @Compare
+      LDA #$8E                  ; "E"
+      LDX #LOOK_WORN
+  @Both:
+      PHA
+      TXA
+      LDX sh_char
+      STA sh_look, X
+      JSR LookPlace
+      PLA
+      STA LOOKBUF+7, X
+      STA LOOKBUF+5*LOOKLINE+7, X
+      JMP @Next
+  @Compare:
+    JSR GetStats
+    LDX #3
+  : LDA u_stats, X
+    STA u_stats+4, X
+    DEX
+    BPL :-
+    JSR PreviewNew
+    LDX #0
+    LDA u_slot
+    BEQ :+
+      LDX #2
+  : LDA #0
+    STA u_t+7                   ; what decides: the first number that changes
+    TXA
+    PHA
+    INX
+    JSR LookPlaceKeep           ; the second one
+    TYA
+    CLC
+    ADC #5*LOOKLINE
+    TAY
+    JSR Difference
+    PLA
+    TAX
+    JSR LookPlaceKeep
+    JSR Difference
+    LDX #LOOK_SAME
+    LDA u_t+7
+    BEQ :+
+      LDX #LOOK_UP
+      CMP #1
+      BEQ :+
+        LDX #LOOK_DOWN
+  : TXA
+    LDX sh_char
+    STA sh_look, X
+  @Next:
+    INC sh_char
+    LDA sh_char
+    CMP #4
+    BEQ :+
+      JMP @Char
+  : RTS
+  @Heads: .byte "ATKACCDEFEVA"
+
+;;  X = place of character sh_char in the table, with the name written; eq_char
+LookName:
+    LDA sh_char
+    JSR CharIndex
+    STX eq_char
+    LDA sh_char
+    JSR LookPlace
+    TXA
+    PHA
+    TAY
+    LDX eq_char
+    LDA #4
+    STA u_t+7
+  : LDA ch_name, X
+    STA LOOKBUF, Y
+    INX
+    INY
+    DEC u_t+7
+    BNE :-
+    PLA
+    TAX
+    RTS
+LookPlace:                      ; X = place of line sh_char + 1
+    LDA sh_char
+    ASL A
+    ASL A
+    ASL A
+    ADC sh_char
+    ADC #LOOKLINE
+    TAX
+    RTS
+LookPlaceKeep:                  ; the same in Y; X kept
+    LDA sh_char
+    ASL A
+    ASL A
+    ASL A
+    ADC sh_char
+    ADC #LOOKLINE
+    TAY
     RTS
 
+;;  the change of number X at line Y: "+12", " -3", "  0".  u_t+7 = 1 up, 2 down
+Difference:
+    LDA u_stats, X
+    CMP u_stats+4, X
+    BEQ @Same
+    BCC @Less
+      SBC u_stats+4, X
+      LDX #1
+      STX u_t+7
+      LDX #$CD                  ; "+"
+      BNE :+
+  @Less:
+      LDA u_stats+4, X
+      SEC
+      SBC u_stats, X
+      LDX #2
+      STX u_t+7
+      LDX #$C2                  ; "-"
+  : CMP #100
+    BCC :+
+      LDA #99
+  : STX u_t+6
+    LDX #$80
+  : CMP #10
+    BCC :+
+      SBC #10
+      INX
+      BNE :-
+  : ORA #$80
+    STA LOOKBUF+7, Y
+    CPX #$80
+    BEQ :+
+      TXA
+      STA LOOKBUF+6, Y
+      LDA u_t+6
+      STA LOOKBUF+5, Y
+      RTS
+  : LDA u_t+6
+    STA LOOKBUF+6, Y
+    RTS
+  @Same:
+    LDA #$80
+    STA LOOKBUF+7, Y
+    RTS
+
+LookMagic:                      ; two lines for each: the name, and what about the spell
+    LDX #0
+  : LDA @Head, X
+    STA LOOKBUF, X
+    INX
+    CPX #6
+    BNE :-
+    LDA #0
+    STA sh_char
+  @Char:
+    LDA sh_char
+    JSR CharIndex
+    STX eq_char
+    LDA sh_char                 ; 18 * character + 9
+    ASL A
+    STA u_t+7
+    ASL A
+    ASL A
+    ASL A
+    ADC u_t+7
+    ADC #LOOKLINE
+    STA sh_total
+    TAY
+    LDX eq_char
+    LDA #4
+    STA u_t+7
+  : LDA ch_name, X
+    STA LOOKBUF, Y
+    INX
+    INY
+    DEC u_t+7
+    BNE :-
+    LDX sh_item
+    DEX
+    TXA
+    LDX eq_char
+    FARJSR MagicStatus
+    TAY
+    LDX sh_char
+    LDA #LOOK_LEARN
+    CPY #0
+    BEQ :+
+      LDA #LOOK_NO
+  : STA sh_look, X
+    TYA                         ; 6 letters each
+    ASL A
+    STA u_t
+    ASL A
+    ADC u_t
+    TAY
+    LDX sh_total
+    LDA #6
+    STA u_t
+  : LDA @Words, Y
+    STA LOOKBUF+LOOKLINE+2, X
+    INX
+    INY
+    DEC u_t
+    BNE :-
+    LDX sh_char
+    LDA sh_look, X
+    BNE @Next
+    LDX sh_total                ; the level it takes
+    LDA LOOKBUF+LOOKLINE+2, X
+    CMP #$95                    ; ("L")
+    BNE @Next
+    TXA
+    PHA
+    LDA u_ma
+    LDX #0
+    JSR U_Dec3
+    PLA
+    TAX
+    LDA u_dig+1
+    STA LOOKBUF+LOOKLINE+5, X
+    LDA u_dig+2
+    STA LOOKBUF+LOOKLINE+6, X
+  @Next:
+    INC sh_char
+    LDA sh_char
+    CMP #4
+    BEQ :+
+      JMP @Char
+  : RTS
+  @Head:  .byte "Learn?"
+  @Words: .byte "Yes   ", "No    ", "Lv    ", "Has it", "Full  "
+
+;;  U_ShopTiles: arrow up, arrow down, "=" and "E" as sprites, and their colours. Screen off
+U_ShopTiles:
+    LDA $2002
+    LDA #$18
+    STA $2006
+    LDX #0
+    STX $2006
+  : LDA @Tiles, X
+    STA $2007
+    INX
+    CPX #64
+    BNE :-
+    LDA #$0F
+    STA cur_pal+$18
+    LDA #$2A
+    STA cur_pal+$19
+    LDA #$16
+    STA cur_pal+$1A
+    LDA #$30
+    STA cur_pal+$1B
+    RTS
+  @Tiles:
+    .byte $18,$3C,$7E,$FF,$18,$18,$18,$00,  0,0,0,0,0,0,0,0
+    .byte 0,0,0,0,0,0,0,0,  $18,$18,$18,$FF,$7E,$3C,$18,$00
+    .byte $00,$7E,$7E,$00,$7E,$7E,$00,$00,  $00,$7E,$7E,$00,$7E,$7E,$00,$00
+    .byte $7E,$60,$60,$7C,$60,$60,$7E,$00,  $7E,$60,$60,$7C,$60,$60,$7E,$00
+
+ShMany:   .byte "How many?", 0
 ShHave:   .byte "Stock", 0
 ShWorn:   .byte "Equipped", 0
 ShGil:    .byte " gil", 0
-ShWeapon: .byte "ATK     ACC", 0
-ShArmor:  .byte "DEF     EVA", 0
+
+.export BuildList, PutOn, SlotItem, GetStats, Preview

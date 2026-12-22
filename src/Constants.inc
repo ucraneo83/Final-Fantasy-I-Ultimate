@@ -289,9 +289,9 @@ DLGID_EMPTYTC      = $F2   ; "this treasure chest is empty"
 ;;;;;;;;;;;;;;;;;;
 ;;  treasure item type ranges
 TCITYPE_ITEMSTART  = $00
-TCITYPE_WEPSTART   = TCITYPE_ITEMSTART+$1C
-TCITYPE_ARMSTART   = TCITYPE_WEPSTART+$28
-TCITYPE_GPSTART    = TCITYPE_ARMSTART+$28
+TCITYPE_WEPSTART   = $41    ; 64 weapons and 70 armors, in the order of Dawn of Souls
+TCITYPE_ARMSTART   = $81
+TCITYPE_GPSTART    = $C7    ; (the first number that is no item)
 
 
 ;;;;;;;;;;;;;;;;;;
@@ -374,7 +374,7 @@ CLS_BW  = $0B
 ;;;;;;;;;;;;;;;;;;
 ;;  magic spells
 
-MG_START = $B0
+MG_START      = $00           ; (Ultimate: spells have numbers of their own)
   MG_CURE = MG_START + $00
   MG_HARM = MG_START + $01
   MG_FOG  = MG_START + $02
@@ -494,3 +494,51 @@ lut_InitUnsramFirstPage = $B000 ; BANK_STARTUPINFO
 
 
 lut_ClassStartingStats  = $B040 ; BANK_STARTINGSTATS
+
+; the items of Dawn of Souls
+I_POTION       = $16
+I_HIPOTION     = $17
+I_XPOTION      = $18
+I_ETHER        = $19
+I_TURBOETHER   = $1A
+I_DRYETHER     = $1B
+I_ELIXIR       = $1C
+I_MEGALIXIR    = $1D
+I_PHOENIX      = $1E
+I_REMEDY       = $1F
+I_ANTIDOTE     = $20
+I_NEEDLE       = $21
+I_EYEDROPS     = $22
+I_ECHOGRASS    = $23
+I_EXIT         = $24
+I_BAG          = $25
+I_TENT         = $26
+I_COTTAGE      = $27
+I_SILK         = $28
+I_WHITEFANG    = $29
+I_REDFANG      = $2A
+I_BLUEFANG     = $2B
+I_LCURTAIN     = $2C
+I_RCURTAIN     = $2D
+I_WCURTAIN     = $2E
+I_BCURTAIN     = $2F
+I_LUNAR        = $30
+I_HERMES       = $31
+I_VAMPFANG     = $32
+I_CLAW         = $33
+I_GIANT        = $34
+I_FAERIE       = $35
+I_STRENGTH     = $36
+I_PROTECT      = $37
+I_SPEED        = $38
+I_GAPPLE       = $39
+I_SAPPLE       = $3A
+I_SOMA         = $3B
+I_POWERP       = $3C
+I_STAMINAP     = $3D
+I_MINDP        = $3E
+I_SPEEDP       = $3F
+I_LUCKP        = $40
+I_END          = $41
+ATTACK_ITEMS   = 92      ; attack numbers of the items (Potion = the first one)
+lut_SpellNamePtrTbl = $B900 ; BANK_ITEMS

@@ -45,6 +45,7 @@ REDRAWN = {               # two NES letters that do not read well in long texts
 }
 for _i, _c in enumerate(NEW):
     TILE[_c] = 0xC6 + _i
+TILE["\u2192"] = 0xD4                       # an arrow, in the place of an icon that nothing uses now
 CTL = {"\n": 1, "\f": 2, "\x03": 3}
 PAIR = list(range(0x04, 0x7A)) + list(range(0xD4, 0xF7))     # codes free for pairs of codes
 
@@ -287,7 +288,7 @@ def dialogue(rom, put):
 def font(rom, put):
     """the NES letters plus the new ones, tiles $80-$FF"""
     f = bytearray(rom.p[0x24800:0x25000])
-    for c, h in list(NEW.items()) + list(REDRAWN.items()):
+    for c, h in list(NEW.items()) + list(REDRAWN.items()) + [("\u2192", "000010087e081000")]:
         o = (TILE[c] - 0x80) * 16
         f[o:o + 16] = bytes.fromhex(h) + b"\xff" * 8
     for new, old in ((0xEB, 0xC8), (0xEC, 0xC9)):       # "leep" of the battle's "Asleep" moves to unused tiles
@@ -298,42 +299,32 @@ def font(rom, put):
 # --- names (bank 0A) -------------------------------------------------------
 NAME_LEN = 15
 SHORTER = {"Full-Life": "FullLife"}        # the magic menus have 8 letters per spell
-USED = {0x16: 15, 0x17: 16, 0x18: 17, 0x19: 0, 0x1A: 10, 0x1B: 11}      # sleeping bag, tent, cottage...
-ARMOR = list(range(16)) + list(range(27, 36)) + list(range(41, 48)) + list(range(57, 65))    # (the GBA has more)
+ITEM, WEP, ARM = 0x16, 0x41, 0x81          # the first number of each kind
 
 
 def names(rom, put):
     """bank 0A: strings from $8000, pointers at $B500 (monsters), $B600 (enemy
-    attacks) and $B700 (items, gear, gold, spells, classes)"""
+    attacks), $B700 (items, gear, classes) and $B900 (spells)"""
     s = lambda o: rom.z(rom.ptr(o))
-    item = [""] * 256
+    item, spell = [""] * 256, []
     for i in range(1, 0x12):
         item[i] = s(G_KEY + 12 * (i - 1))
-    for i, k in USED.items():
-        item[i] = s(G_ITEM + 12 * k)
-    for i in range(40):
-        item[0x1C + i] = s(G_WEAPON + 12 * i)
-        item[0x44 + i] = s(G_ARMOR + 12 * ARMOR[i])
-    for i in range(0x6C, 0xB0):                 # the gold in chests keeps its numbers
-        o = 0x28000 + struct.unpack_from("<H", rom.p, 0x2B700 + 2 * i)[0] - 0x8000
-        n = ""
-        while rom.p[o] != 0xFF and rom.p[o]:
-            n += "0123456789"[rom.p[o] - 0x80] if rom.p[o] < 0x8A else ""
-            o += 1
-        item[i] = n + " gil"
+    for i in range(43):
+        item[ITEM + i] = s(G_ITEM + 12 * i)
     for i in range(64):
-        k = (i // 8) * 4 + i % 4 + (32 if i & 4 else 0)
-        n = s(G_SPELL + 8 * k)
-        item[0xB0 + i] = SHORTER.get(n, n)
-        assert len(item[0xB0 + i]) <= 8, n
+        item[WEP + i] = s(G_WEAPON + 12 * i)
+    for i in range(70):
+        item[ARM + i] = s(G_ARMOR + 12 * i)
+    for i in range(64):
+        n = s(G_SPELL + 8 * ((i // 8) * 4 + i % 4 + (32 if i & 4 else 0)))
+        spell.append(SHORTER.get(n, n))
+        assert len(spell[i]) <= 8, n
     for i in range(12):
         item[0xF0 + i] = s(G_CLASS + 4 * i)
     attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26)]
     monster = [s(G_MONSTER + 4 * i) for i in range(128)]
-    assert (item[0x54], item[0x5C], item[0x5D], item[0x63], item[0x64]) == \
-        ("Leather Shield", "Protect Cloak", "Leather Cap", "Ribbon", "Leather Gloves"), item[0x44:0x6C]
-    assert (item[1], item[0x16], item[0x19], item[0x42], item[0x6B], item[0x6C], item[0xB4], item[0xEF], item[0xFB]) == \
-        ("Lute", "Sleeping Bag", "Potion", "Excalibur", "Protect Ring", "10 gil", "Fire", "Kill", "Black Wizard"), item
+    assert (item[1], item[ITEM], item[ITEM + 15], item[WEP + 38], item[ARM + 64], spell[4], spell[63], item[0xFB]) == \
+        ("Lute", "Potion", "Sleeping Bag", "Excalibur", "Protect Ring", "Fire", "Kill", "Black Wizard"), item
     data, where = bytearray(), {}
 
     def add(raw):
@@ -348,16 +339,16 @@ def names(rom, put):
             assert len(n) <= NAME_LEN, n
         return [add(tiles(n)) for n in l]
 
-    pm, pa, pi = tab(monster), tab(attack), tab(item)
+    pm, pa, pi, ps = tab(monster), tab(attack), tab(item), tab(spell)
     for i in range(0xFC, 0x100):                # "HP" and the ailments of the main menu: as they were
         o = 0x28000 + struct.unpack_from("<H", rom.p, 0x2B700 + 2 * i)[0] - 0x8000
         pi[i] = add(rom.p[o:rom.p.index(0, o)])
     assert len(data) <= 0x3500
     bank = data + b"\xff" * (0x3500 - len(data))
-    for l, size in ((pm, 256), (pa, 256), (pi, 512)):
+    for l, size in ((pm, 256), (pa, 256), (pi, 512), (ps, 128)):
         bank += struct.pack("<%dH" % len(l), *l).ljust(size, b"\xff")
     put("names.bin", bank)
-    put("names_plain.txt", "\n".join(["I%02X %s" % x for x in enumerate(item)] + ["A%02X %s" % x for x in enumerate(attack)]
+    put("names_plain.txt", "\n".join(["I%02X %s" % x for x in enumerate(item)] + ["S%02X %s" % x for x in enumerate(spell)] + ["A%02X %s" % x for x in enumerate(attack)]
                                      + ["M%02X %s" % x for x in enumerate(monster)]).encode())
     print("names: %d bytes" % len(data))
 
@@ -382,8 +373,8 @@ MENU = {
     0x0F: "The slab is lifted.\nA stairway appears.", 0x10: "[D0A]",
     0x11: "The levistone glows...\nAn airship rises from the\nsand!", 0x12: "[D0B]", 0x13: "[D0C]", 0x14: "[D0D]", 0x15: "[D0E]",
     0x16: "A faerie comes out of the\nbottle and flies away.", 0x17: "It is empty.", 0x18: "[D10]", 0x19: "[D11]",
-    0x1A: "HP restored. Save the game?\nA: Yes\nB: No", 0x1B: "[D16]", 0x1C: "HP restored. Save the game?\nA: Yes\nB: No",
-    0x1D: "[D17]", 0x1E: "HP and MP restored.\nSave the game?\nA: Yes   B: No", 0x1F: "[D18]",
+    0x1A: "HP restored. Save the game?\nA: Yes\nB: No", 0x1B: "[D25]", 0x1C: "HP restored. Save the game?\nA: Yes\nB: No",
+    0x1D: "[D26]", 0x1E: "HP and MP restored.\nSave the game?\nA: Yes   B: No", 0x1F: "[D27]",
     0x20: "Use it on whom?", 0x21: "Use it on whom?", 0x22: "Use it on whom?",
     0x23: "<10><00>", 0x24: "   <10><01>", 0x25: "Lv <10><03>",
     0x26: " HP       <10><05>/<10><06>\r MP       <10><2C>/<10><2D>\r EXP          <10><04>\r Next         <10><42>",
@@ -393,6 +384,8 @@ MENU = {
     0x2B: "Cast it on whom?", 0x2C: "Cast it on the whole party?\nA: Yes   B: No", 0x2D: "Cast it on whom?", 0x2E: "Cast it on whom?",
     0x2F: "[S26]", 0x30: "Cast it on whom?", 0x31: "[S29]", 0x32: "Not enough MP.", 0x33: "It has no effect here.",
     0x34: "\n\nSave here?\nA: Yes   B: No",
+    0x35: "Use it on the whole\nparty?\nA: Yes   B: No",
+    0x36: "Leave this place?\nA: Yes   B: No",
     0x3F: "Game saved.",
 }
 BATTLE = {
@@ -407,6 +400,7 @@ BATTLE = {
     54: "Stamina", 55: "Luck", 56: " up", 57: "", 58: "", 59: " down", 60: "defeated", 61: "Monsters ", 62: "'s party ", 63: "Defeated!",
     64: "Missed!", 65: "     ", 66: "<E6><E7><E8><E9>", 67: "<E2><E3><E4><E5>", 68: "Dark", 69: "Stun", 70: "<8A><EA><EB><EC>", 71: "Mute",
     72: "HP  ", 73: " EXP", 74: "No effect.", 75: "Silence", 76: "Confused", 77: "Poison gas!", 78: "Nothing happens",
+    79: "MP restored!", 80: "HP and MP restored!", 81: "Max HP up!", 82: "Max MP up!", 83: "Accuracy up!",
 }
 
 
@@ -434,9 +428,9 @@ class Strings:
             s = r.z(r.ptr(G_SPELL + 8 * ((i // 8) * 4 + i % 4 + (32 if i & 4 else 0)) + 4))
         else:
             i = int(n, 16)
-            o = G_KEY + 12 * (i - 1) if i < 0x16 else G_ITEM + 12 * USED[i]
+            o = G_KEY + 12 * (i - 1) if i < 0x16 else G_ITEM + 12 * (i - 0x16)
             s = r.z(r.ptr(o + 8))
-            if i in (0x16, 0x17, 0x18):
+            if i in (0x25, 0x26, 0x27):
                 s = s.split("\n")[OUTDOORS]
         out, cur = [], ""
         for w in s.replace("\n", " ").split():
@@ -453,6 +447,9 @@ class Strings:
         out.append(cur)
         assert max(map(len, out)) <= wd, out
         return "\n".join(out)
+
+    def fold(self, s, wd):
+        return "\n".join(fold(s.replace("\n", " "), wd))
 
     def codes(self, s):
         out, i = [], 0
@@ -608,7 +605,12 @@ def menus(rom, put):
     st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES], 21, 1)
     st.add("shoptext", SHOP, 7, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
-    st.add("btltext", [BATTLE[i] for i in range(1, 79)], 22, 1)
+    d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops
+    # (always 4 lines of 20 letters: the next one covers it)
+    pad = lambda s: "\n".join(l.ljust(20) for l in (s.split("\n") + [""] * 4)[:4])
+    st.add("geardesc", [pad("") if o is None else pad(st.fold(d(o), 20)) for o in [G_ITEM + 12 * k for k in range(43)] + [G_WEAPON + 12 * k for k in range(64)]
+                        + [G_ARMOR + 12 * k for k in range(70)] + [None]], 20, 4)
+    st.add("btltext", [BATTLE[i] for i in range(1, 84)], 22, 1)
     last = story(rom, st)
     intro(rom, st)
     plain = {k: l for k, l in st.sets.items()}

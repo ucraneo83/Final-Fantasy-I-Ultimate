@@ -18,3 +18,4 @@
 .charmap $25, $E0               ; %
 .charmap $3A, $C6               ; :
 .charmap $2B, $CD               ; +
+.charmap $3E, $D4               ; > = an arrow

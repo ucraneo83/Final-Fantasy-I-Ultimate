@@ -17,10 +17,11 @@
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .export BattleCrossPageJump_L, ClearBattleMessageBuffer_L
-.export lut_NTRowStartLo, lut_NTRowStartHi, SMBack
+.export lut_NTRowStartLo, lut_NTRowStartHi, SMBack, SpellName, LoadSpellPrice
 
 
 
+.import lut_SpellPrices, U_Chest
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
@@ -4004,15 +4005,13 @@ StartMapMove:
 
     LDA vehicle          ; otherwise (OW), get current vehicle
     CMP #$02
-    BCC @Dash            ; if vehicle is < 2 (on foot), speed remains 1
+    BCC @Exit            ; if vehicle is < 2 (on foot), speed remains 1
 
     LSR A                ; otherwise, replace speed with vehicle/2
     STA move_speed       ;  which works out to:  canoe=1   ship=2   airship=4
+    RTS
 
-    CMP #$04             ; the airship is as fast as the map drawing allows
-    BEQ @Exit
-
-  @Dash:                 ; Ultimate: B held doubles the speed
+  @Dash:                 ; Ultimate: B held doubles the speed, in towns and dungeons
     LDA cfg_flags        ; (or without it: Config)
     LSR A
     LDA joy
@@ -5062,6 +5061,8 @@ DlgItemName:                ; dlg_item = name of item dlg_itemid
     LDA #BANK_ITEMS
     JSR SwapPRG
     LDA dlg_itemid
+    CMP #$FF                ; gil: the text is there already
+    BEQ @Done
     ASL A
     TAX
     BCS :+
@@ -5078,6 +5079,7 @@ DlgItemName:                ; dlg_item = name of item dlg_itemid
     LDA (text_ptr), Y
     STA dlg_item, Y
     BNE :-
+  @Done:
     RTS
 
 DlgLine:
@@ -6988,11 +6990,8 @@ lut_NTRowStartHi:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 OpenTreasureChest:
-    LDA #BANK_TREASURE       ; swap to bank containing treasure chest info
-    JSR SwapPRG_L
-
     LDX tileprop+1           ; put chest index in X
-    LDA lut_Treasure, X      ; use it to get the contents of the chest
+    FARJSR U_Chest           ; what is in it: A = item, or $FF = gil (its name is in dlg_item)
     STA dlg_itemid           ; record that as the item id so it can be printed in the dialogue box
     CMP #TCITYPE_GPSTART
     BCS @Gold
@@ -7021,8 +7020,7 @@ OpenTreasureChest:
     RTS
 
   @Gold:
-    JSR LoadPrice            ; get the price of the item (the amount of gold in the chest)
-    JSR AddGPToParty         ; add that price to the party's GP
+    JSR AddGPToParty         ; (tmp has the amount)
     JMP @Normal
 
 
@@ -10282,12 +10280,22 @@ lutCursor2x2SpriteTable:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
+LoadSpellPrice:                 ; the price of spell A (0-63)
+    ASL A
+    CLC
+    ADC #<lut_SpellPrices
+    STA tmp+2
+    LDA #>lut_SpellPrices
+    ADC #0
+    BNE LoadPrice_Go
+
 LoadPrice:
     ASL A        ; double item index (2 bytes per price)
     STA tmp+2    ; store low byte in $12
 
     LDA #>(lut_ItemPrices>>1)  ; high byte of pointer, but load it right-shifted by 1
     ROL A                      ; and rotate it left by 1 in order to catch carry from above shifting
+  LoadPrice_Go:
     STA tmp+3                  ; store as high byte of pointer at tmp+3
 
     LDA #BANK_ITEMPRICES
@@ -11495,7 +11503,7 @@ DrawCommandBox:
         JSR BattleDraw_AddBlockToBuffer         ;  output buffer
         LDX #$00
     : INY
-      CPY #5*5              ; 5 blocks * 5 bytes per block
+      CPY #6*5              ; 6 blocks * 5 bytes per block
       BNE @Loop
       
     JMP DrawBlockBuffer            ; then finally draw it
@@ -11615,8 +11623,14 @@ lut_CombatBoxY:                 ; attacker, attack, defender, damage, message
 ;;    u_name = the first 8 characters of the name of item A (weapons, armor and
 ;;  spells too), filled up with spaces, and a 0. From any bank; X, Y kept.
 
+SpellName:                  ; the same for spell A (0-63)
+    STA u_itemid
+    LDA #>lut_SpellNamePtrTbl
+    BNE :+
 ItemName:
     STA u_itemid
+    LDA #>lut_ItemNamePtrTbl
+  : STA far_ptr+1
     TXA
     PHA
     TYA
@@ -11625,8 +11639,6 @@ ItemName:
     PHA
     LDA #BANK_ITEMS
     JSR SwapPRG_L
-    LDA #>lut_ItemNamePtrTbl
-    STA far_ptr+1
     LDA u_itemid
     ASL A
     STA far_ptr
@@ -11752,14 +11764,16 @@ lua_BattleCommandBoxInfo:
 ;       hdr,  X    Y    W    H
   .BYTE $00, $11, $00, $08, $0A         ; box
 ;       hdr,  X    Y    ptr
-  .BYTE $01, $12, $01, <@txt0, >@txt0   ; text
+  .BYTE $01, $12, $06, <@txt3, >@txt3   ; text: from the last line up, because each of
+  .BYTE $01, $12, $05, <@txt4, >@txt4   ;  them wipes the line above
+  .BYTE $01, $12, $04, <@txt2, >@txt2
   .BYTE $01, $12, $03, <@txt1, >@txt1
-  .BYTE $01, $12, $05, <@txt2, >@txt2
-  .BYTE $01, $12, $07, <@txt3, >@txt3
+  .BYTE $01, $12, $02, <@txt0, >@txt0
   @txt0:  .BYTE $8A, $B7, $B7, $A4, $A6, $AE, $00     ; "Attack"
   @txt1:  .BYTE $96, $A4, $AA, $AC, $A6, $00          ; "Magic"
   @txt2:  .BYTE $92, $B7, $A8, $B0, $B6, $00          ; "Items"
   @txt3:  .BYTE $8F, $AF, $A8, $A8, $00               ; "Flee"
+  @txt4:  .BYTE $8E, $B4, $B8, $AC, $B3, $00          ; "Equip"
 
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -12076,7 +12090,9 @@ DrawBattleString_ControlCode:
     CMP #$0E
     BEQ @PrintAttackName        ; code:  0E
     CMP #$0F
-    BEQ DrawBattleMessage       ; code:  0F
+    BNE :+
+      JMP DrawBattleMessage     ; code:  0F
+  :
     CMP #$10
     BNE :+
       JMP DrawString_SpaceRun   ; code:  10
@@ -12114,17 +12130,25 @@ DrawBattleString_ControlCode:
     LDA #BANK_ITEMS
     JSR SwapPRG_L
     LDA btl_attacker                ; check the attacker.  If the high bit is set (it's a player).
-    BMI @PrintAttackName_AsItem     ; Player special attacks are always items (or spells, which are stored with items)
-    
+    BPL :+                          ; Player special attacks are items or spells
+      LDA btlmag_magicsource
+      BNE @PrintAttackName_AsItem
+      BEQ @PrintAttackName_AsSpell
+  :    
     LDA btl_attackid                ; otherwise, this is an enemy, so get his attack
     CMP #$42                        ; if it's >= 42, then it's a special enemy attack
-    BCC @PrintAttackName_AsItem     ; but less than 42, print it as an item (magic spell)
+    BCC @PrintAttackName_AsSpell    ; but less than 42, print it as a magic spell
     
     LDA #>(lut_EnemyAttack - $42*2) ; subtract $42*2 from the start of the lookup table because the enemy attack
     LDX #<(lut_EnemyAttack - $42*2) ;   index starts at $42
     JMP :+
     
-  @PrintAttackName_AsItem: ; attack is less than $42
+  @PrintAttackName_AsSpell:
+    LDA #>lut_SpellNamePtrTbl
+    LDX #<lut_SpellNamePtrTbl
+    JMP :+
+
+  @PrintAttackName_AsItem:
     LDA #>lut_ItemNamePtrTbl
     LDX #<lut_ItemNamePtrTbl
     
