@@ -1,45 +1,27 @@
-FINAL FANTASY I ULTIMATE (NES)            build 8, 2026-12-22
-ff1-ult.nes   CRC32 F719C4A4   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 9, 2026-12-22
+ff1-ult.nes   CRC32 D3F9FE4C   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 5 to 7 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 8 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
 
-NEW IN BUILD 8: HELLFIRE CHASM
-  Hellfire Chasm, the second extra dungeon of Dawn of Souls: a cave on the marshy
-  peninsula in the north, north-west of Cornelia. Land the airship east of it and walk through
-  the marsh. It opens when Marilith is defeated.
-  Floors       10: burning caves, ruins in a sea of lava with bats, a maze full of odd people,
-               a hall of walls... in another order each time. One of them is a whole little
-               world with canoe, ship, docks and airship: three different ones exist
-  Bosses       B5: Scarmiglione (he comes back) or Cagnazzo; after one of them it goes on.
-               B10: Barbariccia or Rubicante
-  Attacks      Thunder, Scorch and Ray are new
-  Bestiary     has the monsters of both dungeons now, 186 in all
-  Fixed        while the party was in a room, people outside stood still, and one at the door
-               locked you in for good. (The original game has that too)
-               Up to four large monsters at once in the extra dungeons (never more than two came), and
-               a group of goblins, wolves and giants no longer begins as garbage now and then
-               Outdoors in Earthgift Shrine the text box is blue, and its caves have a rocky
-               background in battle instead of lava
-
-NEW IN BUILD 7: SOUL OF CHAOS BEGINS
-  Earthgift Shrine, the first of the four extra dungeons of Dawn of Souls: a cave at the
-  foot of the mountains west of Cornelia. It opens when Lich is defeated.
-  Floors       5: two caves, a forest and a desert in another order each time, then B5
-  Bosses       Echidna, Cerberus, Ahriman and the Two-Headed Dragon. Behind each a crater
-               leads out; a visit is good for one of them
-  Monsters     22 new ones on the way, with the GBA's numbers, attacks and loot
-  Chests       in other places each time
-  Save         inside too: the visit goes on after Load Game
-  Battle       the hand does not cover the end of long names any more
+NEW IN BUILD 9: ONLY THE NORMAL GAME
+  Left out     the extra dungeons of builds 7 and 8 (Earthgift Shrine, Hellfire Chasm), with
+               their monsters, bosses and pages in the bestiary
+  Saves        one made inside of them loads in front of their cave. What is in your bag stays
+  Items        what can be found is exactly what Dawn of Souls has in its normal game: 108 items,
+               weapons and armors in shops, chests and from monsters. Nothing is missing,
+               and nothing is here that it keeps for its extra dungeons
+  Rooms        people outside no longer stand still while you are in a room. One who stood at the
+               door locked you in for good (the original game has that too)
+  Battle       the hand does not cover the end of long names (Minotaur Zombie)
 
 NEW IN BUILD 6 (what came up while playing)
   Battle       every box is whole, also the names of the party, and nothing is in the last
@@ -99,12 +81,13 @@ SINCE BUILD 1
                target is already dead, the action goes to another living monster
   Fixed        the known bugs of the original (list in FF1-TESTING.md)
 
-NOT IN YET
-  The other two dungeons: Lifespring Grotto and Whisperwind Cove.
+NOT IN, ON PURPOSE
+  The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
-  8  2026-12-22  F719C4A4  Soul of Chaos: Hellfire Chasm; bestiary of 186
-  7  2026-12-22  BE6AF4E7  Soul of Chaos: Earthgift Shrine
+  9  2026-12-22  D3F9FE4C  without the extra dungeons; rooms, long names in battle
+  8  2026-12-22  F719C4A4  (Hellfire Chasm; left out again)
+  7  2026-12-22  BE6AF4E7  (Earthgift Shrine; left out again)
   6  2026-12-22  CECB1DBB  whole boxes in battle, inns keep the place, prices, names
   5  2026-12-22  11A0039F  three files, bestiary, key items, forget a spell, turn order
   4  2026-12-22  588DEA0C  items, shop comparison, chests, drops, Equip in battle

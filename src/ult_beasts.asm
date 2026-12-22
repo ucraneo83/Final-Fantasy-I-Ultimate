@@ -9,14 +9,12 @@
 
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error, MonsterName, ItemName, LoadMonsterCHR
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_5Digit
-.import U_SocBeast, U_SocBossCHR, U_SocBossShow
 .import LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
 
 BANK_THIS = $14
-BEASTS    = 194                 ; all but Chaos (127): the game ends with him
+BEASTS    = 127                 ; (not Chaos: the game ends with him)
 
-bs_cur      = $0344             ; 0-193: the entry
-bs_pic      = $034D             ; picture: page + $10 second + $20 large, or $40 a Fiend, or $80 a boss of Soul of Chaos
+bs_cur      = $0344             ; 0-126
 bs_x        = $0345
 bs_y        = $0346
 bs_n        = $0347
@@ -88,15 +86,6 @@ DrawNum:
 ;;  Z clear if monster X was defeated.  X kept
 Known:
     TXA
-    PHA
-    JSR Id
-    JSR @Bit
-    PLA
-    TAX
-    LDA bs_v
-    RTS
-  @Bit:
-    TXA
     LSR A
     LSR A
     LSR A
@@ -107,16 +96,7 @@ Known:
     LDA bestiary, Y
     LDY tmp
     AND lut_Bit, Y
-    STA bs_v
     RTS
-
-;;  X = the monster of entry X
-Id:
-    CPX #127
-    BCC :+
-      INX
-  : RTS
-
 lut_Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
 
 U_Bestiary:
@@ -170,7 +150,6 @@ U_Bestiary:
     LDX bs_i
     JSR Known
     BEQ @Unknown
-      JSR Id
       TXA
       JSR MonsterName
       LDX #0
@@ -317,80 +296,38 @@ Look:
     STA $2001
     STA menustall
     FARJSR ClearNT
+    BOXAT 1, 1, 13, 14
+    BOXAT 14, 1, 17, 14
     BOXAT 1, 15, 30, 14
 
-    LDX bs_cur                  ; numbers, palettes, picture
-    JSR Id
-    CPX #128
-    BCS @New
-      LDA lut_Pic, X
-      STA bs_pic
-      LDA lut_Pic+$80, X
-      LDY lut_Pic+$100, X
-      FARJSR BeastInfo
-      JMP :+
-  @New:
-      TXA
-      AND #$7F
-      TAX
-      FARJSR U_SocBeast
-      STA bs_pic
-  : LDX #7
+    LDX bs_cur                  ; numbers and palettes
+    LDA lut_Pic+$80, X
+    LDY lut_Pic+$100, X
+    FARJSR BeastInfo
+    LDX #7
   : LDA bs_info+20, X
     STA cur_pal+4, X
     DEX
     BPL :-
-    LDA bs_pic
+    LDX bs_cur
+    LDA lut_Pic, X
     AND #$0F
     FARJSR LoadMonsterCHR
+    JSR DrawPicture
+
     LDX bs_cur
-    JSR Id
     TXA
     JSR MonsterName
     LDA #0                      ; (no blank on the frame)
     STA u_name+15
-    BIT bs_pic
-    BMI @Boss
-      BOXAT 1, 1, 13, 14
-      BOXAT 14, 1, 17, 14
-      JSR DrawPicture
-      LDX #15                   ; (15 letters just fit)
-      LDY #4
-      JSR DrawName
-      TEXTAT 16, 7, TxTop
-      JMP @Numbers
-  @Boss:                        ; 14 x 12 tiles: a larger box, and the name in two lines
-      BOXAT 1, 1, 16, 14
-      BOXAT 17, 1, 14, 14
-      FARJSR U_SocBossCHR
-      FARJSR U_SocBossShow
-      LDX #14                   ; (no blanks at the end: this box is smaller)
-    : LDA u_name, X
-      CMP #$FF
-      BNE :+
-      LDA #0
-      STA u_name, X
-      DEX
-      BPL :-
-    : LDX #0
-    : LDA u_name, X
-      BEQ :++
-      CMP #$FF
-      BEQ :+
-      INX
-      BNE :-
-    : LDA u_name+1, X           ; (a blank with a letter behind it)
-      CMP #$FF
-      BEQ :+
-      CMP #0
-      BEQ :+
-        LDA #5
-        STA u_name, X
-    : LDX #18
-      LDY #3
-      JSR DrawName
-      TEXTAT 18, 7, TxTop
-  @Numbers:
+    LDA #<u_name
+    STA text_ptr
+    LDA #>u_name
+    STA text_ptr+1
+    LDX #15                     ; (15 letters just fit)
+    LDY #4
+    JSR DrawAt
+    TEXTAT 16, 7, TxTop
     NUMAT 23, 7, bs_info+4, bs_info+5       ; HP
     NUMAT 23, 9, bs_info+0, bs_info+1       ; EXP
     NUMAT 23, 11, bs_info+2, bs_info+3      ; gil
@@ -410,7 +347,6 @@ Look:
     LDY #22
     JSR DrawElements
     LDX bs_cur                  ; what it leaves
-    JSR Id
     FARJSR U_BeastDrop          ; A = item, Y = percent
     CPY #0
     BEQ @NoDrop
@@ -432,16 +368,7 @@ Look:
       LDX #0
       FARJSR U_Dec3
       LDX bs_i
-      LDA bs_n
-      CMP #100
-      BCC :+
-        LDA #$FF                ; " 100%"
-        STA str_buf, X
-        LDA u_dig
-        STA str_buf+1, X
-        INX
-        INX
-    : LDA u_dig+1
+      LDA u_dig+1
       STA str_buf, X
       LDA u_dig+2
       STA str_buf+1, X
@@ -497,13 +424,6 @@ Look:
     LDA #0
     STA joy_b
     JMP List
-
-DrawName:                       ; u_name at column X, row Y
-    LDA #<u_name
-    STA text_ptr
-    LDA #>u_name
-    STA text_ptr+1
-    JMP DrawAt
 
 ;;  the elements of A, in up to two lines from row Y on, column 11
 DrawElements:
@@ -582,18 +502,19 @@ DrawPicture:
     CPY #14
     BNE @Row
 
-    LDA bs_pic
+    LDX bs_cur
+    LDA lut_Pic, X
     AND #$40
     BNE @Fiend
     LDA #4                      ; small: tiles $12, $22. In the middle of 8x8 from (4,4) on
     STA bs_n
-    LDA bs_pic
+    LDA lut_Pic, X
     AND #$20
     BEQ :+
       LDA #6                    ; large: $32, $56
       STA bs_n
   : LDY #$12
-    LDA bs_pic
+    LDA lut_Pic, X
     AND #$30
     BEQ :+
     LDY #$22
@@ -637,7 +558,7 @@ DrawPicture:
     JMP @Attributes
 
   @Fiend:
-    LDA bs_pic
+    LDA lut_Pic, X
     LSR A
     LSR A
     LSR A
@@ -709,7 +630,7 @@ SetPPU:                         ; column X, row Y
 lut_Pic: .incbin "gba/pictures.bin"     ; 3 planes of 128: page and kind of picture, two palettes
 
 TxTitle:    .byte "Bestiary", 5, "Defeated", 0
-TxOf:       .byte " of 194", 0
+TxOf:       .byte " of 127", 0
 TxHelp:     .byte "A: look   B: back", 5, "Left and right: 16 lines", 0
 TxTop:      .byte "HP", 1, "EXP", 1, "Gil", 0
 TxLow:      .byte "Attack        Accuracy", 5, "Defense       Evasion", 5, "Hits          Magic d.", 1

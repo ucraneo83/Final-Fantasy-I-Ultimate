@@ -6,12 +6,11 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_Chest, U_ChestGil, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
+.export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
 .export U_BeastDrop
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
-.import FarJsr, U_SocMore
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
 .import AddMaxHP, AddMaxMP, u_enemyagi, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
@@ -31,7 +30,6 @@ U_Chest:
       LDA tmp
       RTS
   @Gil:
-U_ChestGil:                     ; (the same for tmp + 256 * A gil)
     STA tmp+1
     STA u_mc+1
     LDA tmp
@@ -54,7 +52,7 @@ U_ChestGil:                     ; (the same for tmp + 256 * A gil)
     INX
     DEY
     BNE :-
-  : LDA U_GilText, Y
+  : LDA @Text, Y
     STA dlg_item, X
     BEQ :+
     INX
@@ -62,7 +60,7 @@ U_ChestGil:                     ; (the same for tmp + 256 * A gil)
     BNE :-
   : LDA #$FF
     RTS
-U_GilText: .byte " gil", 0
+  @Text: .byte " gil", 0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_UseItem: item A on character X, outside of battle.  C set = no effect
@@ -546,27 +544,15 @@ U_Drops:
     LDX u_idx
     LDA bt_ids, X
     CMP #$80
-    BCC @Go547
-      JMP @Next
-  @Go547:
+    BCS @Next
     LDY u_row
     LDA btl_enemystats+en_exp, Y    ; the ones that ran away are worth nothing
     ORA btl_enemystats+en_exp+1, Y
     ORA btl_enemystats+en_gp, Y
     ORA btl_enemystats+en_gp+1, Y
-    BNE :+
-    LDA btl_battletype          ; (but a boss of Soul of Chaos cannot run, and gives nothing else)
-    CMP #4
-    BEQ :+
-      JMP @Next
-  : LDX u_idx
+    BEQ @Next
     LDA bt_ids, X               ; defeated: for the bestiary
-    LDY soc_btl
-    BEQ :+
-    CMP #SOC_MONSTERS
-    BCS :+
-      ORA #$80                  ; (Soul of Chaos: 128 and on)
-  : TAY
+    TAY
     LSR A
     LSR A
     LSR A
@@ -578,29 +564,13 @@ U_Drops:
     ORA bestiary, X
     STA bestiary, X
     LDX u_idx
-    LDY bt_ids, X
-    LDA soc_btl
-    BEQ @Rom
-    CPY #SOC_MONSTERS
-    BCS @Rom
-      LDA #3
-      FARJSR U_SocMore
-      BEQ @None
-      STA u_col
-      LDA #2
-      FARJSR U_SocMore
-      JMP @Roll
-  @None:
-    JMP @Next
-  @Rom:
-    TYA
+    LDA bt_ids, X
     ASL A
     TAY
     LDA u_drops+1, Y
-    BEQ @None
+    BEQ @Next
     STA u_col
     LDA u_drops, Y
-  @Roll:
     STA u_itemid
     LDA #100
     LDX #0
@@ -628,22 +598,7 @@ U_Drops:
 
 ;;  U_BeastDrop: A = what monster X leaves, Y = the chance in percent (0 = nothing)
 U_BeastDrop:
-    CPX #$80
-    BCC :+
-      TXA                       ; Soul of Chaos
-      AND #$7F
-      TAY
-      LDA #3
-      FARJSR U_SocMore
-      PHA
-      LDA #2
-      FARJSR U_SocMore
-      STA u_itemid
-      PLA
-      TAY
-      LDA u_itemid
-      RTS
-  : TXA
+    TXA
     ASL A
     TAX
     LDY u_drops+1, X
@@ -785,14 +740,6 @@ U_TurnOrder:
       BPL :+
         LDA #0                  ; (nobody: last)
         BEQ @Set
-    : LDY soc_btl
-      BEQ :+
-      CMP #SOC_MONSTERS
-      BCS :+
-        TAY
-        LDA #1
-        FARJSR U_SocMore
-        JMP @Add
     : TAX
       LDA u_enemyagi, X
   @Add:

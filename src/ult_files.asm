@@ -8,7 +8,6 @@
 .include "macros.inc"
 .include "Constants.inc"
 .include "text.inc"
-.include "gba/soc_dun.inc"
 
 .export U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
 
@@ -24,8 +23,7 @@ FILE_DATA   = 4                 ; after "U4" and the sum
 KEPT        = 639               ; bytes of lut_Kept, packed
 KEPT_CHARS  = 251               ; where the characters are in them (27 bytes each)
 KEPT_PLACE  = 567               ; sm_mark, sm_map
-MORE        = 12                ; since build 7: a sum of their own, and soc_seed... (7); since build 8 the same with soc_shipy... (3)
-.assert FILE_DATA + KEPT + MORE <= FILE_SIZE, error, "the files are too small"
+.assert FILE_DATA + KEPT <= FILE_SIZE, error, "the files are too small"
 .assert FILE_AREA + 3 * FILE_SIZE <= btl_enemystats, error, "the files run into the battles"
 
 work        = tmp               ; pointers
@@ -77,8 +75,6 @@ lut_Kept:
     .byte 25, 0
     .word 0
 
-lut_SocNext: SOC_NEXT               ; the first map of the second dungeon, ...
-
 lut_File:
     .word FILE_AREA, FILE_AREA + FILE_SIZE, FILE_AREA + 2 * FILE_SIZE
 
@@ -102,7 +98,7 @@ Transfer:
   @Entry:
     LDA lut_Kept+1, X
     BNE :+
-      JMP Soul
+      RTS
   : STA work+1
     LDA lut_Kept, X
     STA work
@@ -176,89 +172,7 @@ Transfer:
     CLC
     ADC #4
     TAX
-    JMP @Entry
-
-;;  the visit to Soul of Chaos, behind all the rest (file is there).  In files of before there
-;;  is something else: then none
-Soul:
-    LDA dir
-    BNE @In
-    LDX #6
-  : TXA
-    TAY
-    INY
-    LDA soc_seed, X
-    STA (file), Y
-    DEX
-    BPL :-
-    JSR @Sum
-    LDY #0
-    STA (file), Y
-    LDX #2
-  : TXA
-    CLC
-    ADC #9
-    TAY
-    LDA soc_shipy, X
-    STA (file), Y
-    DEX
-    BPL :-
-    JSR @Sum2
-    LDY #8
-    STA (file), Y
-    RTS
-  @In:
-    JSR @Sum
-    LDY #0
-    CMP (file), Y
-    BEQ @Good
-      LDY #7                    ; wipe it
-      LDA #0
-    : STA soc_seed-1, Y
-      DEY
-      BNE :-
-      RTS
-  @Good:
-    LDY #7
-  : LDA (file), Y
-    STA soc_seed-1, Y
-    DEY
-    BNE :-
-    JSR @Sum2
-    LDY #8
-    CMP (file), Y
-    BEQ :+
-      LDA #0                    ; a file of build 7
-      STA soc_veh
-  : LDX #2
-  : TXA
-    CLC
-    ADC #9
-    TAY
-    LDA (file), Y
-    STA soc_shipy, X
-    DEX
-    BPL :-
-    RTS
-  @Sum2:
-    LDY #9
-    LDA #$5A
-  : CLC
-    ADC (file), Y
-    EOR #$3C
-    INY
-    CPY #12
-    BNE :-
-    RTS
-  @Sum:
-    LDY #7
-    LDA #$A5
-  : CLC
-    ADC (file), Y
-    EOR #$3C
-    DEY
-    BNE :-
-    RTS
+    BNE @Entry                  ; (always)
 
 ;;  the sum of file X, in len
 Sum:
@@ -429,7 +343,7 @@ U_Migrate:
     STA unsram+$300, X
     INX
     BNE :-
-    LDX #31                     ; (and soc_seed...)
+    LDX #24
     LDA #0
   : STA bestiary, X
     DEX
@@ -780,19 +694,8 @@ DrawFile:
       INY
       LDA (file), Y
       BPL :++
-      LDX #PLACE_WORLD+1        ; (Soul of Chaos: which dungeon)
-    @Dungeon:
-      CPX #PLACE_WORLD+SOC_DUNGEONS
-      BEQ :+++
-      CMP lut_SocNext-PLACE_WORLD-1, X
-      BCC :+++
-      INX
-      BNE @Dungeon
   : LDA #PLACE_WORLD
   : STA fs_info+25
-    JMP :++
-  : STX fs_info+25
-  :
 
     LDA fs_info+20              ; "  1234 G"
     STA tmp

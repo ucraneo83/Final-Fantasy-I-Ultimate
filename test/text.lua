@@ -61,22 +61,6 @@ T.run(function()
       T.w(0x344, b == 0 and 126 or b - 1); T.press("right"); T.wait(60); shot("beast")
     end
     T.press("b"); T.wait(80); T.press("b"); T.wait(80); shot("config"); T.press("b"); T.wait(80); shot("menu"); T.press("b"); T.wait(150); shot("map")
-  elseif part == "soul" then                -- Soul of Chaos: a save made on a floor or beside a boss (SAV=...)
-    shot("floor")
-    if os.getenv("BOSS") then
-      T.press("up", 3); T.wait(20); T.press("a"); T.wait(150); shot("words"); for _ = 1, 4 do T.press("a"); T.wait(40) end
-      T.wait(420); shot("boss"); for _ = 1, 8 do T.press("a"); T.wait(40) end
-      for _ = 1, 8 do T.wait(70); shot("round") end
-      for _ = 1, 900 do T.press("a"); T.wait(6) end
-      T.wait(200); shot("after")
-    else
-      local d = {"left", "right", "up", "down"}
-      for k = 1, 160 do T.press(d[(k // 2) % 4 + 1], 12); T.wait(6); if T.r(0x6EAC) == 1 then break end end
-      T.wait(420); shot("battle"); for _ = 1, 8 do T.press("a"); T.wait(40) end
-      for _ = 1, 4 do T.wait(100); shot("round") end
-      for _ = 1, 700 do T.press("a"); T.wait(6) end
-      T.wait(200); shot("after")
-    end
   elseif part == "talk" then
     T.w(0x620B, T.r(0x620B) | 2)             -- (the party understands Lufenian: long texts)
     T.w(0x45, 0x88); T.wait(300); shot("town")

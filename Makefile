@@ -10,7 +10,7 @@ all: rom/ff1-ult.nes
 src/bin/.done: tools/rip.py $(ROM)
 	python3 -I tools/rip.py "$(ROM)" src/bin && touch $@
 
-src/gba/.done: tools/dos_data.py tools/dos_text.py tools/soc.py tools/soc_monsters.py $(ROM) $(GBA)
+src/gba/.done: tools/dos_data.py tools/dos_text.py $(ROM) $(GBA)
 	python3 -I tools/dos_data.py "$(ROM)" "$(GBA)" src/gba
 	python3 -I tools/dos_text.py "$(ROM)" "$(GBA)" src/gba && touch $@
 

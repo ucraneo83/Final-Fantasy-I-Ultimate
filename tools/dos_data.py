@@ -10,10 +10,6 @@ import os
 import struct
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import soc
-import soc_monsters
-
 NES_SHA1 = "e8f34d93576048528be4cb736f292edb431083e0"
 GBA_SHA1 = "6472695d"
 
@@ -119,16 +115,13 @@ def main():
         st += r[0:4] + r[5:15] + b"\0\0"
     put("start.bin", st)
 
-    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks + the new ones
+    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks
     def gba_id(n):
         if n < 64:
             return (n // 8) * 4 + n % 8 + 1 + (28 if n % 8 >= 4 else 0)
         return n - 1 if n >= 66 else None
     magic, cost = bytearray(prg[N_MAGIC:N_MAGIC + 92 * 8]), bytearray()
-    for n in range(92, 92 + soc_monsters.NEW_ATTACKS):      # (the rest as an old one for the same targets)
-        t = gba[G_SPELL + 16 * gba_id(n) + 1]
-        magic += next(magic[8 * k:8 * k + 8] for k in range(66, 92) if magic[8 * k + 3] == t)
-    for n in range(92 + soc_monsters.NEW_ATTACKS):
+    for n in range(92):
         g = gba_id(n)
         rec = magic[8 * n:8 * n + 8]
         if g is None:                    # potions: 50 HP, and the cure of poison
@@ -316,11 +309,6 @@ def main():
                     assert pic[0][e] in (0, kind), (i, e)
                     pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
     put("pictures.bin", b"".join(pic))
-
-    # Soul of Chaos: the floors, what is in their chests, and their monsters
-    soc.build(gba, prg, put, out)
-    put("soc_items.bin", soc.things(gba, gear))
-    soc_monsters.build(gba, prg, put, element, gear, pic, *soc.encounters(gba), [d["bosses"] for d in soc.DUNGEONS])
 
     # the names that "Auto-Name" gives, the ones of up to 4 letters
     def letters(o):
