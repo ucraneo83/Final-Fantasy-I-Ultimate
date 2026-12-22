@@ -866,7 +866,13 @@ u_idx           = $038B
 u_itemid        = $038C
 u_row           = $038D
 u_col           = $038E
-u_name          = $0390     ; 9
+u_cblen         = $0390     ; combat boxes: length of the text,
+u_cbedge        = $0391     ; 2: where the name box of each line ends,
+u_cbsrc         = $0393     ; 2: the text,
+u_cbid          = $0395     ;  and the box
+u_pgmask        = $0396     ; entries per page of a battle list - 1
+u_kind          = $0397     ; 0 = items, $80 = spells
+u_cblong        = $0398     ; the name in the last line started at column 0
 u_stats         = $039A     ; 8: the equip screen's comparison
 u_next          = $03A2     ; 3
 u_slot          = $03A5
@@ -877,5 +883,21 @@ u_pend          = $03A9
 u_dig           = $03AA     ; 3
 u_keep          = $03AD
 
-u_list          = $6E00     ; $60 item ids (menus and the battle ITEM list)
+u_list          = $6E00     ; $60 item ids (menus and the battle lists)
+u_name          = $6E60     ; NAME_LEN+1: the name that ItemName got
 u_gains         = $6AAC     ; 5: which stats went up (read by the level-up messages)
+
+  ; dialogue box (shares the battle bytes above)
+dlg_state       = $0344     ; 0 = the text is over, 1 = in a page, 2 = there is another page
+dlg_bank        = $0345
+dlg_col         = $0346
+dlg_row         = $0347     ; line of the box, 0-7
+dlg_a1          = $0348     ; where the line goes: PPU address (high, low) and length,
+dlg_n1          = $034A     ;  twice
+dlg_a2          = $034B
+dlg_n2          = $034D
+dlg_next        = $034E     ; another dialogue that follows this one...
+dlg_nextf       = $034F     ;  0 = none, 1 = number $000+, 2 = number $100+
+dlg_hi          = $0350     ; 1 = the dialogue number is $100+ (DLGX_...)
+dlg_line        = $0352     ; 25 tiles
+dlg_item        = $036C     ; 18: item name for the chest text, 0 = end

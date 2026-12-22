@@ -1,6 +1,7 @@
 .include "Constants.inc"
 .include "variables.inc"
 .include "macros.inc"
+.include "gba/dlg.inc"
 
 .export GameStart_L
 
@@ -9,20 +10,22 @@
 .export BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
 .export DrawBox_L, UpdateJoy_L, DrawPalette_L, CallMusicPlay_L, DrawComplexString_L
 
-.export DrawItemBox, FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
+.export FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .export DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
 .export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
-.export DrawCombatBox_L, DrawDrinkBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
+.export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
 .export BattleCrossPageJump_L, ClearBattleMessageBuffer_L
+.export lut_NTRowStartLo, lut_NTRowStartHi
 
 
 
 .import MinimapDecompress
+.import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
 .import U_NewGame, U_Convert
-.import data_EnemyNames, PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
+.import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
 .import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
 .import PrintNumber_2Digit, PrintPrice, PrintCharStat, PrintGold
@@ -2242,6 +2245,8 @@ ProcessSMInput:
       LDA #0
       STA joy_a              ; clear A button marker
       STA dlgsfx             ;  and a few dialogue flags
+      STA dlg_hi
+      STA dlg_nextf
       STA dlgflg_reentermap
 
       JSR WaitForVBlank_L      ; wait for VBlank and keep music playing
@@ -2280,7 +2285,11 @@ ProcessSMInput:
      ;; text ID we need to draw
 
     @DialogueBox:
-      JSR DrawDialogueBox     ; draw the dialogue box and containing text
+      CMP #0
+      BNE :+
+        LDX dlg_hi
+        BEQ @NothingToSay     ; dialogue 0: no box
+    : JSR DrawDialogueBox     ; draw the dialogue box and containing text
 
       JSR WaitForVBlank_L       ; wait a frame
       LDA #>oam                 ;   (this is all typical frame stuff -- set scroll, play music, etc)
@@ -2292,6 +2301,7 @@ ProcessSMInput:
 
       JSR ShowDialogueBox       ; actually show the dialogue box.  This routine exits once the box closes
 
+    @NothingToSay:
       LDA dlgflg_reentermap     ; check the reenter map flag
       BEQ :+
         JMP ReenterStandardMap  ; ... and reenter map if set
@@ -4932,11 +4942,139 @@ DrawDialogueBox:
       SBC #30
 :   STA box_y           ; this is our target Y coord for the text
 
-    LDA #$80            ; enable menu stalling (kind of pointless because the upcoming routine
-    STA menustall       ;  doesn't check it
+    PLA                      ; the number that was pushed at the start of the routine
+    JSR DlgOpen
+    LDA #0
+    STA dlg_row
+  @TextLoop:
+      JSR DlgLine              ; make a line,
+      JSR WaitForVBlank_L
+      JSR DlgLineToPPU         ;  draw it, set the scroll
+      JSR CallMusicPlay_NoSwap
+      INC dlg_row
+      LDA dlg_row
+      CMP #DLG_ROWS
+      BCC @TextLoop
+    RTS
 
-    PLA                      ; then pull the dialogue text ID that was pushed at the start of the routine
-    JMP DrawDialogueString   ; draw it, then exit!
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  FF1 Ultimate: dialogue text with pages (the rest is in ult_dialogue.asm)
+;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+ ;; start dialogue A ($100 + A if dlg_hi is set)
+
+DlgOpen:
+    CMP #DLGID_TCGET
+    BNE :+
+    LDX dlg_hi
+    BNE :+
+      PHA
+      JSR DlgItemName
+      PLA
+  : LSR dlg_hi              ; bit 8 of the number
+    ROR A                   ; number / 2, C = which bank
+    TAX
+    LDA #BANK_DLGTEXT
+    ADC #0
+    STA dlg_bank
+    JSR SwapPRG
+    JMP DlgBank_Open
+
+DlgItemName:                ; dlg_item = name of item dlg_itemid
+    LDA #BANK_ITEMS
+    JSR SwapPRG
+    LDA dlg_itemid
+    ASL A
+    TAX
+    BCS :+
+      LDA lut_ItemNamePtrTbl, X
+      STA text_ptr
+      LDA lut_ItemNamePtrTbl+1, X
+      JMP :++
+  : LDA lut_ItemNamePtrTbl+$100, X
+    STA text_ptr
+    LDA lut_ItemNamePtrTbl+$101, X
+  : STA text_ptr+1
+    LDY #$FF
+  : INY
+    LDA (text_ptr), Y
+    STA dlg_item, Y
+    BNE :-
+    RTS
+
+DlgLine:
+    LDA dlg_bank
+    JSR SwapPRG
+    JMP DlgBank_Line
+
+ ;; draw dlg_line, in VBlank. Always takes the same time (DialogueBox_FrameLine
+ ;;  counts on it)
+
+DlgLineToPPU:
+    LDA $2002
+    LDA dlg_a1
+    STA $2006
+    LDA dlg_a1+1
+    STA $2006
+    LDX #0
+    LDY dlg_n1
+  @Loop1:
+    LDA dlg_line, X
+    STA $2007
+    INX
+    DEY
+    BNE @Loop1
+       CRITPAGECHECK @Loop1
+    LDA dlg_a2
+    STA $2006
+    LDA dlg_a2+1
+    STA $2006
+    LDY dlg_n2
+  @Loop2:
+    LDA dlg_line, X
+    STA $2007
+    INX
+    DEY
+    BNE @Loop2
+       CRITPAGECHECK @Loop2
+    JMP SetSMScroll
+
+ ;; is there more to read?   OUT: Z = clear if so
+
+DlgMore:
+    LDA dlg_state
+    BNE :+
+      LDA dlg_nextf
+  : RTS
+
+ ;; the next page, while the box is open: one line per frame
+
+DlgNextPage:
+    LDA dlg_state
+    BNE @SameText
+      LDA dlg_nextf         ; the dialogue that follows
+      SEC
+      SBC #1
+      STA dlg_hi
+      LDA #0
+      STA dlg_nextf
+      LDA dlg_next
+      JSR DlgOpen
+  @SameText:
+    LDA #1
+    STA dlg_state
+    LDA #0
+    STA dlg_row
+  @Loop:
+      JSR DlgLine
+      JSR DialogueBox_FrameLine
+      INC dlg_row
+      LDA dlg_row
+      CMP #DLG_ROWS
+      BCC @Loop
+    RTS
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5196,7 +5334,7 @@ ShowDialogueBox:
     JSR DialogueBox_Frame   ; Do a frame
     JSR UpdateJoy           ; update joypad data
     LDA joy_a               ; check A button
-    BNE @ExitDialogue       ; and exit if A pressed
+    BNE @APressed
 
     LDA music_track         ; otherwise, check the music track
     CMP #$81                ; see if it's set to $81 (special sound effect is done playing)
@@ -5213,7 +5351,7 @@ ShowDialogueBox:
     JSR DialogueBox_Frame   ; exactly the same as above loop
     JSR UpdateJoy
     LDA joy_a
-    BNE @ExitDialogue
+    BNE @APressed
 
     LDA music_track
     CMP #$81
@@ -5225,6 +5363,17 @@ ShowDialogueBox:
 :   LDA joy
     AND #$0F
     BEQ @WaitForButton_2    ; except here, we loop until a direction is pressed (BEQ instead of BNE)
+    JSR DlgMore             ; only the last page closes by itself when the player walks on
+    BNE @WaitForButton_2
+    BEQ @ExitDialogue
+
+  @APressed:
+    LDA #0
+    STA joy_a
+    JSR DlgMore
+    BEQ @ExitDialogue
+      JSR DlgNextPage
+      JMP @WaitForButton_1
 
 
 
@@ -5281,6 +5430,16 @@ ShowDialogueBox:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+DialogueBox_FrameLine:           ; the same frame, and draws dlg_line in its VBlank
+    JSR Dialogue_CoverSprites_VBl
+    LDA #>oam
+    STA $4014
+    JSR DlgLineToPPU
+    LDA tmp+10
+    STA $2000
+    LDY #$FC-DLG_BURN      ; so much less to wait
+    JMP DialogueBox_Burn
+
 DialogueBox_Frame:
     JSR Dialogue_CoverSprites_VBl   ; modify OAM to cover sprites behind the dialogue box, then wait for VBlank
     LDA #>oam          ; do sprite DMA
@@ -5292,22 +5451,23 @@ DialogueBox_Frame:
         ; now the game loops to burn VBlank time, so that it can start doing raster effects to split the screen
 
     LDY #$FC           ; count Y down from $FC
-  @BurnVBlankLoop:     ; On entry to this loop, game is about 565 cycles into VBlank)
+DialogueBox_Burn:      ; On entry to this loop, game is about 565 cycles into VBlank)
     DEY                    ; 2 cycles
     NOP                    ; +2=4
     NOP                    ; +2=6
     NOP                    ; +2=8
-    BNE @BurnVBlankLoop    ; +3=11   (11*$FC)-1 = 2771 cycles burned in loop.
+    BNE DialogueBox_Burn ; +3=11   (11*$FC)-1 = 2771 cycles burned in loop.
                            ;         2771 + 565 = 3336 cycles since VBl start
                            ; First visible rendered scanline starts 2387 cycles into VBlank
                            ; 3336 - 2387 = 949 cycles into rendering
                            ; 949 / 113.6667 = currently on scanline ~8.3
-       PAGECHECK @BurnVBlankLoop
+       PAGECHECK DialogueBox_Burn
 
         ; here, thanks to above loop, the game is ~8.3 scanlines into rendering.  Since scroll changes
         ;  are not visible until the end of the scanline, you can round up and say that we're on scanline 9
         ;  since that'll be when scroll changes are first visible.
 
+DialogueBox_Scanlines:
     LDX tmp+11             ; get the height of the box
     DEX                    ; decrement it BEFORE burning scanlines (since we're on scanline 9, this would
                            ;   mean the last visible dialogue box line is 8+N  -- where N is tmp+11)
@@ -6624,285 +6784,6 @@ PlaySFX_Error:
     STA $4006         ; set initial freq to $080 (but it will sweep upwards in pitch quickly)
     LDA #$00          ; and length to $0A  (longer than 1 frame... so length might as well be disabled
     STA $4007         ;   because this is written every frame)
-    RTS
-
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Dialogue String [$DB64 :: 0x3DB74]
-;;
-;;    Draws a string to the dialogue.  This is similar to DrawComplexString, however
-;;  unlike DrawComplexString, this routine is written to handle the drawing crossing an
-;;  NT boundary.  The control codes are also a bit different (and there aren't near as many of them)
-;;
-;;  IN:             A = dialogue string ID to draw
-;;       box_x, box_y = name might be confusing, these are actually the coords at which
-;;                        to start string drawing (IE:  they're not really the coords of the
-;;                        containing box).
-;;         dlg_itemid = item ID for use with the $02 control code (see below)
-;;
-;;    tmp+7 is used as a "precautionary counter" that decrements every time a DTE code is
-;;  used.  Once it expires, the game stalls for a frame.  Since all this drawing is done
-;;  while the PPU is on, this helps ensure that writes don't spill out past the end of VBlank.
-;;  A stall also occurs on line breaks.
-;;
-;;  Byte codes are as follows:
-;;
-;;  $00 = null terminator (marks end of string)
-;;  $01 = line break (only seems to be used in the treasure chest "You Found..." dialogue)
-;;  $02 = control code to draw an item name (item ID whose name to draw is in dlg_itemid)
-;;  $03 = draw the name of the lead character, then stop string drawing (I believe this is BUGGED)
-;;  $05 = line break
-;;  $04,$06-19 = unused, but defaults to a line break
-;;  $1A-79 = DTE codes
-;;  $7A-FF = single tile output
-;;
-;;    I don't think code $03 is used anywhere in the game.  It's a little bizarre... maybe it was used
-;;  in the J version?
-;;
-;;    Control code $02 is used for the treasure chest text in order to print the item you found.
-;;  the item found is stored in dlg_itemid prior to this routine being called.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawDialogueString_Done:
-    JSR SetSMScroll       ; when done drawing, simply reset the scroll
-    RTS                   ; and exit
-
-DrawDialogueString:
-    TAX                   ; put string ID in X temporarily
-
-    LDA #BANK_DIALOGUE
-    STA cur_bank          ; set cur_bank to bank containing dialogue text (for Music_Play)
-    JSR SwapPRG_L         ; and swap to that bank
-
-    TXA                   ; get the string ID back
-    ASL A                 ; double it (2 bytes per pointer)
-    TAX                   ; and put in X for indexing
-    BCS @HiTbl            ; if string ID was >= $80 use 2nd half of table, otherwise use first half
-
-    @LoTbl:
-      LDA lut_DialoguePtrTbl, X        ; load up the pointer into text_ptr
-      STA text_ptr
-      LDA lut_DialoguePtrTbl+1, X
-      STA text_ptr+1
-      JMP @PtrLoaded                   ; then jump ahead
-
-    @HiTbl:
-      LDA lut_DialoguePtrTbl+$100, X   ; same, but read from 2nd half of pointer table
-      STA text_ptr
-      LDA lut_DialoguePtrTbl+$101, X
-      STA text_ptr+1
-
-  @PtrLoaded:             ; here, text_ptr points to the desired string
-    LDA #10
-    STA tmp+7             ;  set precautionary counter to 10
-
-    JSR WaitForVBlank_L   ; wait for VBlank
-
-    LDA box_x             ; copy placement coords (box_*) to dest coords (dest_*)
-    STA dest_x
-    LDA box_y
-    STA dest_y
-    JSR SetPPUAddrToDest  ; then set the PPU address appropriately
-
-  @Loop:
-    LDY #0                       ; zero Y for indexing
-    LDA (text_ptr), Y            ; get the next byte in the string
-    BEQ DrawDialogueString_Done  ; if it's zero (null terminator), exit
-
-    INC text_ptr                 ; otherwise increment the pointer
-    BNE :+
-      INC text_ptr+1             ;   inc high byte if low byte wrapped
-
-:   CMP #$1A
-    BCC @ControlCode     ; if the byte is < $1A, it's a control code
-
-    CMP #$7A
-    BCC @DTE             ; if $1A-$79, it's a DTE code
-
-   @SingleTile:
-      STA $2007            ; otherwise ($7A-$FF), it's a normal single tile.  Draw it
-
-      LDA dest_x           ; increment the dest address by 1
-      CLC
-      ADC #1
-      AND #$3F             ; and mask it with $3F so it wraps around both NTs appropriately
-      STA dest_x           ; then write back
-
-      AND #$1F             ; then mask with $1F.  If result is zero, it means we're crossing an NT boundary
-      BNE @Loop            ;  if not zero, just continue looping
-        JSR SetPPUAddrToDest  ;  otherwise if zero, PPU address needs to be reset (NT boundary crossed)
-        JMP @Loop             ;  then jump back to loop
-
-
-   @DTE:                 ; if byte fetched was a DTE code ($1A-79)
-      SEC
-      SBC #$1A           ; subtract $1A to make the DTE code zero based
-      TAX                ; put in X for indexing
-      PHA                ; and push it to back it up (will need it again later)
-
-      LDA lut_DTE1, X    ; get the first byte in the DTE pair
-      STA $2007          ; and draw it
-      JSR @IncDest       ; update PPU dest address
-
-      PLA                ; restore DTE code
-      TAX                ; and put it in X again (X was corrupted by @IncDest call)
-      LDA lut_DTE2, X    ; get second byte in DTE pair
-      STA $2007          ; draw it
-      JSR @IncDest       ; and update PPU address again
-
-      DEC tmp+7            ; decrement cautionary counter
-      BNE @Loop            ; if it hasn't expired yet, keep drawing.  Otherwise...
-
-        JSR SetSMScroll      ; we could be running out of VBlank time.  So set the scroll
-        JSR CallMusicPlay    ; keep music playing
-        JSR WaitForVBlank_L  ; then wait another frame before continuing drawing
-
-        LDA #10
-        STA tmp+7            ; reload precautionary counter
-        JSR SetPPUAddrToDest ; and set PPU address appropriately
-        JMP @Loop            ; then resume drawing
-
-  @ControlCode:          ; if the byte fetched was a control code ($01-19)
-    CMP #$03             ; was the code $03?
-    BNE @Code_Not03      ; if not jump ahead
-
-    @PrintName:            ; Control Code $03 = prints the name of the lead character
-      LDA ch_name          ; copy lead character's name to format buffer
-      STA format_buf-4
-      LDA ch_name+1        ; note that this does not back up the original string, which means
-      STA format_buf-3     ; after this name is drawn, dialogue printing stops!  I don't know if
-      LDA ch_name+2        ; that was intentional or not -- I don't see why it would be.  Therefore
-      STA format_buf-2     ; I would say this is BUGGED, even though I don't think
-      LDA ch_name+3        ; it's ever used in the game
-      STA format_buf-1
-
-      LDA #<(format_buf-4) ; make text_ptr point to the format buffer
-      STA text_ptr
-      LDA #>(format_buf-4)
-      STA text_ptr+1
-
-      JMP @Loop            ; and continue printing (to print the name, then quit)
-
-
-  @Code_Not03:           ; Control codes other than $03
-    CMP #$02             ; was code $02
-    BNE @Code_Not02_03   ; if not, jump ahead
-
-    @PrintItemName:        ; Control Code $02 = prints the ID of the item stored in dlg_itemid (used for treasure chests)
-      LDA text_ptr         ; push the text pointer to the stack to back it up
-      PHA
-      LDA text_ptr+1
-      PHA
-
-      LDA dlg_itemid       ; get the item ID whose name we're to print
-      ASL A                ; double it (2 bytes per pointer)
-      TAX                  ; and put in X for indexing
-      BCS @ItemHiTbl       ; if the item ID was >= $80, use second half of pointer table
-
-      @ItemLoTbl:
-        LDA lut_ItemNamePtrTbl, X    ; load pointer from first half if ID <= $7F
-        STA text_ptr
-        LDA lut_ItemNamePtrTbl+1, X
-        JMP @ItemPtrLoaded
-
-      @ItemHiTbl:
-        LDA lut_ItemNamePtrTbl+$100, X   ; or from 2nd half if ID >= $80
-        STA text_ptr
-        LDA lut_ItemNamePtrTbl+$101, X
-
-      @ItemPtrLoaded:
-      STA text_ptr+1
-      JSR @Loop            ; once pointer is loaded, JSR to the @Loop to draw the item name
-
-      PLA                  ; then restore the original string pointer by pulling it from the stack
-      STA text_ptr+1
-      PLA
-      STA text_ptr
-
-      JMP @Loop            ; and continue drawing the rest of the string
-
-  @Code_Not02_03:          ; all other control codes besides 02 and 03
-    JSR @LineBreak         ; just do a line break
-    JMP @Loop              ; then continue
-
-
-@IncDest:                  ; called by DTE bytes to increment the dest address by 1 column
-    LDA dest_x             ; add 1 to the X coord
-    CLC
-    ADC #1
-    AND #$3F               ; AND with $3F to wrap around NT boundaries properly
-    STA dest_x
-
-    AND #$1F               ; then check the low 5 bits.  If they're zero, we just crossed an NT boundary
-    BNE :+
-      JMP SetPPUAddrToDest ; if crossed an NT boundary, the PPU address needs to be changed
-:   RTS                    ; then return
-
-
-@LineBreak:                ; wait a frame between each line break to help ensure we stay in VBlank
-    JSR SetSMScroll        ; set the scroll
-    JSR CallMusicPlay      ; and keep music playing
-
-    LDA #8
-    STA tmp+7              ; reload precautionary counter (but with only 8 instead of 10?)
-
-    JSR WaitForVBlank_L    ; then wait for VBlank
-
-    LDA box_x              ; reset dest X coord to given placement coord
-    STA dest_x
-
-    LDA dest_y             ; then add 1 to the dest Y coord to move it a line down
-    CLC
-    ADC #1
-    CMP #30                ; but wrap from 29->0  because there are only 30 rows on the nametable
-    BCC :+
-      SBC #30
-:   STA dest_y
-
-    JMP SetPPUAddrToDest   ; then set the PPU address and continue string drawing
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  SetPPUAddrToDest  [$DC80 :: 0x3DC90]
-;;
-;;    Sets the PPU address to have it start drawing at the coords
-;;  given by dest_x, dest_y.  The difference between this and the below
-;;  CoordToNTAddr routine is that this one actually sets the PPU address
-;;  (whereas the below simply does the conversion without setting PPU
-;;  address) -- AND this one works when dest_x is between 00-3F (both nametables)
-;;  whereas CoordToNTAddr only works when dest_x is between 00-1F (one nametable)
-;;
-;;  IN:  dest_x, dest_y
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-SetPPUAddrToDest:
-    LDA $2002          ; reset PPU toggle
-    LDX dest_x         ; get dest_x in X
-    LDY dest_y         ; and dest_y in Y
-    CPX #$20           ;  the look at the X coord to see if it's on NTB ($2400).  This is true when X>=$20
-    BCS @NTB           ;  if it is, to NTB, otherwise, NTA
-
- @NTA:
-    LDA lut_NTRowStartHi, Y  ; get high byte of row addr
-    STA $2006                ; write it
-    TXA                      ; put column/X coord in A
-    ORA lut_NTRowStartLo, Y  ; OR with low byte of row addr
-    STA $2006                ; and write as low byte
-    RTS
-
- @NTB:
-    LDA lut_NTRowStartHi, Y  ; get high byte of row addr
-    ORA #$04                 ; OR with $04 ($2400 instead of $2000)
-    STA $2006                ; write as high byte of PPU address
-    TXA                      ; put column in A
-    AND #$1F                 ; mask out the low 5 bits (X>=$20 here, so we want to clip those higher bits)
-    ORA lut_NTRowStartLo, Y  ; and OR with low byte of row addr
-    STA $2006                ;  for our low byte of PPU address
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -10350,166 +10231,6 @@ LoadPrice:
     JMP SwapPRG_L   ; and return
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DrawItemBox  [$EF18 :: 0x3EF28]
-;;
-;;    Fills the item box buffer in RAM with items that the player currently
-;;  has in their possesion.
-;;
-;;    Also draws the item box (and its contents) to the screen
-;;
-;;  OUT:  C is cleared if the player has at least 1 item, and is set if the player
-;;         has no items.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawItemBox:
-    LDA #$01         ; draw the box at coords $01,$03
-    STA box_x        ; and with dims  $1E,$13
-    LDA #$03
-    STA box_y        ;  seems odd that the box is hardcoded here,
-    LDA #$1E         ;  when these exact same positions/dims could be drawn
-    STA box_wd       ;  with DrawMainItemBox
-    LDA #$13
-    STA box_ht
-    LDA #BANK_MENUS
-    STA cur_bank
-    JSR DrawBox
-
-    INC dest_y       ; inc the dest row by 1 and the dest col by 2
-    INC dest_x       ;  but this is utterly pointless because dest_x and dest_y
-    INC dest_x       ;  are overwritten below
-
-    LDX #0           ; X is our dest index -- start it at zero
-    LDY #1           ; Y is our source index -- start it at 1 (first byte in the 'items' buffer is unused)
-
-  @ItemFillLoop:
-      LDA items, Y       ; check our item qty
-      BEQ @IncSrc        ; if it's nonzero...
-        TYA              ;  put this item ID in A
-        STA item_box, X  ;  and write it to the item box buffer
-        INX              ;  inc our dest index
-
-    @IncSrc:
-      INY                         ; inc our source index
-
-      CPY #item_orb_start-items   ; since orb names aren't included in the item box...
-      BCC @ItemFillLoop           ;   this checks to see if the source index is currently on an orb name
-      CPY #item_qty_start-items   ;   if it is, it jumps back to @IncSrc.  If it isn't, it jumps back
-      BCC @IncSrc                 ;   to @ItemFillLoop
-                                  ; this effectively skips over the orbs
-
-      CPY #item_stop-items        ; keep looping until we go through the entire item list
-      BCC @ItemFillLoop
-
-    CPX #0                 ; if the dest index is still zero, the player has no items
-    BNE @StartDrawingItems ;   otherwise (nonzero), start drawing the items they have
-
-    ; no items, so no further work to be done... just exit with C set
-      SEC
-      RTS
-
-
-  @Exit:
-    CLC    ; C clear on exit indicates there was at least 1 item in inventory
-    RTS
-
-
-  @StartDrawingItems:
-    STX cursor_max     ; the number of items they have becomes the cursor maximum
-    LDA #0
-    STA item_box, X    ; put a null terminator at the end of the item box (needed for following loop)
-    LDA #0
-    STA cursor         ; also reset the cursor to 0 (which will be used as a loop counter below)
-
-  @DrawItemLoop:
-    LDX cursor         ; get current loop counter and put it in X
-    LDA item_box, X    ; index the item box to see what item name we're to draw
-    BEQ @Exit          ; if the item ID is zero, it's a null terminator, which means we're done
-
-    ASL A              ; otherwise double the item ID
-    TAX                ;  and put it in X to index (will be used to index the string pointer table)
-
-    LDA #BANK_MENUS    ; set the return bank to BANK_MENUS.
-    STA ret_bank       ;   this is required for DrawComplexString (called below)
-    LDA #BANK_ITEMS    ; swap to BANK_ITEMS (bank containing item names)
-    JSR SwapPRG_L
-
-    LDA lut_ItemNamePtrTbl, X   ; get the pointer to this item name
-    STA tmp                     ;  and put it in (tmp)
-    LDA lut_ItemNamePtrTbl+1, X
-    STA tmp+1
-
-                       ; copy 7 characters verbatim (do not look for null terminators!)
-    LDY #$06           ;   this means that shorter item names must be padded with spaces to 7 characters.  DUMB
-   @CopyLoop:
-      LDA (tmp), Y         ; copy each character
-      STA str_buf+$20, Y   ; and put in str_buf+$20.  Cannot use str_buf as it is,
-      DEY                  ;   because it shares RAM with item_box, which we can't overwrite
-      BPL @CopyLoop        ; loop until Y wraps (copies 7 characters)
-
-    LDA #0
-    STA str_buf+$27    ; end the string buffer with a null terminator
-
-    TXA                ; put X back in A and right-shift it
-    LSR A              ;  this restores the unedited item ID number
-
-    CMP #item_qty_start-items   ; see if this item ID falls within the range of IDs that you can have
-    BCC @SkipQty                ;  multiple of (qty number needs to be drawn).  If not, Skip ahead
-
-       TAX                     ; put item ID in X
-       LDA items, X            ; use it to index inventory to see how many of this item we have
-       STA tmp                 ;  put the qty in tmp
-       LDA #BANK_MENUS
-       STA ret_bank            ; set return bank again (unnecessary -- was already done above)
-       JSR SwapPRG_L           ; also swap to BANK_MENUS (for PrintNumber routines)
-       JSR PrintNumber_2Digit  ; print the 2 digit number
-
-       LDA format_buf-2        ; copy the printed 2 digit number from the format buffer
-       STA str_buf+$25         ;  to the end of our string buffer (just before the null terminator)
-       LDA format_buf-1
-       STA str_buf+$26
-
-
-  @SkipQty:
-    LDA #<(str_buf+$20)    ; fill text_ptr with the pointer to our item name in the string buffer
-    STA text_ptr
-    LDA #>(str_buf+$20)
-    STA text_ptr+1
-
-    LDA cursor             ; get current loop counter again
-    ASL A                  ; double it, and stuff it in X
-    TAX
-
-    LDA lutItemBoxStrPos, X     ; load up the dest X,Y coords
-    STA dest_x                  ;  and record them
-    LDA lutItemBoxStrPos+1, X   ; these are the coords at which to draw this item name
-    STA dest_y
-
-    JSR DrawComplexString  ; finally actually call DrawComplexString to draw the item name
-    INC cursor             ; increment our loop counter to draw the next item
-    JMP @DrawItemLoop      ; and continue looping
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Item Box String Positions [$EFCC :: 0x3EFDC]
-;;
-;;   LUT containing X,Y coords of where to draw the strings inside of
-;;  the item box.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-lutItemBoxStrPos:
-  .BYTE $04,$06,   $0D,$06,   $16,$06
-  .BYTE $04,$08,   $0D,$08,   $16,$08
-  .BYTE $04,$0A,   $0D,$0A,   $16,$0A
-  .BYTE $04,$0C,   $0D,$0C,   $16,$0C
-  .BYTE $04,$0E,   $0D,$0E,   $16,$0E
-  .BYTE $04,$10,   $0D,$10,   $16,$10
-  .BYTE $04,$12,   $0D,$12,   $16,$12
-  .BYTE $04,$14,   $0D,$14,   $16,$14
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -10523,24 +10244,10 @@ lutItemBoxStrPos:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 lut_DTE2:
-  .BYTE $FF,$B7,$AB,$A8,  $FF,$B1,$A4,$FF,  $B1,$A8,$B6,$B5,  $B8,$FF,$B2,$FF
-  .BYTE $AA,$A4,$B6,$AC,  $FF,$B5,$B6,$A5,  $A8,$BA,$A8,$B5,  $B2,$B7,$A6,$B7
-  .BYTE $B1,$A7,$B1,$AC,  $A8,$B6,$A7,$A4,  $B0,$A9,$FF,$A8,  $BA,$FF,$A8,$B0
-  .BYTE $92,$FF,$A9,$B2,  $AF,$B3,$BC,$A4,  $8A,$A8,$FF,$B5,  $B2,$AC,$FF,$AB
-  .BYTE $A8,$B7,$AC,$A4,  $A6,$AF,$A8,$AF,  $A8,$B6,$FF,$AF,  $A8,$A7,$AC,$C3
-
+  .INCBIN "gba/dte2.bin"
 lut_DTE1:
-  .BYTE $A8,$FF,$B7,$AB,  $B6,$AC,$FF,$B7,  $A4,$B5,$FF,$A8,  $B2,$A7,$B7,$B1
-  .BYTE $B1,$A8,$A8,$FF,  $B2,$A4,$AC,$FF,  $B9,$FF,$B0,$B2,  $FF,$B6,$FF,$A4
-  .BYTE $A8,$B1,$B2,$AB,  $B6,$A4,$A8,$AB,  $FF,$FF,$B5,$AF,  $B2,$AA,$A6,$B2
-  .BYTE $90,$BC,$B2,$B5,  $AF,$FF,$FF,$A6,  $96,$B7,$A9,$B8,  $BC,$B7,$AF,$FF
-  .BYTE $B1,$AC,$B5,$BA,  $A4,$A4,$BA,$AC,  $A5,$B5,$B8,$FF,  $AA,$FF,$AF,$C3
+  .INCBIN "gba/dte1.bin"
 
-;;
-;;  ???  F0F0
-;;   could this be remnants of removed code/data?
-;;
-  .BYTE $0A,$FE,$20,$00,$BC,$68,$4C,$03,$FE,$00,$00,$00,$00,$00,$0A,$03
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -10571,7 +10278,6 @@ DrawRosterBox_L:            JMP DrawRosterBox
 DrawCommandBox_L:           JMP DrawCommandBox
 DrawCombatBox_L:            JMP DrawCombatBox
 BattleWaitForVBlank_L:      JMP BattleWaitForVBlank
-DrawDrinkBox_L:             JMP DrawDrinkBox
 BattleRNG_L:                JMP BattleRNG
 BattleScreenShake_L:        JMP BattleScreenShake
 FormatBattleString_L:       JMP FormatBattleString
@@ -11667,8 +11373,7 @@ DrawRosterBox:
       
     JSR BattleDraw_AddBlockToBuffer ; add msgdraw to our block buffer
     INC btl_msgdraw_hdr         ; inc the header so its nonzero
-    INC btl_msgdraw_x           ; move right 2 columns
-    INC btl_msgdraw_x
+    INC btl_msgdraw_x           ; move right a column
     DEC btl_msgdraw_y           ; move up 1 row because we move down 2 rows later,
                                 ;  and we really only want to move down 1.
     
@@ -11706,7 +11411,7 @@ DrawCommandBox:
     LDY #$00
     LDX #$00
   @Loop:
-      LDA lua_BattleCommandBoxInfo, Y           ; copy 6*5 bytes (6 blocks)
+      LDA lua_BattleCommandBoxInfo, Y           ; copy 5*5 bytes (5 blocks)
       STA btl_msgdraw_hdr, X
       INX
       CPX #$05
@@ -11714,7 +11419,7 @@ DrawCommandBox:
         JSR BattleDraw_AddBlockToBuffer         ;  output buffer
         LDX #$00
     : INY
-      CPY #6*5              ; 6 blocks * 5 bytes per block
+      CPY #5*5              ; 5 blocks * 5 bytes per block
       BNE @Loop
       
     JMP DrawBlockBuffer            ; then finally draw it
@@ -11732,57 +11437,99 @@ DrawCommandBox:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawCombatBox:
-    STX $68B3           ; stuff X,Y in temp mem
-    STY $68B4
-    
-    ASL A               ; Y = A * 8  (8 bytes per box)
-    ASL A
-    ASL A
-    TAY
-    
-    LDX #$00
-    : LDA lut_CombatBoxes, Y    ; copy first 5 bytes (Box data)
-      STA btl_msgdraw_hdr, X
-      INX
-      INY
-      CPX #$05
-      BNE :-
-    JSR BattleDraw_AddBlockToBuffer ; add the block
-    
-    LDX #$00
-    : LDA lut_CombatBoxes, Y    ; copy 3 more bytes (Text data)
-      STA btl_msgdraw_hdr, X
-      INX
-      INY
-      CPX #$03
-      BNE :-
-      
-    LDA $68B3                   ; use temp mem (YX provided at start of routine)
-    STA btl_msgdraw_srcptr      ;  as pointer to text data
-    LDA $68B4
-    STA btl_msgdraw_srcptr+1
-    
-    JSR BattleDraw_AddBlockToBuffer ; add this text block
-    JMP DrawBlockBuffer             ; then draw it.
-    
-    
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  ClearUnformattedCombatBoxBuffer  [$F757 :: 0x3F767]
-;;
-;;  Clears it with *spaces*, not with null.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    STA u_cbid
+    STX u_cbsrc
+    STY u_cbsrc+1
+    JSR FormatBattleString      ; how long is the text?
+    LDX #0
+  : LDA btl_stringoutputbuf, X
+    BEQ :+
+    INX
+    INX
+    BNE :-
+  : TXA
+    LSR A
+    CLC
+    ADC #2
+    STA u_cblen                 ; width of its box
 
-ClearUnformattedCombatBoxBuffer:
-    LDY #$00                ; pretty self explanitory routine
-    LDA #$FF
-    : STA btl_unfmtcbtbox_buffer, Y    ; fill buffer ($80 bytes) with $FF
+    LDA u_cbid
+    CMP #4
+    BCC :+
+      LDX #1                    ; the message box takes the whole width
+      LDY #$18
+      LDA u_cbedge+1            ; (it covers the lower edge of the second line, also of
+      CMP #13                   ;  a long name, that starts at column 0)
+      BCC @Draw
+      LDA u_cblong
+      BEQ @Draw
+      DEX
       INY
-      CPY #$80
-      BNE :-
-      
-    RTS
+      BNE @Draw
+  : LSR A
+    TAX                         ; line 0 or 1
+    BCS @Right
+      LDY u_cblen               ; a name, at the left
+      LDA #0
+      CPY #13
+      BCS @LongName
+      STA u_cblong
+      CPY #10
+      BCS :+
+        LDY #10
+    : INY
+      TYA
+      STA u_cbedge, X
+      DEY
+      LDX #1
+      BNE @Draw
+  @LongName:                    ; 11 letters or more: a column further to the left
+      STY u_cblong
+      TYA
+      STA u_cbedge, X
+      LDX #0
+      BEQ @Draw
+  @Right:                       ; what goes with it, right of the name
+      LDY u_cblen
+      CPY #8
+      BCS :+
+        LDY #8
+    : STY u_cblen
+      LDA u_cbedge, X
+      TAX
+      CLC
+      ADC u_cblen
+      CMP #26
+      BCC @Draw
+        LDA #25                 ; no room: over the end of the name box
+        SEC
+        SBC u_cblen
+        TAX
+
+  @Draw:                        ; X = column, Y = width
+    STX btl_msgdraw_x
+    STY btl_msgdraw_width
+    LDX u_cbid
+    LDA lut_CombatBoxY, X
+    STA btl_msgdraw_y
+    LDA #4
+    STA btl_msgdraw_height
+    LDA #0
+    STA btl_msgdraw_hdr
+    JSR BattleDraw_AddBlockToBuffer
+
+    INC btl_msgdraw_hdr         ; and the text in it
+    INC btl_msgdraw_x
+    INC btl_msgdraw_y
+    LDA u_cbsrc
+    STA btl_msgdraw_srcptr
+    LDA u_cbsrc+1
+    STA btl_msgdraw_srcptr+1
+    JSR BattleDraw_AddBlockToBuffer
+    JMP DrawBlockBuffer
+
+lut_CombatBoxY:                 ; attacker, attack, defender, damage, message
+  .BYTE 1, 1, 5, 5, 8           ; (the two lines do not touch: their boxes differ in width)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -11822,18 +11569,18 @@ ItemName:
     BEQ @Fill
     STA u_name, Y
     INY
-    CPY #8
+    CPY #NAME_LEN
     BNE @Copy
     BEQ @Done
   @Fill:
     LDA #$FF
     STA u_name, Y
     INY
-    CPY #8
+    CPY #NAME_LEN
     BNE @Fill
   @Done:
     LDA #0
-    STA u_name+8
+    STA u_name+NAME_LEN
     PLA
     JSR SwapPRG_L
     PLA
@@ -11841,74 +11588,6 @@ ItemName:
     PLA
     TAX
     RTS
-    
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  DrawDrinkBox  [$F921 :: 0x3F931]
-;;
-;;    Draws the "Drink box" that appears in the battle menu when the player
-;;  selects the DRINK option in the battle menu
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawDrinkBox:
-    LDY #$05
-    : LDA lut_CombatDrinkBox-1, Y       ; load the specs for the drink box
-      STA btl_msgdraw_hdr-1, Y          ; -1 because Y is 1-based
-      DEY
-      BNE :-
-    JSR BattleDraw_AddBlockToBuffer     ; add the box to the block buffer
-    
-    JSR ClearUnformattedCombatBoxBuffer ; clear the unformatted buffer (we'll be drawing to it)
-    
-    INC btl_msgdraw_hdr                 ; For text, hdr=1
-    INC btl_msgdraw_x                   ; move text right+down 1 tile from where the box was drawn
-    INC btl_msgdraw_y
-    LDA btl_potion_heal
-    BEQ :+                              ; if there are any heal potions
-      STA btl_unfmtcbtbox_buffer + 5    ; set buffer to:   FF 0E 19 FF 11 xx xx 00  noting:
-      LDA #$11                          ;   FF       = space
-      STA btl_unfmtcbtbox_buffer + 4    ;   0E 19    = 0E prints an item name, 19 indicates the Heal Potion item
-      LDA #$19                          ;   11 xx xx = 11 prints a number, xx xx is the qty (which in this case is 
-      STA btl_unfmtcbtbox_buffer + 2    ;                  the number of potions
-      LDA #$0E
-      STA btl_unfmtcbtbox_buffer + 1
-      
-  : LDA #$00
-    STA btl_unfmtcbtbox_buffer + 6      ; The high byte of the qty
-    STA btl_unfmtcbtbox_buffer + 7      ; The null terminator
-    
-    LDA #<btl_unfmtcbtbox_buffer        ; set the block pointer to the data
-    STA btl_msgdraw_srcptr
-    LDA #>btl_unfmtcbtbox_buffer
-    STA btl_msgdraw_srcptr+1
-    JSR BattleDraw_AddBlockToBuffer     ; and add the block (drawing the Heal Potions)
-    
-    
-    INC btl_msgdraw_y                   ; move down 2 rows for Pure portions
-    INC btl_msgdraw_y
-    LDA btl_potion_pure
-    BEQ :+
-      STA btl_unfmtcbtbox_buffer + $25  ; Exact same deal as above, only it works for the Pure Potion
-      LDA #$11
-      STA btl_unfmtcbtbox_buffer + $24
-      LDA #$1A
-      STA btl_unfmtcbtbox_buffer + $22
-      LDA #$0E
-      STA btl_unfmtcbtbox_buffer + $21
-
-  : LDA #$00
-    STA btl_unfmtcbtbox_buffer + $26
-    STA btl_unfmtcbtbox_buffer + $27
-    
-    LDA #<(btl_unfmtcbtbox_buffer + $20)
-    STA btl_msgdraw_srcptr
-    LDA #>(btl_unfmtcbtbox_buffer + $20)
-    STA btl_msgdraw_srcptr+1
-    JSR BattleDraw_AddBlockToBuffer     ; add the block for the Pure potions
-    
-    JMP DrawBlockBuffer                 ; then draw the actual blocks and exit
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -11985,43 +11664,9 @@ DrawBattleString:
 
 lut_EnemyRosterBox:
 ;       hdr   X    Y  width  height
-  .BYTE $00, $01, $00, $0B, $0A
-  
+  .BYTE $00, $01, $00, $11, $0A
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Combat box lut          [$F9E9 :: 0x3F9F9]
-;;
-;;  These are all the boxes that pop up during combat to show attackers/damage/etc
 
-lut_CombatBoxes:
-;             BOX                      TEXT
-;       hdr    X    Y   wd   ht     hdr    X    Y
-  .BYTE $00, $01, $01, $0A, $04,    $01, $02, $02       ; attacker name
-  .BYTE $00, $0B, $01, $0C, $04,    $01, $0C, $02       ; their attack ("FROST", "2Hits!" etc)
-  .BYTE $00, $01, $04, $0A, $04,    $01, $02, $05       ; defender name
-  .BYTE $00, $0B, $04, $0B, $04,    $01, $0C, $05       ; damage
-  .BYTE $00, $01, $07, $18, $04,    $01, $02, $08       ; bottom message ("Terminated", "Critical Hit", etc)
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Combat Item/Magic Box lut    [$FA11 :: 0x3FA21]
-;;
-;;      The box that pops up for the ITEM and MAGIC menus
-
-lut_CombatItemMagicBox:
-;       hdr    X    Y   wd   ht 
-  .BYTE $00, $02, $01, $16, $0A
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Combat Drink Box lut    [$FA16 :: 0x3FA26]
-;;
-;;      The weird miniature box that pops up for the DRINK menu
-
-lut_CombatDrinkBox:
-;       hdr    X    Y   wd   ht 
-  .BYTE $00, $03, $01, $0C, $06
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -12029,20 +11674,17 @@ lut_CombatDrinkBox:
 
 lua_BattleCommandBoxInfo:
 ;       hdr,  X    Y    W    H
-  .BYTE $00, $0C, $00, $0D, $0A         ; box
+  .BYTE $00, $11, $00, $08, $0A         ; box
 ;       hdr,  X    Y    ptr
-  .BYTE $01, $0E, $01, <@txt0, >@txt0   ; text
-  .BYTE $01, $0E, $03, <@txt1, >@txt1
-  .BYTE $01, $0E, $05, <@txt2, >@txt2
-  .BYTE $01, $0E, $07, <@txt3, >@txt3
-  .BYTE $01, $14, $01, <@txt4, >@txt4
-  
-  
-  @txt0:  .BYTE $EF, $F0, $F1, $F2, $00     ; "FIGHT"
-  @txt1:  .BYTE $EB, $EC, $ED, $EE, $00     ; "MAGIC"
-  @txt2:  .BYTE $F3, $F4, $F5, $F6, $00     ; "DRINK"
-  @txt3:  .BYTE $92, $9D, $8E, $96, $00     ; "ITEM"
-  @txt4:  .BYTE $9B, $9E, $97, $00          ; "RUN"
+  .BYTE $01, $12, $01, <@txt0, >@txt0   ; text
+  .BYTE $01, $12, $03, <@txt1, >@txt1
+  .BYTE $01, $12, $05, <@txt2, >@txt2
+  .BYTE $01, $12, $07, <@txt3, >@txt3
+  @txt0:  .BYTE $8A, $B7, $B7, $A4, $A6, $AE, $00     ; "Attack"
+  @txt1:  .BYTE $96, $A4, $AA, $AC, $A6, $00          ; "Magic"
+  @txt2:  .BYTE $92, $B7, $A8, $B0, $B6, $00          ; "Items"
+  @txt3:  .BYTE $8F, $AF, $A8, $A8, $00               ; "Flee"
+
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -12161,63 +11803,19 @@ FormatBattleString:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 DrawBattleString_ExpandChar:
-    STA $9E         ; char code
-    PHA             ; backup A/X/Y
-    TXA
-    PHA
+    STA $9E
     TYA
     PHA
-    LDA $9E         ; get the char code
-    CMP #$7A
-    BCS :+
-      BCC @c01_79
-      
-  : LDX #$FF        ; if the character is >= $7A (normal character), no decoration
-    BNE @Output     ;   use $FF (blank space) as decoration
-
-  @c01_79:          ; code 01-79
-    LDX #$C0        ; use $C0 as default decoration
-    CMP #$57
-    BCS @c57_79
-    ADC #$47
-    BNE @Output
-    
-  @c57_79:
-    CMP #$5C
-    BCS @c5C_79
-    ADC #$4C
-    BNE @Output
-    
-  @c5C_79:
-    CMP #$6B
-    BCS @c6B_79
-    ADC #$73
-    BNE @Output
-  
-  @c6B_79:
-    CMP #$70
-    BCS @c70_79
-    ADC #$78
-    BNE @Output
-    
-  @c70_79:
-    LDX #$C1
-    CMP #$75
-    BCS @c75_79
-    ADC #$33
-    BNE @Output
-    
-  @c75_79:
-    CLC
-    ADC #$6E
-  
-  @Output:
+    TXA
+    PHA
+    LDA $9E
+    LDX #$FF
     JSR DrawBattleString_DrawChar
     PLA
-    TAY
-    PLA
     TAX
-    PLA             ; restore backup
+    PLA
+    TAY
+    LDA $9E
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -12598,15 +12196,15 @@ DrawEntityName:
 
 DrawEnemyName:
     PHA                     ; back up enemy ID
-    LDA #BANK_ENEMYNAMES
+    LDA #BANK_ITEMS
     JSR SwapPRG_L           ; swap in bank with enemy names
     PLA                     ; get enemy ID
     ASL A                   ; *2 to use as index
     TAX
     
-    LDA data_EnemyNames, X      ; get source pointer from pointer table
+    LDA lut_EnemyNamePtrTbl, X  ; get source pointer from pointer table
     STA btldraw_subsrc
-    LDA data_EnemyNames+1, X
+    LDA lut_EnemyNamePtrTbl+1, X
     STA btldraw_subsrc+1
     
   ; JMP DrawBattleSubString_Max8   ; <- flow into drawing routine (max 8 characters)
@@ -12619,8 +12217,8 @@ DrawEnemyName:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-DrawBattleSubString_Max8:
-    LDA #$08
+DrawBattleSubString_Max8:         ; (NAME_LEN now)
+    LDA #NAME_LEN
     STA btldraw_max
     JMP DrawBattleSubString
     
@@ -12684,22 +12282,6 @@ DrawBattle_IncSrcPtr:
     INC btldraw_src
     BNE :+
       INC btldraw_src+1
-  : RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  UNUSED_DrawBattle_IncSrcPtr  [$FCBB :: 0x3FCCB]
-;;
-;;  Incremenets the sub source pointer by 1 for the Battle Drawing routine(s)
-;;
-;;  Does not appear to be used by anywhere in the game.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-UNUSED_DrawBattle_IncSrcPtr:
-    INC btldraw_subsrc
-    BNE :+
-      INC btldraw_subsrc+1
   : RTS
 
 

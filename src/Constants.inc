@@ -78,7 +78,6 @@ BANK_BTLPALETTES  = $0C
 BANK_BATTLE       = $0B
 BANK_BTLDATA      = $0B
 BANK_DOMAINS      = $0B
-BANK_ENEMYNAMES   = $0B
 BANK_BTLMESSAGES  = $0B
 BANK_MINIMAP      = $09
 BANK_MENUCHR      = $09
@@ -104,13 +103,15 @@ BANK_ITEMPRICES   = $0D
 BANK_MINIGAME     = $0D
 BANK_BRIDGESCENE  = $0D
 BANK_ENDINGSCENE  = $0D
-BANK_INTROTEXT    = $0D
+BANK_INTROTEXT    = $0A
 
 BANK_BRIDGEGFX    = $0B
 BANK_EPILOGUEGFX  = $0B
 
-BANK_DIALOGUE     = $0A
-BANK_ITEMS        = BANK_DIALOGUE  ; must be shared
+BANK_ITEMS        = $0A
+BANK_DLGTEXT      = $11   ; and $12
+NAME_LEN          = 16    ; names have up to 15 letters
+DLG_BURN          = 44    ; see DialogueBox_FrameLine
 
 ;;;;;;;;;;;;;;;;;;
 ;;  Special Standard Map tile IDs
@@ -244,6 +245,7 @@ AIL_CONF            = $80
 ;;  map object IDs
 ;;
 
+OBJID_KING         = $01   ; King of Coneria
 OBJID_GARLAND      = $02   ; Garland (the first one, not ToFR)
 OBJID_PRINCESS_1   = $03   ; kidnapped princess (in ToF)
 OBJID_BIKKE        = $04   ; Bikke the Pirate
@@ -448,6 +450,7 @@ lut_MapObjCHR      = $A200   ; BANK_MAPCHR
 lut_MapmanPalettes = $83A0   ; BANK_MAPMANPAL
 lut_OWPtrTbl       = $8000   ; BANK_OWMAP
 lut_SMPtrTbl       = $8000   ; BANK_STANDARDMAPS
+lut_EnemyNamePtrTbl = $B500  ; BANK_ITEMS
 lut_EnemyAttack    = $B600   ; BANK_ITEMS
 lut_ItemNamePtrTbl = $B700   ; BANK_ITEMS
 lut_Domains        = $8000   ; BANK_DOMAINS -- MUST be on page boundary
@@ -468,7 +471,6 @@ lut_Weapons        = $8000   ; BANK_EQUIPSTATS - page
 lut_Armor          = $8140   ; BANK_EQUIPSTATS
 lut_OWTileset      = $8000   ; BANK_OWINFO - page
 
-lut_DialoguePtrTbl = $8000   ; BANK_DIALOGUE
 
 lut_SMTilesetAttr  = $8400   ; BANK_SMINFO - must be on $400 byte bound
 lut_SMTilesetProp  = $8800   ; BANK_SMINFO - page

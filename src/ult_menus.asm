@@ -6,7 +6,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage
 
 .import FarJsr, ItemName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
@@ -23,8 +23,8 @@ eq_was      = $03B2
 eq_x        = $03B3
 eq_y        = $03B4
 
-LIST_ROWS   = 5
-LIST_SIZE   = LIST_ROWS * 2
+LIST_SIZE   = 10            ; lines of the list
+GEAR_LEN    = 14            ; letters of the longest name of gear and items
 
 .macro TEXTAT cx, cy, txt
     LDA #<(txt)
@@ -155,7 +155,7 @@ NameToBuf:
     STA str_buf, X
     INX
     INY
-    CPY #8
+    CPY #GEAR_LEN
     BNE :-
     RTS
 
@@ -174,12 +174,12 @@ DrawSlot:                       ; the line of slot u_slot
     LDX #2
   : STA str_buf, X
     INX
-    CPX #8
+    CPX #GEAR_LEN
     BNE :-
   @End:
     LDA #0
     STA str_buf, X
-    LDA #11
+    LDA #7
     STA eq_x
     LDA u_slot
     ASL A
@@ -247,9 +247,9 @@ U_EquipMenu:
     STX eq_char
     FARJSR ClearNT
     BOXAT 1, 1, 30, 5
-    BOXAT 1, 6, 19, 12
-    BOXAT 20, 6, 11, 12
-    BOXAT 1, 18, 30, 11
+    BOXAT 1, 6, 21, 12
+    BOXAT 22, 6, 9, 12
+    BOXAT 1, 18, 30, 12
 
     LDX #EqHeadEnd-EqHead-1     ; name, class, level
   : LDA EqHead, X
@@ -263,8 +263,8 @@ U_EquipMenu:
     STA eq_x
     STA eq_y
     JSR DrawBuf
-    TEXTAT 4, 7, EqSlots
-    TEXTAT 21, 7, EqStats
+    TEXTAT 3, 7, EqSlots
+    TEXTAT 23, 7, EqStats
     LDA u_slot
     PHA
     LDA #4
@@ -275,7 +275,7 @@ U_EquipMenu:
     PLA
     STA u_slot
     JSR GetStats
-    LDA #21
+    LDA #23
     JSR DrawStats
     FARJSR TurnMenuScreenOn_ClearOAM
     LDA #1
@@ -284,7 +284,7 @@ U_EquipMenu:
     STA joy_prevdir
 
   EquipSlots:
-    LDA #$10
+    LDA #$08
     STA eq_x
     LDA u_slot                  ; the cursor at the slot
     ASL A
@@ -347,15 +347,12 @@ U_EquipMenu:
   @Moved:
     JSR DrawListPage
     JSR Preview
-    LDA #25
+    LDA #27
     JSR DrawStats
   @Loop:
     LDA u_cur
     SEC
     SBC eq_top
-    LSR A
-    PHP
-    ASL A
     ASL A
     ASL A
     ASL A
@@ -363,16 +360,16 @@ U_EquipMenu:
     ADC #19*8
     STA eq_y
     LDA #$10
-    PLP
-    BCC :+
-      LDA #$80
-  : STA eq_x
+    STA eq_x
     JSR EquipFrame
     LDX joy_b
-    BNE @Close
+    BEQ :+
+      JMP @Close
+  :
     LDX joy_a
-    BNE @Equip
-    LDX u_cur
+    BEQ :+
+      JMP @Equip
+  : LDX u_cur
     LSR A
     BCS @Right
     LSR A
@@ -381,29 +378,37 @@ U_EquipMenu:
     BCS @Down
     LSR A
     BCC @Loop
-      DEX
-      DEX
+      DEX                       ; up
       BPL @Set
       LDX u_count
-      BNE @Left
+      DEX
+      BPL @Set
   @Down:
       INX
-      INX
       CPX u_count
       BCC @Set
-      BCS @First
-  @Right:
-      INX
-      CPX u_count
-      BCC @Set
-  @First:
       LDX #0
       BEQ @Set
-  @Left:
-      DEX
-      BPL @Set
+  @Right:                       ; the next page
+      TXA
+      CLC
+      ADC #LIST_SIZE
+      TAX
+      CPX u_count
+      BCC @Set
+      LDA eq_top                ; (or its last entry)
+      ADC #LIST_SIZE-1          ; (C is set)
+      CMP u_count
+      BCS @Loop
       LDX u_count
       DEX
+      BPL @Set
+  @Left:
+      TXA
+      SEC
+      SBC #LIST_SIZE
+      BCC @Loop
+      TAX
   @Set:
     STX u_cur
     JMP @Moved
@@ -431,11 +436,11 @@ U_EquipMenu:
     JSR U_Recalc
     JSR DrawSlot
     JSR GetStats
-    LDA #21
+    LDA #23
     JSR DrawStats
 
   @Close:
-    TEXTAT 25, 8, EqNoStats
+    TEXTAT 27, 8, EqNoStats
     LDA #0                      ; wipe the list
     STA u_count
     LDA #$FF
@@ -596,64 +601,54 @@ DrawListPage:
       JSR NameToBuf
       LDA #$FF
       STA str_buf, X
+      STA str_buf+1, X
       LDY u_idx
       LDX u_list, Y
       LDA items, X
       LDX #0
       JSR U_Dec3
       LDA u_dig+1
-      STA str_buf+9
+      STA str_buf+GEAR_LEN+2
       LDA u_dig+2
-      STA str_buf+10
+      STA str_buf+GEAR_LEN+3
       JMP @Show
   @Remove:
     LDA EqRemove, X
     STA str_buf, X
     INX
-    CPX #11
+    CPX #GEAR_LEN+4
     BNE @Remove
     BEQ @Show
   @Blank:
     LDA #$FF
   : STA str_buf, X
     INX
-    CPX #11
+    CPX #GEAR_LEN+4
     BNE :-
   @Show:
     LDA #0
-    STA str_buf+11
+    STA str_buf+GEAR_LEN+4
     JSR DrawBuf
     INC u_idx
-    LDA eq_x                    ; left, right, next row
-    EOR #4^18
-    STA eq_x
-    CMP #4
-    BNE @Entry
-    INC eq_y
     INC eq_y
     LDA eq_y
-    CMP #19+2*LIST_ROWS
+    CMP #19+LIST_SIZE
     BNE @Entry
 
-    LDX #8                      ; "PAGE 1/3" if there is more than one
-  : LDA EqPage, X
-    STA str_buf, X
+    LDX #3                      ; "1/3" if there is more than one
+    LDA #$FF
+  : STA str_buf, X
     DEX
     BPL :-
     LDA u_count
     CMP #LIST_SIZE+1
-    BCS @Pages
-      LDX #7
-      LDA #$FF
-    : STA str_buf, X
-      DEX
-      BPL :-
-      BMI @ShowPages
-  @Pages:
+    BCC @ShowPages
       LDA eq_page
       CLC
       ADC #$81
-      STA str_buf+5
+      STA str_buf
+      LDA #$7A
+      STA str_buf+1
       LDA u_count
       LDX #$80
     : INX
@@ -661,9 +656,11 @@ DrawListPage:
       SBC #LIST_SIZE
       BEQ :+
       BCS :-
-    : STX str_buf+7
+    : STX str_buf+2
   @ShowPages:
-    LDA #21
+    LDA #0
+    STA str_buf+3
+    LDA #25
     STA eq_x
     LDA #16
     STA eq_y
@@ -673,15 +670,14 @@ EqHead:
     .byte $10,$00, "  ", $10,$01, "  L", $10,$03, 0
 EqHeadEnd:
 EqSlots:
-    .byte "WEAPON", 1, "ARMOR", 1, "SHIELD", 1, "HELMET", 1, "GLOVES", 0
+    .byte "WPN", 1, "ARM", 1, "SHD", 1, "HLM", 1, "GLV", 0
 EqStats:
-    .byte "DAMAGE", 1, "HIT %", 1, "DEFENSE", 1, "EVADE %", 0
+    .byte "ATK", 1, "ACC", 1, "DEF", 1, "EVA", 0
 EqNoStats:
     .byte "   ", 1, "   ", 1, "   ", 1, "   ", 0
 EqRemove:
-    .byte "REMOVE     "
-EqPage:
-    .byte "PAGE 1/1", 0
+    .byte "Remove            "
+    .assert * - EqRemove = GEAR_LEN+4, error, "length of the list line"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_DrawMagicMenu: the spells of character submenu_targ, each with its MP under
@@ -706,7 +702,7 @@ U_DrawMagicMenu:
     STA eq_y
     JSR DrawBuf
 
-    LDA #3
+    LDA #2
     STA eq_x
     LDA #5
     STA eq_y
@@ -714,12 +710,10 @@ U_DrawMagicMenu:
     STA u_row
   @Row:
     JSR @Clear                  ; the names
-    LDA #$95                    ; L
-    STA str_buf
     LDA u_row
     CLC
     ADC #$81
-    STA str_buf+1
+    STA str_buf
     LDA #0
     STA u_col
   @Name:
@@ -735,7 +729,7 @@ U_DrawMagicMenu:
       STA str_buf, X
       INX
       INY
-      CPY #4
+      CPY #8
       BNE :-
   @NextName:
     INC u_col
@@ -773,16 +767,16 @@ U_DrawMagicMenu:
       JMP @Row
   : RTS
 
-  @Column: .byte 9, 15, 21      ; where each spell of a row starts
+  @Column: .byte 2, 11, 20      ; where each spell of a row starts
 
   @Clear:
-    LDX #24
+    LDX #27
     LDA #$FF
   : STA str_buf, X
     DEX
     BPL :-
     LDA #0
-    STA str_buf+25
+    STA str_buf+28
     RTS
 
   @Spell:                       ; A = spell (0-63) u_col of level u_row; Z set if there is none
@@ -811,3 +805,108 @@ U_DrawMagicMenu:
 MgMP:
     .byte "MP ", $10,$2C, "/", $10,$2D, 0
 MgMPEnd:
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  The list of the item menu: two columns of 8, and pages
+
+;;  U_ItemList: item_box, cursor_max = the items the party has; draws the first
+;;  page. C set if there are none
+
+U_ItemList:
+    LDX #0
+    LDY #1
+  @Loop:
+    LDA items, Y
+    BEQ @Next
+      TYA
+      STA item_box, X
+      INX
+  @Next:
+    INY
+    CPY #item_orb_start-items
+    BNE :+
+      LDY #item_qty_start-items
+  : CPY #item_stop-items
+    BCC @Loop
+    LDA #0
+    STA item_box, X
+    STA cursor
+    STX cursor_max
+    CPX #1
+    BCS :+
+      SEC
+      RTS
+  : JSR U_DrawItemPage
+    CLC
+    RTS
+
+;;  U_DrawItemPage: the page with the entry 'cursor'. (str_buf shares its first
+;;  bytes with item_box, so the lines are built further on)
+
+U_DrawItemPage:
+    LDA cursor
+    AND #$F0
+    STA u_idx
+  @Entry:
+    LDX #GEAR_LEN-1
+    LDA #$FF
+  : STA str_buf+$20, X
+    DEX
+    BPL :-
+    LDA #0
+    STA str_buf+$20+GEAR_LEN
+    LDX u_idx
+    CPX cursor_max
+    BCS @Show
+    LDA item_box, X
+    PHA
+    LDX #$20
+    JSR NameToBuf
+    PLA
+    CMP #item_qty_start-items
+    BCC @Show
+      TAX
+      LDA items, X              ; how many
+      LDX #0
+      JSR U_Dec3
+      LDY #GEAR_LEN-3
+      LDA str_buf+$20+GEAR_LEN-3    ; ("Sleeping Bag" ends where the tens go)
+      CMP #$FF
+      BEQ :+
+        INY
+    : LDA u_dig+1
+      CMP #$FF
+      BEQ :+
+        STA str_buf+$20, Y
+    : LDA u_dig+2
+      STA str_buf+$21, Y
+  @Show:
+    LDX #2                      ; the left column
+    LDA u_idx
+    LSR A
+    BCC @Draw
+      LDX #17                   ; the right one: 13 letters up to the edge of the box,
+      LDA str_buf+$20+GEAR_LEN-1
+      CMP #$FF
+      BNE :+
+        LDA #0
+        STA str_buf+$20+GEAR_LEN-1
+        BEQ @Draw
+    : DEX                       ;  or 14, one column to the left
+  @Draw:
+    LDA u_idx
+    LSR A
+    AND #$07
+    ASL A
+    CLC
+    ADC #6
+    TAY
+    LDA #<(str_buf+$20)
+    STA text_ptr
+    LDA #>(str_buf+$20)
+    STA text_ptr+1
+    JSR DrawAt
+    INC u_idx
+    LDA u_idx
+    AND #$0F
+    BNE @Entry
+    RTS

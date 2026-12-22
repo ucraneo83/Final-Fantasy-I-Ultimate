@@ -1,6 +1,5 @@
 
 .export EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
-.export lut_IntroStoryText
 
 .import DrawComplexString_L, DrawBox_L, UpdateJoy_L, DrawPalette_L
 .import WaitForVBlank_L, lut_RNG
@@ -809,7 +808,8 @@ MiniGame_VertSlide:
 ;;  at a time.  Each string in this text cooresponds to one page.
 
 lut_StoryText:
-  .INCBIN "bin/0D_A800_storytext.bin"
+  .include "gba/story.inc"        ; (tools/dos_text.py)
+  .res lut_StoryText + $600 - *, 0
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -818,8 +818,7 @@ lut_StoryText:
 ;;
 ;;    These are the "last page" numbers for bridge and ending scene text.
 
-lut_Bridge_LastPage:  .BYTE  $04  ; bridge scene uses story pages $00-$03
-lut_Ending_LastPage:  .BYTE  $19  ; ending scene uses story pages $04-$18
+  .include "gba/story_last.inc"
 
 
 
@@ -3244,12 +3243,3 @@ lut_EndingBGPal:
   .BYTE $0F,$00,$01,$30,  $0F,$32,$21,$30,  $0F,$2C,$2A,$1A,  $0F,$00,$0F,$30
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Intro Story Text  [$BF20 :: 0x37F30]
-;;
-;;    Processed as a Complex String.  Output during the intro story
-;;  (first screen visible when starting the game)
-
-lut_IntroStoryText:
-  .INCBIN "bin/0D_BF20_introtext.bin"

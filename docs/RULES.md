@@ -1,6 +1,7 @@
 # Rules of Ultimate
 
-"GBA" = Dawn of Souls. The formulas follow the GBA code; `test/gba_compare.py` runs
+"GBA" = Dawn of Souls. Spells and items have their NES names here; on the screen they have
+the GBA's (`docs/TEXT.md`). The formulas follow the GBA code; `test/gba_compare.py` runs
 both on the same dice.
 
 ## Characters
@@ -43,7 +44,8 @@ both on the same dice.
   smith put them there, shops buy from it. A chest with a 100th piece stays closed.
 - EQUIP in the main menu: five slots; damage, hit, defense and evade are shown before
   confirming. Left and right change the character.
-- ITEM in battle lists the gear that casts a spell: the character's own and the bag's.
+- Items in battle: potions, and the gear that casts a spell (the character's own and the
+  bag's).
 
 ## Moving
 - B held: twice the speed on foot, in the canoe and the ship.
@@ -52,8 +54,8 @@ both on the same dice.
 TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resistances
 away; HEL2 has its strength; whole-party spells of enemies include their caster; weapons
 use their element and kind; enemies attack with their own element, not their weakness;
-HARM does nothing to the party; attacks and spells at a defeated enemy go to a living
-one; enemies stay asleep; a confused enemy ends its turn properly (the battle could
+HARM does nothing to the party; attacks and spells at a defeated enemy go to a random
+living one, as on the GBA; enemies stay asleep; a confused enemy ends its turn properly (the battle could
 hang); running uses the level; Black Belt defense; party order after battles; CUR4 for
 the dead and stoned; the House restores MP before saving; the colours of the third group
 in mixed formations; the FOG of an enemy adds up.

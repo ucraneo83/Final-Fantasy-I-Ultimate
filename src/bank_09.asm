@@ -10,7 +10,9 @@
 
 .segment "BANK_09"
 
- .INCBIN "bin/bank_09_data.bin"
+ .INCBIN "bin/bank_09_data.bin", 0, $800
+ .INCBIN "gba/font.bin"                      ; the letters, with a few more signs
+ .INCBIN "bin/bank_09_data.bin", $1000
 
 
 BANK_THIS = $09
