@@ -1,0 +1,27 @@
+# FF1 Ultimate. make ROM=<your Final Fantasy (USA).nes>
+ROM ?= $(HOME)/ff1-roms/ff1.nes
+GBA ?= $(HOME)/ff1-roms/ff12dos.gba
+O := build/u
+ASM := $(sort $(wildcard src/*.asm))
+OBJ := $(ASM:src/%.asm=$(O)/%.o)
+
+all: rom/ff1-ult.nes
+
+src/bin/.done: tools/rip.py $(ROM)
+	python3 -I tools/rip.py "$(ROM)" src/bin && touch $@
+
+$(O)/%.o: src/%.asm $(wildcard src/*.inc) src/bin/.done $(GEN)
+	@mkdir -p $(O)
+	cd src && ca65 -g -l ../$(O)/$*.lst $*.asm -o ../$@
+
+$(O)/ff1-ult.bin: $(OBJ) src/ult.cfg
+	ld65 -C src/ult.cfg -m $(O)/ff1-ult.map --dbgfile $(O)/ff1-ult.dbg -Ln $(O)/ff1-ult.lbl -o $@ $(OBJ)
+
+rom/ff1-ult.nes: $(O)/ff1-ult.bin tools/mkrom.py
+	@mkdir -p rom
+	python3 -I tools/mkrom.py $< "$(ROM)" $@ rom/ff1-ult.bps
+
+clean:
+	rm -rf build rom/ff1-ult.*
+
+.PHONY: all clean

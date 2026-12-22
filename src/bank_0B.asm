@@ -11,6 +11,8 @@
 .import Battle_ReadPPUData_L, Battle_WritePPUData_L, CallMusicPlay_L, WaitForVBlank_L, UndrawNBattleBlocks_L
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
+.import FarJsr
+
 .segment "BANK_0B"
 
 BANK_THIS = $0B

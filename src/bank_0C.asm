@@ -14,6 +14,8 @@
 
 BANK_THIS = $0C
 
+.import FarJsr
+
 .segment "BANK_0C"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

@@ -1027,7 +1027,6 @@ ClearZeroPage:
 
  ;; Unused
 
-.BYTE $EA, $EA, $EA, $EA, $EA
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3651,7 +3650,6 @@ PlayDoorSFX:
 EnterStandardMap:
     JSR LoadStandardMapAndObjects   ; decompress the map, load objects
     JSR PrepStandardMap             ; draw it, do other prepwork
-    JSR AssertNasirCRC              ; do the NASIR CRC
     JMP ScreenWipe_Open             ; do the screen wipe effect and exit once map is visible
 
 
@@ -3764,45 +3762,91 @@ PrepStandardMap:
     .BYTE $47, $48, $49, $4A, $4B, $4C, $4D, $4E
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Assert Nasir CRC  [$CFCB :: 0x3CFDB]
+;;  FarJsr  (Ultimate)
 ;;
-;;    This is the "NASIR CRC".  It's a sort of ?antipiracy? measure to prevent you from removing
-;;  NASIR's name in the credits during the bridge scene (though it checks an entire page of text
-;;  in the bridge scene, as well as the pointer tables -- so it will likely fail if you make any
-;;  changes to the credits).
+;;    Calls a routine in another bank; use the FARJSR macro (macros.inc), which
+;;  puts the address and the bank after the JSR. A, X, Y and the flags are passed
+;;  in and out. While the routine runs, cur_bank and battle_bank are its bank, so
+;;  that the music and the battle drawing code swap back to it.
 ;;
-;;    It is called when you enter any standard map, and if the checksum fails, the game simply
-;;  crashes.  However the routine is easily defeated by simply RTSing out of it immediately (or
-;;  removing the JSR to it)
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+.EXPORT FarJsr
 
-AssertNasirCRC:
-    LDA #BANK_BRIDGESCENE        ; swap to bank containing the bridge scene (credits text)
-    JSR SwapPRG_L
-
-    LDY #$25                     ; going to sum $25+1 bytes
-    LDX __Nasir_CRC_High_Byte    ; get the high byte of pointer
-    STX tmp+1                    ; and record it (points to lut_CreditsText)
-    STA tmp                      ; zero low byte of pointer (A is zero from SwapPRG)
-
-    CLC
-  @Loop:
-      ADC (tmp), Y          ; sum bytes, including carry between additions
-      DEY
-      BPL @Loop             ; loop until Y wraps ($26 iterations)
-
-    EOR #$AE                ; make sure sum=$AE
-    BEQ @Exit               ; if it does, exit (checksum passed)
-
-    PLA                ; otherwise (checksum failed), pull bytes from stack
-    PLA                ; to corrupt it, then RTS (jumps to crap -- crashing the game)
+FarJsr:
+    PHP
+    STA far_a
     PLA
+    STA far_p
+    STX far_x
+    STY far_y
+    PLA                     ; return address - 1: the 3 bytes after the JSR
+    STA far_ptr
+    CLC
+    ADC #3
+    TAX
+    PLA
+    STA far_ptr+1
+    ADC #0
+    PHA                     ; the real return address goes back past them
+    TXA
+    PHA
 
-  @Exit:
+    LDA cur_bank            ; what to put back afterwards
+    PHA
+    LDA battle_bank
+    PHA
+    LDA prg_bank
+    PHA
+
+    LDY #3                  ; the bank
+    LDA (far_ptr), Y
+    TAX
+    LDA #>(@Back-1)         ; the routine returns to @Back
+    PHA
+    LDA #<(@Back-1)
+    PHA
+    DEY
+    LDA (far_ptr), Y
+    TAY
+    TXA
+    PHA                     ; (bank)
+    LDX #0
+    INC far_ptr
+    BNE :+
+      INC far_ptr+1
+  : LDA (far_ptr, X)
+    STA far_ptr
+    STY far_ptr+1
+    PLA
+    STA cur_bank
+    STA battle_bank
+    JSR SwapPRG
+    LDX far_x
+    LDY far_y
+    LDA far_p
+    PHA
+    LDA far_a
+    PLP
+    JMP (far_ptr)
+
+  @Back:
+    PHP
+    STA far_a
+    PLA
+    STA far_p
+    PLA
+    JSR SwapPRG
+    PLA
+    STA battle_bank
+    PLA
+    STA cur_bank
+    LDA far_p
+    PHA
+    LDA far_a
+    PLP
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3947,14 +3991,22 @@ StartMapMove:
 
     LDA mapflags         ; check map flags
     LSR A                ; put SM flag in C
-    BCS @Exit            ; if in a SM, just exit
+    BCS @Dash            ; if in a SM, keep that speed
 
     LDA vehicle          ; otherwise (OW), get current vehicle
     CMP #$02
-    BCC @Exit            ; if vehicle is < 2 (on foot), exit (speed remains 1)
+    BCC @Dash            ; if vehicle is < 2 (on foot), speed remains 1
 
     LSR A                ; otherwise, replace speed with vehicle/2
     STA move_speed       ;  which works out to:  canoe=1   ship=2   airship=4
+
+    CMP #$04             ; the airship is as fast as the map drawing allows
+    BEQ @Exit
+
+  @Dash:                 ; Ultimate: B held doubles the speed
+    BIT joy
+    BVC @Exit
+    ASL move_speed
 
   @Exit:
     RTS
@@ -7550,42 +7602,8 @@ DrawComplexString:
 
 @StatCode_0Cto2B:
     CMP #$14
-    BCS @StatCode_14to2B   ; see if code >= #$14
-
-    CMP #$10
-    BCS @StatCode_10to13   ; see if >= #$10
-
-      ;;; Stat Codes $0C-0F -- weapons (BUGGED)
-      AND #$03        ; isolate the weapons slot (each character has 4 weapons)
-      CLC
-      ADC char_index  ; add character index
-      TAX
-      LDA ch_weapons, X  ; get the weapon ID
-      STA tmp            ; put unedited weapon ID in $10 (temporary)
-      AND #$7F           ; mask out high bit (high bit indicates whether or not weapon is equipped)
-      BEQ @WeaponArmor   ; if weapon ID == 0 (slot is empty), skip ahead and draw string 0 (blank string)
-
-        CLC           ; if weapon ID is nonzero (slot has an actual weapon), add #$1B to ID
-        ADC #$1B      ; $1C is the start of the weapon names in the item list (-1 because 0 is nothing)
-        BNE @WeaponArmor ; jump ahead to draw it (always branches)
-
-
-  @StatCode_10to13:   ;; Stat Codes $10-13 -- armor (BUGGED)
-    AND #$03          ; isolate the armor slot (each character has 4 armor)
-    CLC
-    ADC char_index    ; add character index
-    TAX
-    LDA ch_armor, X   ; get armor ID
-    STA tmp           ; store as-is in $10 (temp)
-    AND #$7F          ; mask off the equip bit
-    BEQ @WeaponArmor      ; if zero (empty slot), skip ahead and draw string 0 (blank string)
-
-        CLC           ; if nonzero, add #$43 to armor ID
-        ADC #$43      ; $44 is the start of armor names in the item list (-1 because 0 is nothing)
-
-  @WeaponArmor:          ; above weapon and armor codes reach here with A containing
-      STA tmp+1          ;  the string index to draw.  Write that index to tmp+1
-      JMP @DrawEquipment_BUGGED ;  and jump to equipment drawing (BUGGED)
+    BCS @StatCode_14to2B  ; $0C-13 (equipment slots): never used, nothing drawn
+      JMP @StallAndDraw
 
 @StatCode_14to2B:     ;; Stat Codes $14-2B -- magic
     SEC
@@ -7625,58 +7643,7 @@ DrawComplexString:
     .BYTE $10,$11,$12,    $14,$15,$16,    $18,$19,$1A,    $1C,$1D,$1E
 
 
-    ; This is called to draw weapon/armor, along with the "E-" before it if the item is equipped
-    ;  supposedly, anyway.  This routine is totally bugged.  Extra spaces are drawn where they shouldn't be
-    ;  which would result in screwed up output.  Plus it draws the wrong item string!
-    ;
-    ;  Due to the bugs, I don't believe this routine is ever used.  Weapon/Armor subscreens and shops don't appear to use
-    ;  these control codes -- and I don't think in-battle ever even calls DrawComplexString
-    ;
-    ;   tmp   = raw weap/armor ID.  High bit set if piece is equipped (draw the "E-") or clear if unequipped (draw spaces instead)
-    ;   tmp+1 = ID of item text string to draw (name of weapon/armor) -- supposedly... but it isn't used!
-
-@DrawEquipment_BUGGED:
-    LDA tmp              ; get weapon/armor ID
-    BNE :+               ; if it's zero...
-      JMP @Draw_NoStall  ; draw nothing -- continue with normal text processing
-
-:   BMI @isEquipped    ; if high bit set, we need to draw the "E-"
-      LDX #$FF         ; otherwise... (not equipped), just draw spaces
-      LDY #$FF         ;  set X and Y to $FF (blank space tile)
-      BNE :+           ;  and jump ahead (always branches)
-
-    @isEquipped:       ; code jumps here if item is equipped
-      LDX #$C7         ; set X to the "E" tile
-      LDY #$C2         ; and Y to the "-" tile
-
-:   LDA $2002       ; both equipped and nonequipped code meet up here
-    LDA ppu_dest+1  ; reset PPU toggle
-    STA $2006       ; and set desired PPU address
-    LDA ppu_dest
-    STA $2006
-
-    LDA #$FF
-    STA $2007       ; draw a space (why??? -- screws up result!)
-    STX $2007       ; then the "E" (if equipped) or another space (if not)
-
-    INC ppu_dest    ; inc dest address
-
-    LDA $2002       ; reset toggle again
-    LDA ppu_dest+1  ; and set desired PPU address
-    STA $2006
-    LDA ppu_dest
-    STA $2006
-
-    LDA #$FF        ; draw a space.  Again.. why?  This only makes sense if you're in inc-by-32 mode
-    STA $2007       ;  otherwise this space will overwrite the "E" we just drew.  But if you're in inc-by-32 mode...
-    STY $2007       ;  the "E-" will draw 1 line below the item name (makes no sense).
-                    ; but anyway yeah.. after that space, draw the "-" or another space
-
-    INC ppu_dest    ; inc dest PPU address
-    LDA tmp         ;  get weapon/armor ID   (but this is wrong -- should be tmp+1)
-    AND #$7F        ;  mask off the equip bit  (but this is wrong)
-    JMP @DrawItem   ;  and draw the string.  But that's wrong!  It probably meant to draw tmp+1 (the item string index)
-
+  
     ;;; Control Code $02 -- draws an item name
   @Code_02:
     LDA (text_ptr), Y     ; get another byte from the string (this byte is the ID of the item string to draw)
@@ -13824,61 +13791,42 @@ BattleRNG:
     .INCBIN "bin/0F_FCF1_rngtable.bin"
 
     
-;; Unused space
-    .BYTE 0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0
     
     
 WaitForVBlank_L: JMP WaitForVBlank
 SwapPRG_L:       JMP SwapPRG
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  SetMMC1SwapMode  [$FE06 :: 0x3FE16]
+;;  SwapPRG  (Ultimate: MMC3)
 ;;
-;;   Sets current MMC1 swap/mirroring modes
+;;   Puts the desired 16 KB bank at $8000-$BFFF (two 8 KB MMC3 banks)
 ;;
-;;  IN:   A = desired mode
+;;  IN:   A = bank (00-1E)
 ;;
-;;  OUT:  A = A>>4
+;;  OUT:  A = 0, C = set if the bank is >= 08 (as the original left them)
+;;        X, Y kept
 ;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-SetMMC1SwapMode:
-    STA $9FFF    ; MMC1 registers must be written to 1 bit at a time
-    LSR A        ;  low bit first
-    STA $9FFF    ; To accomplish this, you write, then shift,
-    LSR A        ; then write, then shift.. etc.  5 writes total
-    STA $9FFF
-    LSR A
-    STA $9FFF
-    LSR A
-    STA $9FFF
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  SwapPRG  [$FE1A :: 0x3FE2A]
-;;
-;;   Swaps so the desired bank of PRG ROM is visible in the $8000-$BFFF range
-;;
-;;  IN:   A = desired bank to swap to (00-0F)
-;;
-;;  OUT:  A = 0
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 SwapPRG:
-    STA $FFF9    ; same deal as SetMMC1SwapMode.. write/shift/write...
-    LSR A
-    STA $FFF9
-    LSR A
-    STA $FFF9
-    LSR A
-    STA $FFF9
-    LSR A
-    STA $FFF9
+    STA prg_bank        ; always the bank that is really there
+    ASL A
+    STA prg_tmp
+    LDA #6
+    STA $8000
+    LDA prg_tmp
+    STA $8001           ; first 8 KB at $8000
+    LDA #7
+    STA $8000
+    LDA prg_tmp
+    ORA #1
+    STA $8001           ; second 8 KB at $A000
+    LDA prg_bank
+    CMP #8
+    LDA #0
     RTS
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -13906,26 +13854,22 @@ OnReset:
       DEX
       BNE @Loop
 
-    LDA #$80       ; reset the MMC1
-    STA $9FFF      ;  resets the latch used by register writes
-    STA $BFFF      ;  ensures that the next register write will be the first in the 5-write sequence
-    STA $DFFF
-    STA $FFF9
-
-    LDA #%00001110
-    JSR SetMMC1SwapMode ; Set MMC1's mirroring settings (Vert mirroring), and swap info
-
-    STA $BFFF      ; After that call, A will be 0
-    STA $BFFF      ;  having being shifted right 4 times.
-    STA $BFFF      ;  these writes clear out MMC1's other registers
-    STA $BFFF      ;  which aren't used for this game (like CHR-ROM stuff)
-    STA $BFFF
-    STA $DFFF      ; This is good practice even though it isn't really required.  A game
-    STA $DFFF      ;  should always set things to a known state.
-    STA $DFFF
-    STA $DFFF
-    STA $DFFF
-
+    LDX #$07            ; MMC3: PRG mode 0 ($C000 fixed), CHR RAM in order
+  @Mmc3:
+      STX $8000
+      LDA @lut_Mmc3, X
+      STA $8001
+      DEX
+      BPL @Mmc3
+    INX                 ; X = 0, as the original has it here
+    STX $A000           ; vertical mirroring
+    STX $E000           ; no scanline IRQ
+    LDA #$80
+    STA $A001           ; battery RAM on, writable
+    BNE :+              ; (always)
+  @lut_Mmc3:
+    .BYTE 0, 2, 4, 5, 6, 7, 0, 1
+  :
     LDA #$06
     JSR SwapPRG    ; swap to bank 6 (pointless to do this here -- we do it again below)
 
@@ -14270,19 +14214,6 @@ CallMinimapDecompress:
     JMP SwapPRG_L
 
 
-
-; Unused space
-
-  .BYTE $FF, $ED, $FF, $FF
-  .BYTE $FF, $FF, $FF, $FF
-  .BYTE $FF, $FF, $FF, $FF
-  .BYTE $FF, $FF, $FF, $FF
-  .BYTE $FF, $1E, $FF, $00
-  .BYTE $00, $00
-  .BYTE "FINAL FANTASY"     ; <- FFHackster will make sure that is a 'Y'
-  .BYTE $43, $70, $00, $00  ;  if it isn't, it won't allow the user to open the ROM
-  .BYTE $48, $04, $01, $0C
-  .BYTE $C3, $FF
 
 .segment "VECTORS"
 
