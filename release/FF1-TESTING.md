@@ -10,6 +10,7 @@ screenshot and the save file (`.sav`) are enough.
 | Who says what at each step of the story (people with several texts) | 42 cases |
 | Every name in full on every screen (battle, bag, equip, magic, shops) | 1129 checks |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
+| Level-ups against the real GBA routine on the same dice: 12 classes x 98 levels, and careers from level 1 to 99 with and without the class change (EXP needed, HP, MP, stats, accuracy, evade, magic defense, magic level) | 2,352 level-ups and 48 careers, 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
 | Rules, chests, shops, saves, bug fixes | done |
 | Save, power off, go on: overworld, canoe, ship, airship, town, dungeons up to 5 maps deep; the way back out | done |

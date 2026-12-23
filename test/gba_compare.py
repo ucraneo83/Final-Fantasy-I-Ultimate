@@ -1,5 +1,5 @@
 """The rules of Ultimate against the real routines of Dawn of Souls: both run on
-the same random cases and the same dice.   python3 test/gba_compare.py [-v] [cases]
+the same random cases and the same dice.   python3 test/gba_compare.py [-v] [cases] [rest | levels]
 """
 import ctypes as C
 import random
@@ -124,16 +124,72 @@ def derived():
     same("derived", [g.r(b), g.r(b + 1), min(255, g.r(b + 2)), g.r(b + 3)],
          [gba(0x1591C, CHARS), min(255, gba(0x15F44, CHARS)), min(255, gba(0x159B4, CHARS)), gba(0x15ACC, CHARS)], c)
 
-def level():
+def level(cls=None, lv=None):
     clear()
-    c = character()
+    c = character(cls)
+    if lv is not None:
+        c["lv"] = lv
+        g.w(0x6126, lv), pk(CHARS + 15, "B", lv + 1)
     dice()
     gba(0x72358, BASE, 0)
     g.call("U_LevelUp", x=0)
     b, p = 0x6100, CHARS
-    nes = [g.r(b + 0x26) + 1, g.r16(b + 0xC), g.r16(0x6322)] + [g.r(b + 0x10 + k) for k in range(5)] + [g.r(b + 0x27), g.r(b + 0x28), g.r(b + 0x25)]
-    q = [*gt(p + 15, "B"), *gt(p + 22, "H"), *gt(p + 26, "H"), *gt(p + 29, "5B"), *gt(p + 34, "3H")]
-    same("level", nes, q, c)
+    nes = [g.r(b + 0x26) + 1, g.r16(b + 0xC), g.r16(0x6322)] + [g.r(b + 0x10 + k) for k in range(5)] + [g.r(b + 0x27), g.r(b + 0x28), g.r(b + 0x25), g.r16(b + 0xA), g.r16(0x6320)]
+    q = [*gt(p + 15, "B"), *gt(p + 22, "H"), *gt(p + 26, "H"), *gt(p + 29, "5B"), *gt(p + 34, "3H"), *gt(p + 20, "H"), *gt(p + 24, "H")]
+    same("level (the last two: HP and MP now)", nes, q, c)
+
+# ---- all of it: every class from its first numbers to level 99, both games with the same dice
+START = [ROM[0x1E1354 + 16 * c:0x1E1354 + 16 * c + 16] for c in range(6)]      # the table that the new game of the GBA reads
+
+def career(base, change=None):
+    """change = the level at which Bahamut makes a knight of the warrior (None = never)"""
+    clear()
+    s, b, p, m = START[base], 0x6100, CHARS, 0x6320
+    hp, mp = struct.unpack("<HH", s[:4])
+    for i in range(0x40):
+        g.w(b + i, 0), g.w(m + i, 0)
+    g.w(b, base), g.w16(b + 0xA, hp), g.w16(b + 0xC, hp), g.w16(m, mp), g.w16(m + 2, mp)
+    for k in range(5):
+        g.w(b + 0x10 + k, s[5 + k])
+    g.w(b + 0x27, s[10]), g.w(b + 0x28, s[11]), g.w(b + 0x25, s[12])
+    pk(p, "72x"), pk(p + 13, "BBB", base, 0, 1), pk(p + 20, "4H", hp, hp, mp, mp), pk(p + 28, "6B", s[4], *s[5:10]), pk(p + 34, "3H", *s[10:13])
+    for lv in range(1, 100):
+        nes = [g.r(b + 0x26) + 1, g.r16(b + 0xC), g.r16(m + 2)] + [g.r(b + 0x10 + k) for k in range(5)] + [g.r(b + 0x27), g.r(b + 0x28), g.r(b + 0x25)]
+        q = [*gt(p + 15, "B"), *gt(p + 22, "H"), *gt(p + 26, "H"), *gt(p + 29, "5B"), *gt(p + 34, "3H")]
+        ml = 0                                     # the magic level: the spells one may cast
+        while ml < 8:
+            g.call("U_SpellOK", a=8 * ml, x=0)
+            if not g.p & 1:
+                break
+            ml += 1
+        if not same("class %d%s at level %d (level, HP, MP, 5 stats, accuracy, evade, magic defense, magic level)" % (base, change and " changed at %d" % change or "", lv),
+                    nes + [ml], q + [min(8, *gt(p + 28, "B"))]):
+            return
+        if lv == 99:
+            break
+        if lv == change:
+            g.w(b, base + 6), pk(p + 13, "B", base + 6)
+        need = struct.unpack_from("<I", ROM, 0x1BE3B4 + 4 * lv)[0]
+        for e in (need - 1, need):                 # one point too few: no level, on both sides
+            g.w16(b + 7, e & 0xFFFF), g.w(b + 9, e >> 16), pk(p + 16, "I", e)
+            dice()
+            up = gba(0x72358, BASE, 0) & 1
+            g.call("U_CheckLevel", x=0)
+            mine = g.p & 1
+            if mine:
+                g.call("U_LevelUp", x=0)
+            if not same("class %d, %d EXP at level %d: a new level?" % (base, e, lv), mine, up):
+                return
+
+def careers():
+    for base in range(6):
+        for change in (None, 1, 20, random.randrange(2, 98)):
+            career(base, change)
+
+def every_level():
+    for cls in range(12):
+        for lv in range(98):
+            level(cls, lv)
 
 # ---- who acts first: speeds from the same dice, on both sides
 def order():
@@ -304,12 +360,16 @@ def spell(n=None, fx=None):
     diff = {k: (e[k], q[k]) for k in e if e[k] != q[k]}
     same("effect %d (NES, GBA)" % m[4], diff, {}, info)
 
-section("attack, accuracy, defense, evade", derived, N)
-section("level up", level, N)
-section("physical attacks", physical, N)
-section("who acts first", order, N)
-section("sleep and paralysis at the end of a round", wake, N)
-section("damage spells", lambda: spell(fx=(1, 2)), N)
-section("cures", lambda: spell(fx=(6, 7)), N)
-section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)
+if "levels" not in ARGS:                           # (two parts, to run side by side: rest, levels)
+    section("attack, accuracy, defense, evade", derived, N)
+    section("level up", level, N)
+    section("physical attacks", physical, N)
+    section("who acts first", order, N)
+    section("sleep and paralysis at the end of a round", wake, N)
+    section("damage spells", lambda: spell(fx=(1, 2)), N)
+    section("cures", lambda: spell(fx=(6, 7)), N)
+    section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)
+if "rest" not in ARGS:
+    section("level up: all 12 classes x 98 levels (rounds)", every_level, 2)
+    section("24 careers from level 1 to 99, with and without the class change (rounds)", careers, 2)
 done()
