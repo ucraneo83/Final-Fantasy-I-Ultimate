@@ -958,6 +958,7 @@ LOOK_LEARN      = 5
 LOOK_WAIT       = 6         ; (a message is being read: they just stand)
 
   ; kept while the game runs, and in the files
+u_newail        = $6E73     ; 13 (to $6E7F): an ailment was inflicted on this fighter in this round (0-3 the party, 4-12 the monsters)
 cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
 bestiary        = $6E80     ; 25: a bit for each monster that was defeated
 

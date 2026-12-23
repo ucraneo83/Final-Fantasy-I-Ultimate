@@ -396,7 +396,7 @@ def fixes():
         turn(g, "Battle_DoEnemyTurn", a=0)
         n += g.r(en(g, 0, 6)) & 0x20 == 0
     hpmax = g.rom(0x0C, g.r16(en(g, 0, 0)) + 4)
-    check(abs(n / 60 - hpmax / 81) < .12, f"sleeping enemy with {hpmax} HP wakes up in {n} of 60 turns")
+    check(n == 0, f"a sleeping enemy sleeps through its turn: it woke up there in {n} of 60 (the roll is at the end of the round, test/t_audit.py sleep)")
     # the last enemy is confused and kills itself: the battle ends
     g = new()
     for i in range(1, 9):

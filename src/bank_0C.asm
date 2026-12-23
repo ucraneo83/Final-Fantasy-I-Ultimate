@@ -16,7 +16,7 @@ BANK_THIS = $0C
 
 .import FarJsr
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
-.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList, U_NewAilment, U_RoundAil
 
 .segment "BANK_0C"
 
@@ -335,6 +335,11 @@ UndoCharacterBattleCommand:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Battle_AfterFadeIn:
+    LDX #12                 ; Ultimate: nobody has got an ailment in this round yet
+    LDA #0
+  : STA u_newail, X
+    DEX
+    BPL :-
     LDX #8                  ; Ultimate: remember the monsters, for what they drop
   : LDA btl_enemyIDs, X
     STA bt_ids, X
@@ -3256,6 +3261,7 @@ ApplyEndOfRoundEffects:
     
     JSR DrawCharacterStatus     ; redraw character stats to reflect post-poison HP
     JSR ApplyRegenToAllEnemies  ; apply regen to all enemies
+    JSR RoundAilments           ; Ultimate: who wakes up, who can move again
     
     JMP CheckForBattleEnd       ; poison may have killed the party -- check for battle end.
     
@@ -3580,89 +3586,133 @@ Battle_PlayerTryRun:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-Battle_PlayerTryWakeup:
-    PHA                             ; backup ID
-    JSR DrawPlayerAttackerCombatBox ; draw attacker
-    PLA                             ; retore ID
-    
-    JSR PrepCharStatPointers
-    
-    LDY #ch_maxhp - ch_stats        ; put max HP in mathbuf
-    LDA (btl_ob_charstat_ptr), Y
-    STA btl_mathbuf
-    INY
-    LDA (btl_ob_charstat_ptr), Y
-    STA btl_mathbuf+1
-    
-    LDA #$00
-    LDX #$50
-    JSR RandAX                      ; random[$00,$50]
-    
-    TAX
-    LDA #$00
-    JSR MathBuf_Sub                 ; mathbuf -= random
-    
-    LDY btl_mathbuf                 ; clip at zero (pointless, MathBuf_Sub already does this!!!)
-    LDX btl_mathbuf+1
-    JSR ZeroXYIfNegative
-    STY btl_mathbuf
-    STX btl_mathbuf+1
-    
-    LDA #$00
-    JSR MathBuf_NZ                  ; See if mathbuf is zero
-    
-    BNE :+                          ; if it is, stay asleep
-        LDA #BTLMSG_SLEEPING            ; print "Sleeping" message, and exit
-        JMP DrawBtlMsg_ClearCombatBoxes
-    
-  : LDY #btlch_ailments             ; remove sleep ailment from IB stats
-    LDA (btl_ib_charstat_ptr), Y
-    AND #<~AIL_SLEEP
-    STA (btl_ib_charstat_ptr), Y
-    
-    LDY #ch_ailments - ch_stats     ; and OB stats
-    LDA (btl_ob_charstat_ptr), Y
-    AND #<~AIL_SLEEP
-    STA (btl_ob_charstat_ptr), Y
-    
-    LDA #BTLMSG_WOKEUP              ; print "Woke up" message and exit
+Battle_PlayerTryWakeup:         ; Ultimate: the turn only says so; RoundAilments decides at the end of the round
+    JSR DrawPlayerAttackerCombatBox
+    LDA #BTLMSG_SLEEPING
     JMP DrawBtlMsg_ClearCombatBoxes
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Battle_PlayerTryUnstun  [$A481 :: 0x32491]
-;;
-;;  Player taking their turn trying to unstun themselves.
-;;
-;;  input:  A = player ID
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Battle_PlayerTryUnstun:
-    PHA                                 ; backup player ID
-    JSR DrawPlayerAttackerCombatBox     ; draw the attacker box
-    PLA                                 ; restore player ID
-    
-    JSR PrepCharStatPointers            ; Get pointers to stats
-    
-    JSR BattleRNG_L
-    AND #$03                            ; random [0,3]
-    BEQ :+                              ; unstun if 0 (25% chance)
-      LDA #BTLMSG_PARALYZED_B               ; otherwise, if nonzero, stay stunned
-      JMP DrawBtlMsg_ClearCombatBoxes       ; print "Paralyzed" message, then clear boxes and end turn.
-      
-  : LDY #btlch_ailments                 ; remove Stun ailment from IB ailments
-    LDA (btl_ib_charstat_ptr), Y
-    AND #<~AIL_STUN
-    STA (btl_ib_charstat_ptr), Y
-    
-    LDY #ch_ailments - ch_stats         ; ... and also from OB ailments
-    LDA (btl_ob_charstat_ptr), Y
-    AND #<~AIL_STUN
-    STA (btl_ob_charstat_ptr), Y
-    
-    LDA #BTLMSG_CURED                   ; print "Cured!" message, and exit!
+    JSR DrawPlayerAttackerCombatBox
+    LDA #BTLMSG_PARALYZED_B
     JMP DrawBtlMsg_ClearCombatBoxes
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;;  RoundAilments  (Ultimate)
+;;
+;;    The end of a round as in Dawn of Souls (0x71A3C): everybody who is asleep or paralysed may
+;;  recover (U_RoundAil has the rule), the party first, then the monsters.
+;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+RoundAilments:
+    LDX #0
+  @Loop:
+    TXA
+    PHA                             ; (the fighter stays on the stack)
+    CPX #4
+    BCC :+
+      JMP @Enemy
+  :   JSR PrepCharStatPointers      ; A = player
+      LDY #ch_maxhp - ch_stats
+      LDA (btl_ob_charstat_ptr), Y
+      STA u_t+1
+      INY
+      LDA (btl_ob_charstat_ptr), Y
+      STA u_t+2
+      LDY #ch_ailments - ch_stats
+      LDA (btl_ob_charstat_ptr), Y
+      STA u_t
+      AND #AIL_DEAD | AIL_STONE
+      BEQ :+
+        LDA #0                      ; (the dead do not wake up)
+        STA u_t
+    : PLA
+      PHA
+      TAX
+      FARJSR U_RoundAil
+      CMP #0
+      BNE :+
+        JMP @Next
+    : PHA
+      EOR #$FF
+      STA u_t
+      LDY #btlch_ailments           ; out of the numbers of the battle and of the character
+      AND (btl_ib_charstat_ptr), Y
+      STA (btl_ib_charstat_ptr), Y
+      LDY #ch_ailments - ch_stats
+      LDA u_t
+      AND (btl_ob_charstat_ptr), Y
+      STA (btl_ob_charstat_ptr), Y
+      PLA
+      TAY
+      PLA
+      PHA
+      STY u_t
+      JSR DrawPlayerAttackerCombatBox
+      LDA #BTLMSG_WOKEUP
+      LDY u_t
+      CPY #AIL_SLEEP
+      BEQ :+
+        LDA #BTLMSG_CURED
+    : JSR DrawBtlMsg_ClearCombatBoxes
+      JSR DrawCharacterStatus
+      JMP @Next
+  @Enemy:
+      TXA
+      SEC
+      SBC #4
+      TAY
+      LDA btl_enemyIDs, Y
+      CMP #$FF
+      BEQ @Next
+      TYA
+      STA btl_attacker
+      STA btl_attacker_alt
+      JSR GetEnemyStatPtr
+      STA $9A
+      STX $9B
+      LDY #en_romptr
+      LDA ($9A), Y
+      STA $9C
+      INY
+      LDA ($9A), Y
+      STA $9D
+      LDY #ENROMSTAT_HPMAX
+      LDA ($9C), Y
+      STA u_t+1
+      INY
+      LDA ($9C), Y
+      STA u_t+2
+      LDY #en_ailments
+      LDA ($9A), Y
+      STA u_t
+      PLA
+      PHA
+      TAX
+      FARJSR U_RoundAil
+      CMP #0
+      BEQ @Next
+      PHA
+      EOR #$FF
+      JSR ApplyEnemyAilmentMask
+      JSR ClearAltMessageBuffer
+      JSR DrawCombatBox_Attacker
+      PLA
+      TAY
+      LDA #ALTBTLMSG_WOKEUP
+      CPY #AIL_SLEEP
+      BEQ :+
+        LDA #ALTBTLMSG_CURED_2
+    : JSR ShowAltBattleMessage_ClearAllBoxes
+  @Next:
+    PLA
+    TAX
+    INX
+    CPX #13
+    BEQ :+
+      JMP @Loop
+  : RTS
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -4115,6 +4165,7 @@ DoPhysicalAttack:
       LDA btl_defender_ailments ; apply the ailment
       ORA btl_attacker_attackailment
       STA btl_defender_ailments
+      FARJSR U_NewAilment       ; Ultimate: (no roll to end it in this round)
 
   : LDA battle_hitsconnected
     CMP #$02                    ; if they connected with 2 or more hits, draw the # of Hits box
@@ -6201,46 +6252,14 @@ Battle_DoEnemyTurn:
     
     ;;;;  This block runs if enemy is stunned or asleep
     JSR DrawCombatBox_Attacker      ; draw the attacker box
-    
-    AND #AIL_SLEEP                  ; see if they are asleep
-    BNE @Asleep                     ;  if yes, jump ahead to asleep code                    
-        
-        ;; Otherwise, they are paralyzed
-    LDA #0
-    LDX #99
-    JSR RandAX
-    CMP #25                     ; 25% to recover
-    BCS :+
-      LDA #<~AIL_STUN
-      JSR ApplyEnemyAilmentMask     ; remove STUN ailment mask
-      LDA #ALTBTLMSG_CURED_2        ; display "Cured!" message and end their turn
+    LDY #en_ailments                ; Ultimate: the turn only says so; RoundAilments decides at the end of the round
+    LDA (@enram), Y
+    AND #AIL_SLEEP
+    BNE :+
+      LDA #ALTBTLMSG_PARALYZED_B
       BNE @PrintAndEnd
-  : LDA #ALTBTLMSG_PARALYZED_B
-    BNE @PrintAndEnd
-    
-  @Asleep:                  ; If the enemy is asleep
-    LDY #en_romptr              ; wakes up if the maximum HP is above random[0,80]
-    LDA (@enram), Y
-    STA $9C
-    INY
-    LDA (@enram), Y
-    STA $9D
-    LDA #0
-    LDX #$50
-    JSR RandAX
-    LDY #ENROMSTAT_HPMAX
-    CMP ($9C), Y
-    INY
-    LDA #0
-    SBC ($9C), Y
-    BCS :+                      ; if not, keep sleeping
-      LDA #<~AIL_SLEEP               ;  MathBuf_Sub *CAPS THE DIFFERENCE AT ZERO* so it will NEVER result in a negative number.
-      JSR ApplyEnemyAilmentMask     ;  This is so broken.
-      LDA #ALTBTLMSG_WOKEUP
-      BNE @PrintAndEnd              ; Regardless, the end result is that an enemy will ALWAYS immediately wake up when asleep.
-      
   : LDA #ALTBTLMSG_SLEEPING
-    
+
   @PrintAndEnd:
     JMP ShowAltBattleMessage_ClearAllBoxes
 
@@ -7773,6 +7792,7 @@ BtlMag_ApplyAilments:
     LDA btlmag_effectivity
     ORA btlmag_defender_ailments
     STA btlmag_defender_ailments
+    FARJSR U_NewAilment                 ; Ultimate: (no roll to end it in this round)
     JMP BtlMag_MarkSpellConnected
 BtlMag_Miss:
     RTS

@@ -10,6 +10,7 @@
 .include "text.inc"
 
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
+.export U_NewAilment, U_RoundAil
 .export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
 .export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
@@ -46,6 +47,59 @@ u_mark:     .byte $46,$46,$31,3                     ; "FF1", format 3
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Dice and arithmetic
+
+;;  Sleep and paralysis end as in Dawn of Souls (0x71A3C, called once at the end of every round, for
+;;  the party and the monsters alike): asleep: awake if the maximum HP is above a number of 0-80;
+;;  paralysed: 1 in 4.  A fighter who got an ailment in this round (by a hit or a spell: 0x716EC
+;;  sets byte 52 of the fighter) is left out once.
+
+;;  U_NewAilment: btl_defender has just got an ailment
+U_NewAilment:
+    LDA btl_defender
+    BMI :+
+      CLC
+      ADC #4
+      BNE :++
+  : AND #$03
+  : TAX
+    LDA #1
+    STA u_newail, X
+    RTS
+
+;;  U_RoundAil: fighter X (0-12) at the end of the round; u_t = its ailments, u_t+1 = its maximum HP.
+;;  A = the ailment that ends (AIL_SLEEP or AIL_STUN), or 0
+U_RoundAil:
+    LDA u_newail, X
+    BEQ :+
+      LDA #0
+      STA u_newail, X
+      RTS
+  : LDA u_t
+    AND #AIL_SLEEP
+    BEQ @Stun
+      LDA #81
+      LDX #0
+      JSR Roll
+      CMP u_t+1
+      LDA #0
+      SBC u_t+2
+      BCS @No                   ; (the number is not below the maximum HP)
+      LDA #AIL_SLEEP
+      RTS
+  @Stun:
+    LDA u_t
+    AND #AIL_STUN
+    BEQ @No
+      LDA #100
+      LDX #0
+      JSR Roll
+      CMP #25
+      BCS @No
+      LDA #AIL_STUN
+      RTS
+  @No:
+    LDA #0
+    RTS
 
 ;;  Roll: a number between 0 and XA-1 in XA (0 if XA is 0). Y is used up.
 ;;  Every random number of the new rules comes from here.
