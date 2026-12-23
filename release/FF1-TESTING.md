@@ -36,6 +36,7 @@ screenshot and the save file (`.sav`) are enough.
 | Chests: every chest of every map opened from each side: looks open, only it changes, still open after the menu; on foot in Cornelia with save and load; closed if one carries 99 | all chests |
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 24 parties: no crash, no lost gear |
+| The whole game, played by a script: New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | 10,750 steps, 239 battles, 60 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
 | The same in the menus: the faerie's text, SELECT during a question, the last piece sold, Config after the bestiary, the title screen | 19 checks |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
