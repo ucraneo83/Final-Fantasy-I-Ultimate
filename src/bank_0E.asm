@@ -6530,6 +6530,7 @@ EnterMagicMenu:
 
     LDA #$07
     JSR DrawMainItemBox            ; draw the title box
+    DEC dest_y                     ; Ultimate: one line inside, the text goes on it
     LDA #$29
     JSR DrawCharMenuString         ; and draw the "MAGIC" title text
     JSR TurnMenuScreenOn_ClearOAM  ; clear OAM and turn the screen on
@@ -7002,6 +7003,7 @@ ResumeItemMenu:
   : PHP                    ; C will be set if there was no inventory -- push it to stack for use later
     LDA #$0A
     JSR DrawMainItemBox
+    DEC dest_y             ; (one line inside, the text goes on it)
     LDA #$38               ; "SELECT: Key Items"
     CLC
     ADC il_mode
@@ -8645,6 +8647,7 @@ DrawItemTitleBox:
     PHA                   ; push menu string ID to back it up
     LDA #$07              ; draw mainitem box ID 7 (the "ITEM" title box)
     JSR DrawMainItemBox
+    DEC dest_y            ; Ultimate: one line inside, the text goes on it
     PLA                   ; pull menu string ID
     JMP DrawMenuString    ;  and draw it and return
 
@@ -8971,7 +8974,7 @@ lut_MainItemBoxes:
     .BYTE   $15,$0F,$0A,$0E    ; main menu - Character 3's stat box
     .BYTE   $01,$0A,$0A,$03    ; main menu - GP box (Ultimate: one line inside, the option box needs the room)
     .BYTE   $02,$0D,$08,$10    ; main menu - option box (containing further menu options)
-    .BYTE   $01,$01,$08,$04    ; item menu - "ITEM" title box
+    .BYTE   $01,$02,$08,$03    ; item menu - "ITEM" title box (Ultimate: one line inside, this one and the last)
     .BYTE   $01,$16,$1E,$07    ; item menu - Description box at the bottom
     .BYTE   $01,$03,$1E,$13    ; item menu - the main box containing item list (but isn't used for
-    .BYTE   $0C,$01,$13,$04    ; Ultimate: item menu - what SELECT does
+    .BYTE   $0C,$02,$13,$03    ; Ultimate: item menu - what SELECT does
