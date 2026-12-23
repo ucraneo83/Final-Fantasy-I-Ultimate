@@ -98,6 +98,41 @@ def shopboxes():
     check(kinds == set(range(8)), "all kinds of shops: %s" % sorted(kinds))
 
 
+def titles():
+    """Items, SELECT, the name and MP over the spells and Config: in the middle of their boxes"""
+    def look(g, when, *boxes):
+        for name, x, w in boxes:
+            col = [g.nt[32 * y + x] for y in range(5)]
+            rows = [y for y in range(5) if col[y] == 0xFA and set(g.nt[32 * y + x + 1:32 * y + x + w - 1]) - {0xFF}]
+            check(col[2:] == [0xF7, 0xFA, 0xFC] and not any(col[:2]) and rows == [3], "%s: %s box, borders %s, text on row %s" % (when, name, ["%02X" % c for c in col], rows))
+        check(g.badvram[0] == 0, when + ": no writes to the screen at a wrong time")
+    ITEM, MAGIC = (("Items", 1, 8), ("SELECT", 12, 19)), (("name", 1, 8), ("MP", 17, 14))
+    for bag in ("heal:20,tent:5", ""):
+        g = Game(level=40, classes="0,3,4,5", spells="all", items=bag)
+        for i in range(1, 0x12):
+            g.w(g.sym["items"] + i, 1)
+        tap(g, "start", 60, "a", 60)
+        look(g, "items", *ITEM)
+        tap(g, "select", 60)
+        look(g, "items, after SELECT", *ITEM)
+        if bag:
+            tap(g, "select", 60, "a", 60, "b", 60)
+            look(g, "items, after 'on whom'", *ITEM)
+        tap(g, "b", 60)
+        tap(g, "down", "a", 10, "a", 60)                # who has no spells
+        look(g, "magic, Warrior", *MAGIC)
+        tap(g, "b", 60)
+    for who in (1, 2, 3):
+        g = Game(level=40, classes="0,3,4,5", spells="all")
+        tap(g, "start", 60, "down", "a", 10, *["right"] * (who & 1), *["down"] * (who >> 1), "a", 60)
+        look(g, "magic, character %d" % who, *MAGIC)
+        tap(g, "select", 60, "a", 60)
+        look(g, "magic, character %d, a spell forgotten" % who, *MAGIC)
+    g = Game(level=10)
+    tap(g, "start", 60, "up", "up", "a", 60)
+    look(g, "config", ("Config", 1, 10))
+
+
 def shops():
     r = random.Random(5)
     for shop in (1, 2, 5, 11, 15, 61, 62, 64):
@@ -320,7 +355,7 @@ def mainmenu():
         check(g.badvram[0] == 0, "main menu: no writes to the screen at a wrong time")
 
 
-for f in (config, mainmenu, order, shopboxes, shops, preview, best, cursor):
+for f in (config, mainmenu, order, shopboxes, titles, shops, preview, best, cursor):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

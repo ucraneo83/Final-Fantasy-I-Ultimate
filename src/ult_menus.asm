@@ -760,7 +760,7 @@ U_DrawMagicMenu:
     LDA submenu_targ
     JSR CharIndex
     STX eq_char
-    BOXAT 17, 1, 14, 4
+    BOXAT 17, 2, 14, 3          ; (one line inside, like the box of the name)
     LDX #MgMPEnd-MgMP-1
   : LDA MgMP, X
     CMP #$10
@@ -975,7 +975,7 @@ U_Config:
     STA menustall
     STA u_cur
     FARJSR ClearNT
-    BOXAT 1, 1, 10, 4
+    BOXAT 1, 2, 10, 3
     BOXAT 1, 5, 30, 11
     BOXAT 1, 16, 30, 6
     TEXTAT 2, 3, CfTitle
