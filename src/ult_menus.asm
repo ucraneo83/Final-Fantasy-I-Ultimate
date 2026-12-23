@@ -1422,84 +1422,54 @@ DrawDesc:                       ; at column X, row Y
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_ShopLook: once per frame while the cursor is in the list of a gear or magic shop.
 ;;  For a new item: sh_look (what each character could do with it; the sprites show it)
-;;  and the table in the box at the left, after sh_delay frames.
+;;  and the table for the box at the left. ShopFrame draws both in the same frame.  A message
+;;  that is in that box stays for sh_delay frames, or until the cursor moves.
 
-LOOKBUF = u_list                ; 10 lines of 8 letters, each with its end
-LOOKLINE = 9
 
 U_ShopLook:
     LDA cursor
     CMP sh_last
-    BNE @New
-    LDA sh_line
-    BNE @Draw
+    BEQ @Same
+      LDX sh_last
+      STA sh_last
+      LDY sh_delay
+      BEQ @Show
+      INX                       ; $FF: the list has just come; a message is at the left
+      BNE @Show                 ; (the cursor moved: it was read)
+      LDA #LOOK_WAIT
+      LDX #3
+  :   STA sh_look, X
+      DEX
+      BPL :-
+      RTS
+  @Same:
     LDA sh_delay
     BEQ @Exit
     DEC sh_delay
-    BNE @Exit
-      LDA #10
-      STA sh_line
+    BEQ @Show
   @Exit:
     RTS
-  @New:
-    STA sh_last
-    LDX #0
-    STX sh_line
-    TAX
+  @Show:
+    LDX cursor
     LDA item_box, X
     STA sh_item
     LDX #10*LOOKLINE-1
-    LDY #LOOKLINE
-  : LDA #$FF
-    CPY #LOOKLINE
-    BNE :+
-      LDY #0
-      TYA
+    LDA #$FF
   : STA LOOKBUF, X
-    INY
     DEX
-    BPL :--
+    BPL :-
     LDA shop_type
     CMP #2
     BCS :+
       JSR LookGear
       JMP :++
   : JSR LookMagic
-  : LDA sh_delay                ; the text waits until the cursor rests (or a message was read)
-    BNE @Exit
-      LDA #8
-      STA sh_delay
-      RTS
-  @Draw:
-    LDA text_ptr                ; (the loop of the shop needs it)
-    PHA
-    LDA text_ptr+1
-    PHA
-    LDA #10                     ; the next line, from the top on
-    SEC
-    SBC sh_line
-    PHA
-    CLC
-    ADC #5
-    TAY
-    PLA
-    STA u_t                     ; * LOOKLINE
-    ASL A
-    ASL A
-    ASL A
-    ADC u_t
-    ADC #<LOOKBUF
-    STA text_ptr
-    LDA #>LOOKBUF
-    ADC #0
-    STA text_ptr+1
-    DEC sh_line
-    LDX #1
-    JSR DrawAt
-    PLA
-    STA text_ptr+1
-    PLA
-    STA text_ptr
+  : LDA #0
+    STA sh_delay
+    LDA #$0F                    ; everybody begins with the arms up, for a whole step
+    STA framecounter
+    LDA #1
+    STA sh_line
     RTS
 
 LookGear:

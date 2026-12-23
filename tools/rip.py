@@ -51,6 +51,39 @@ FILES = [
 ] + [(f"bank_{b:02X}.dat", b * 0x4000, 0x4000)
      for b in (0, 2, 3, 4, 5, 6, 7, 8, 10)]
 
+# The open chest (new, the original has none): 16 x 16 dots, . black  # line  o wood.
+# The rows below are those of each set's own closed chest.
+LID = """
+...#############
+...#oooooooooo.#
+...#o.......oo.#
+...#oooo....oo.#
+...#oooooooooo.#
+...#############
+..#..........#o#
+.#..........#oo#
+############.oo#
+""".split()
+ROW9 = "#ooo###oooo#ooo#", "#oooooooooo#ooo#"       # with the lock; set 6 (Flying Fortress) has none
+CHEST, OPEN = (0x2A, 0x2B, 0x3A, 0x3B), 0x7A      # tiles of the closed one; $7A-$7D are free in every set
+
+
+def open_chests(bank):
+    """bank 03 (tiles of the 8 map sets) with an open chest in the sets 1-7"""
+    b = bytearray(bank)
+    for s in range(1, 8):
+        art = [[".#o".index(c) or 3 for c in r] for r in LID + [ROW9[s == 6]]]
+        for y in range(len(art), 16):           # (never colour 0: it is not hidden outside of the rooms)
+            two = [s * 0x800 + 16 * CHEST[2 * (y > 7) + k] + y % 8 for k in (0, 1)]
+            art.append([bank[p] >> 7 - x & 1 | (bank[p + 8] >> 7 - x & 1) << 1 for p in two for x in range(8)])
+        for k in range(4):
+            to = s * 0x800 + 16 * (OPEN + k)
+            for y in range(8):
+                row = art[y + 8 * (k > 1)][8 * (k & 1):][:8]
+                b[to + y] = sum((c & 1) << 7 - x for x, c in enumerate(row))
+                b[to + 8 + y] = sum((c >> 1) << 7 - x for x, c in enumerate(row))
+    return bytes(b)
+
 
 def main():
     raw = open(sys.argv[1], "rb").read()
@@ -60,7 +93,7 @@ def main():
     os.makedirs(sys.argv[2], exist_ok=True)
     for name, off, n in FILES:
         with open(os.path.join(sys.argv[2], name), "wb") as f:
-            f.write(prg[off:off + n])
+            f.write(open_chests(prg[off:off + n]) if name == "bank_03.dat" else prg[off:off + n])
 
 
 main()

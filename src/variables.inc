@@ -945,14 +945,17 @@ sh_look         = $034D     ; 4: LOOK_...
 sh_lookon       = $0351     ; 1 = show it
 sh_last         = $0352     ; the line it was made for
 sh_delay        = $0353     ; frames until the text of the shopkeeper gives way
-sh_line         = $0354     ; lines still to be drawn: one per frame, so that no button is missed
+sh_line         = $0354     ; 1: the table is ready, ShopFrame puts it on the screen together with the sprites
 il_mode         = $0355     ; item menu: 0 = the items, 1 = the key items
+LOOKBUF         = u_list    ; the table: 10 lines of 8 letters (and one place more)
+LOOKLINE        = 9
 LOOK_NO         = 0
 LOOK_UP         = 1
 LOOK_SAME       = 2
 LOOK_DOWN       = 3
 LOOK_WORN       = 4
 LOOK_LEARN      = 5
+LOOK_WAIT       = 6         ; (a message is being read: they just stand)
 
   ; kept while the game runs, and in the files
 cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
