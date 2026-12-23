@@ -131,6 +131,20 @@ def titles():
     g = Game(level=10)
     tap(g, "start", 60, "up", "up", "a", 60)
     look(g, "config", ("Config", 1, 10))
+    S0 = g.sym
+    for sav in (None, battery(g)):                      # the title screen, without and with a save
+        t = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), sav)
+        t.step(300), t.press("start"), t.step(100)
+        for name, x, w, y in (("Load Game", 11, 11, 11), ("New Game", 11, 11, 16), ("Battle Speed", 8, 16, 21)):
+            col = [t.nt[32 * (y + k) + x] for k in range(-1, 4)]
+            inner = [set(t.nt[32 * (y + k) + x + 1:32 * (y + k) + x + w - 1]) for k in range(3)]
+            check(col == [0, 0xF7, 0xFA, 0xFC, 0] and inner[0] == {0xF8} and inner[2] == {0xFD} and inner[1] - {0xFF}, "title, %s: borders %s, text on the line between" % (name, ["%02X" % c for c in col]))
+        n0 = bytes(t.nt[32 * 22 + 9:32 * 22 + 23])
+        for k in ("right", "right", "left", "right"):   # the number of the battle speed stays in its box
+            t.press(k), t.step(12)
+        col = [t.nt[32 * (21 + k) + 8] for k in range(-1, 4)]
+        n1 = bytes(t.nt[32 * 22 + 9:32 * 22 + 23])
+        check(col == [0, 0xF7, 0xFA, 0xFC, 0] and n1 != n0 and n1[:12] == n0[:12] and t.badvram[0] == 0, "title: the battle speed changes in its box")
 
 
 def insync():

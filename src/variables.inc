@@ -533,7 +533,7 @@ battle_defenderisplayer     = $0487 ; nonzero if player is defending, zero if en
 btl_attacker_ailments       = $0488
 btl_defender_ailments       = $0489 ; important for output!
 
-btl_rngstate = $6E70    ; State of RNG used for in-battle (and in the menus: not in the memory of the maps)
+btl_rngstate = $6E72    ; State of RNG used for in-battle (and in the menus: not in the memory of the maps)
 
 btltmp_divLo = $048B
 btltmp_divHi = $048C
@@ -884,7 +884,7 @@ u_dig           = $03AA     ; 3
 u_keep          = $03AD
 
 u_list          = $6E00     ; $60 item ids (menus and the battle lists)
-u_name          = $6E60     ; NAME_LEN+1: the name that ItemName got
+u_name          = $6E60     ; NAME_LEN+1 = 17: the name that ItemName got (its end is at $6E70)
 u_gains         = $06AC     ; 5: which stats went up (read by the level-up messages)
 
   ; dialogue box (shares the battle bytes above)
@@ -937,7 +937,7 @@ sh_char         = $034C
 
 ch_bonus        = ch_stats + $30        ; str, agi, int, vit that the gear adds (signed)
 ch_orighp       = ch_stats + $34        ; max HP and MP before the tonics of this battle,
-ch_origmp       = ch_stats + $36        ;  0 = no tonic
+ch_origmp       = ch_stats + $36        ;  0 = no tonic. MP: bit 7 of the high byte says so (0 MP is a real maximum)
 bt_ids          = unsram + $E7          ; 9: the monsters the battle started with
 
   ; shop: what the characters could do with the item at the cursor

@@ -402,6 +402,8 @@ U_FileScreen:
     STA fs_file
     LDX cur_file                ; the cursor at the file in use
     BEQ :+
+    CPX #4                      ; (battery memory that was never written can hold anything)
+    BCS :+
       DEX
       STX fs_file
   : FARJSR ClearNT

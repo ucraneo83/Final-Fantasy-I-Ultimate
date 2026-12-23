@@ -81,6 +81,11 @@ T.run(function()
     T.w(0x6016, 1)
     for i = 1, 24 do T.wait(150); shot("bridge") end
   else                                      -- Chaos, then the whole ending
+    for k = 1, 2 do                           -- three games are saved; they have to be there after THE END
+      for i = 0, 666 do T.w(0x6400 + 667 * k + i, T.r(0x6400 + i)) end
+    end
+    local function files() local t = {}; for a = 0x6400, 0x6BD0 do t[#t + 1] = T.r(a) end; return t end
+    local f0 = files()
     T.w(0x45, 0x88); T.wait(300)              -- from a map: only there the game goes on to the ending
     T.w(0x6A, 0x7B); T.w(0x44, 0x20)
     T.wait(480); shot("chaos")
@@ -89,5 +94,9 @@ T.run(function()
       if r % 10 == 0 then shot("fight") end
     end
     for i = 1, 48 do T.wait(260); shot("ending") end
+    for i = 1, 16 do T.wait(300); shot("theend") end
+    local f1, d = files(), 0
+    for i = 1, #f0 do if f0[i] ~= f1[i] then d = d + 1 end end
+    T.check(d == 0, "the three save files after THE END: %d bytes changed", d)
   end
 end)

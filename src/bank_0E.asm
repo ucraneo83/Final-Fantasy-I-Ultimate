@@ -3689,15 +3689,16 @@ EnterTitleScreen:
     STA cur_bank     ;  and ret bank (to return to) to this bank
     STA ret_bank     ;  see DrawComplexString for why this is needed
 
-    LDA #11          ; first box is at 11,10  with dims 11x4
-    STA box_x        ;  and contains "Continue" text
-    LDA #10
+    LDA #11          ; first box is at 11,11  with dims 11x3 (Ultimate: one line inside,
+    STA box_x        ;  the text in the middle)  and contains "Continue" text
+    LDA #11
     STA box_y
-    LDA #4
+    LDA #3
     STA box_ht
     LDA #11
     STA box_wd
       JSR DrawBox
+    DEC dest_y
     LDA #<lut_TitleText_Continue
     STA text_ptr
     LDA #>lut_TitleText_Continue
@@ -3706,22 +3707,24 @@ EnterTitleScreen:
     STA menustall    ; disable menu stalling (PPU is off)
      JSR DrawComplexString
 
-    LDA #15          ; next box is same X pos and same dims, but at Y=15
+    LDA #16          ; next box is same X pos and same dims, but at Y=16
     STA box_y        ;  and contains text "New Game"
       JSR DrawBox
+    DEC dest_y
     LDA #<lut_TitleText_NewGame
     STA text_ptr
     LDA #>lut_TitleText_NewGame
     STA text_ptr+1
       JSR DrawComplexString
 
-    LDA #20          ; last box is moved left and down a bit (8,20)
+    LDA #21          ; last box is moved left and down a bit (8,21)
     STA box_y        ;  and is a little fatter (wd=16)
     LDA #8           ; this box contains "Respond Rate"
     STA box_x
     LDA #16
     STA box_wd
       JSR DrawBox
+    DEC dest_y
     LDA #<lut_TitleText_RespondRate
     STA text_ptr
     LDA #>lut_TitleText_RespondRate
@@ -4333,6 +4336,7 @@ EnterShop_Equip:
   @SellPage:
     JSR ShopSellPage                ; the weapons or armor of the bag, 5 at a time
     BCC @ItemsForSale
+  @Nothing:
       LDA #$1E
       JSR DrawShopDialogueBox       ; "you have nothing to sell" dialogue
       JMP EquipShop_Loop
@@ -4358,7 +4362,14 @@ EnterShop_Equip:
 
   @Selected:
     JSR ShopAmount                  ; how many (Ultimate)
-    JMP @SellPage                   ; and show what is left
+    JSR ShopSellPage                ; and show what is left
+    BCC @ItemsForSale
+      LDA #0                        ; the last one was sold: no list, and nobody looks at it any more
+      STA sh_lookon
+      LDA #$02
+      JSR LoadShopBoxDims
+      JSR EraseBox
+      JMP @Nothing
 
 ;;  the line of the list at the cursor: ask how many, buy or sell (u_idx = 1) them.
 ;;  A = 0 done, 1 no, 2 not enough gil, 3 no room
@@ -6588,6 +6599,8 @@ EnterMagicMenu:
 MagicMenu_Loop:
     JSR ClearOAM              ; clear OAM
     JSR DrawMagicMenuCursor   ; draw the cursor
+    LDA #0                    ; (only a SELECT of this frame counts, none pressed during a question)
+    STA joy_select
     JSR MenuFrame             ; and do a frame
 
     LDA joy_a
@@ -7084,6 +7097,8 @@ ItemMenu_Loop:
   @Told:
     JSR ClearOAM            ; clear OAM
     JSR DrawItemMenuCursor  ; draw the cursor where it needs to be
+    LDA #0                  ; (only a SELECT of this frame counts, none pressed during a question)
+    STA joy_select
     JSR MenuFrame           ; do a frame
 
     LDA joy_a               ; see if A has been pressed
@@ -7196,6 +7211,7 @@ UseItem_Bottle:
     JSR ShowMapObject               ; mark the fairy object as visible
     LDA #$16                        ; Draw "Pop... a fiary pops out" etc description text
     JSR DrawItemDescBox_Fanfare     ;   with fanfare!
+    JSR MenuWaitForBtn_SFX          ; Ultimate: time to read it (the list below draws its own text there)
     JMP ResumeItemMenu              ; Then RESUME item menu (redraw the item list -- now that the bottle isn't there)
 
 ;;;;;;;;;;;;;;;;;;;;;

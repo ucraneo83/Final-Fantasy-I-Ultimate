@@ -366,10 +366,8 @@ EffVit:
     LDA ch_vit, X
     CLC
     ADC ch_bonus+3, X
-Eff:
-    BPL :+
-      LDA #0
-  : CMP #100
+Eff:                            ; (a bonus is never below 0: over 127 is much, not little)
+    CMP #100
     BCC :+
       LDA #99
   : CMP #0
@@ -1833,18 +1831,15 @@ U_DrawBattleList:
     BCC @MP
       LDA u_page
       CLC
-      ADC #$81
+      ADC #1
       LDY #1
-      STA ($88), Y
+      JSR @Num
       LDA #$7A
-      INY
       STA ($88), Y
+      INY
       TXA
-      ORA #$80
-      INY
-      STA ($88), Y
+      JSR @Num
       LDA #$FF
-      INY
       STA ($88), Y
       LDY #0
       STA ($88), Y
@@ -1877,6 +1872,27 @@ U_DrawBattleList:
     JMP ShowBox
 
   @MPText: .byte $FF,$96,$99,$FF,$FF,$FF,$FF,$FF
+
+  @Num:                         ; number A (1-99) at Y, with one or two digits.  X kept
+    STX u_t
+    LDX #$80
+  : CMP #10
+    BCC :+
+    SBC #10
+    INX
+    BNE :-
+  : PHA
+    CPX #$80
+    BEQ :+
+      TXA
+      STA ($88), Y
+      INY
+  : PLA
+    ORA #$80
+    STA ($88), Y
+    INY
+    LDX u_t
+    RTS
 
   @Item:                        ; item A
     STA u_itemid
