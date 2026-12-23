@@ -155,6 +155,29 @@ def order():
     nes = [x & 3 if x & 0x80 else x + 4 for x in nes]
     same("order", (sorted(nes), [x for x in nes if x < 4 + n]), (list(range(13)), q), (agi, ids))
 
+# ---- the end of a round: who wakes up, who can move again (0x71A3C; our U_RoundAil)
+for a in (0x0806E630, 0x0806DC60, 0x0806ED50):
+    T.gba_hook(G, a, 0)                            # its sound and drawing
+
+def wake():
+    clear()
+    dice(20)
+    units = []
+    for i in range(13):
+        ail = random.choice((0, 0, 0x20, 0x20, 0x20, 0x10, 0x10, 0x30, 0x04, 0x24, 0x14, 0x48, 0x60))
+        mhp = random.choice((1, random.randrange(1, 81), random.randrange(1, 81), 80, 81, 82, random.randrange(81, 1000), 20000))
+        new = random.random() < .3
+        units.append((ail, mhp, new))
+        pk(UNIT(i), "H", ail), pk(UNIT(i) + 8, "HH", mhp, mhp), pk(UNIT(i) + 52, "B", new)
+    gba(0x71A3C, BASE)
+    q = [(gt(UNIT(i), "H")[0], gt(UNIT(i) + 52, "B")[0]) for i in range(13)]
+    nes = []
+    for i, (ail, mhp, new) in enumerate(units):
+        g.w(S["u_newail"] + i, new), g.w(S["u_t"], ail), g.w16(S["u_t"] + 1, mhp)
+        g.call("U_RoundAil", x=i)
+        nes.append((ail & ~g.a & 0xFFFF, g.r(S["u_newail"] + i)))
+    same("end of the round (ailments, flag)", nes, q, units)
+
 # ---- physical attacks
 def physical():
     clear()
@@ -285,6 +308,7 @@ section("attack, accuracy, defense, evade", derived, N)
 section("level up", level, N)
 section("physical attacks", physical, N)
 section("who acts first", order, N)
+section("sleep and paralysis at the end of a round", wake, N)
 section("damage spells", lambda: spell(fx=(1, 2)), N)
 section("cures", lambda: spell(fx=(6, 7)), N)
 section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)

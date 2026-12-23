@@ -6,6 +6,8 @@ buffs    changing gear in battle lost spells of +128 and more, and the hits of h
 pages    battle lists of ten pages and more; drops with 99 in the bag; the bestiary's last page
 files    battery memory that was never written; the picture of THE END was drawn over files 2 and 3
 doors    a door closes where it is: after a menu on it, and after loading a game saved on it
+sleep    sleep and paralysis end as in Dawn of Souls: a roll for everybody at the end of the round, none in the
+         round in which the ailment was inflicted (the rule itself against the GBA code: test/gba_compare.py)
 """
 from common import *
 from walk import *
@@ -30,10 +32,13 @@ def battle(formation=0x0A, **k):
         g.w16(CH(c) + 0xA, 500), g.w16(CH(c) + 0xC, 600), g.w16(MP(c), 300), g.w16(MP(c) + 2, 400)
     g.battle(formation)
 
-    def menu(c, n=3000):
+    def menu(c, n=3000, seen=None):
         for i in range(n):
             g.step(1)
-            if any(h[0] == trap for h in g.hits()) and g.r(S["btlcmd_curchar"]) == c:
+            hs = g.hits()
+            if seen is not None:
+                seen += hs
+            if any(h[0] == trap for h in hs) and g.r(S["btlcmd_curchar"]) == c:
                 g.step(20)
                 return True
             if i % 10 == 0:
@@ -257,7 +262,80 @@ def doors():
               "%s: the door is drawn closed where it is (%s)" % (how, tiles(x, y).hex()))
 
 
-for f in (dice, tonic, buffs, pages, files, doors):
+def sleep():
+    EN = lambda g, k, f: S["btl_enemystats"] + 20 * k + S[f]
+    there = lambda g: [k for k in range(9) if g.r(S["btl_enemyIDs"] + k) != 0xFF]
+    asleep = lambda g, bit=0x20: [k for k in there(g) if g.r(EN(g, k, "en_ailments")) & bit]
+    maxhp = lambda g, k: g.rom(0x0C, g.r16(EN(g, k, "en_romptr")) + 4) | g.rom(0x0C, g.r16(EN(g, k, "en_romptr")) + 5) << 8
+
+    def fight(g, skip=(), seen=None):
+        """at the commands of the first one: everybody chooses Fight; True at the commands of the next round"""
+        who = [c for c in range(4) if c not in skip]
+        for i, c in enumerate(who):
+            if i and not g.menu(c, 2500):
+                return False
+            tap(g, "a", 30, "a", 20)
+        return g.menu(who[0], 8000, seen)
+
+    # a real Sleep spell (the dice make it hit): asleep at once, no roll in that round, a roll at the end of the next
+    g = battle(formation=0x1E, classes="0,3,4,5")
+    check(g.menu(0), "battle: the commands")
+    for c in range(3):
+        tap(g, "a", 30, "a", 20)
+        g.menu(c + 1)
+    acts = g.trap("Enemy_DoAi")
+    g.dice([0] * 400)
+    tap(g, "down", "a", 40, "down", "a", 40)            # the Black Mage: Magic, Sleep (on all of them)
+    check(g.r(S["btl_charcmdbuf"] + 13) == 5 and g.menu(0, 8000), "Sleep cast, round 1 fought")
+    g.dice(None)
+    s1 = asleep(g)
+    check(s1 and all(maxhp(g, k) > 80 for k in s1) and not any(g.r(S["u_newail"] + k) for k in range(13)),
+          "the %d monsters (max HP %s) are asleep after the round of the spell: no roll for them at its end" % (len(s1), [maxhp(g, k) for k in s1]))
+    seen = []
+    check(fight(g, seen=seen), "round 2 fought")
+    moved = sum(1 for h in seen if h[0] == acts)
+    check(moved == len(there(g)) - len(s1), "in round 2 the sleepers did nothing (%d of %d monsters acted)" % (moved, len(there(g))))
+    check(s1 and not asleep(g), "at its end they woke up (more than 80 HP at most: always)")
+    seen = []
+    check(fight(g, seen=seen) and sum(1 for h in seen if h[0] == acts) == len(there(g)), "and in round 3 they act again")
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+    # the chance: goblins (8 HP at most) seldom wake; paralysis ends 1 time in 4
+    for bit, name, lo, hi in ((0x20, "asleep with 8 HP at most", .02, .25), (0x10, "paralysed", .10, .42)):
+        base = battle(formation=0x00, classes="0,0,0,0")
+        base.menu(0)
+        n = woke = 0
+        for seed in range(14):
+            g = base.clone()
+            g.menu = base.menu.__func__.__get__(g) if hasattr(base.menu, "__func__") else None
+            g.w(S["btl_rngstate"], 17 * seed & 255)
+            ks = [k for k in range(9) if g.r(S["btl_enemyIDs"] + k) != 0xFF]
+            for k in ks:
+                g.w(EN(g, k, "en_ailments"), bit)
+            for c in range(4):
+                tap(g, "a", 30, "a", 20)
+                for i in range(2500):                   # the next commands
+                    g.step()
+                    if i % 10 == 0:
+                        for k in range(9):
+                            g.w16(EN(g, k, "en_hp"), 9000)
+                    if g.r(S["btlcmd_curchar"]) == (c + 1) % 4 and i > 40 and g.r(S["btl_combatboxcount"]) == 0 and c < 3:
+                        break
+                    if c == 3 and i > 600 and g.r(S["btlcmd_curchar"]) == 0 and g.r(S["btl_combatboxcount"]) == 0 and i % 50 == 0 and all(g.r(S["u_newail"] + j) == 0 for j in range(13)):
+                        if i > 1500:
+                            break
+            n += len(ks)
+            woke += sum(1 for k in ks if not g.r(EN(g, k, "en_ailments")) & bit)
+        check(n >= 40 and lo <= woke / n <= hi, "%s: %d of %d recover at the end of a round" % (name, woke, n))
+    # the party: Sleeping at the turn, awake after the round's end (500 HP at most)
+    g = battle(formation=0x0A, classes="0,3,4,5")
+    g.menu(0)
+    g.w(CH(1) + 1, 0x20), g.w(S["btl_chstats"] + 0x12 + S["btlch_ailments"], 0x20), g.w(S["u_newail"] + 1, 1)
+    check(fight(g, skip=(1,)) and g.r(CH(1) + 1) & 0x20 and not g.r(S["u_newail"] + 1), "a character put to sleep stays asleep in that round")
+    check(fight(g, skip=(1,)) and not g.r(CH(1) + 1) & 0x20 and not g.r(S["btl_chstats"] + 0x12 + S["btlch_ailments"]) & 0x20, "and wakes up at the end of the next one")
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+
+
+for f in (dice, tonic, buffs, pages, files, doors, sleep):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 15 (2026-12-22), `ff1-ult.nes` CRC32 `9405526F`. When something looks wrong, a
+Build 16 (2026-12-22), `ff1-ult.nes` CRC32 `2153B240`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -37,11 +37,19 @@ screenshot and the save file (`.sav`) are enough.
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 24 parties: no crash, no lost gear |
 | The whole game, played by a script: New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | 10,750 steps, 239 battles, 60 checks |
+| Sleep and paralysis at the end of a round, against the real GBA routine on the same dice | 500 rounds of 13 fighters, 0 different |
+| The same in battles: a real Sleep spell, who acts in the next rounds, the chances, a character asleep | 13 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
 | The same in the menus: the faerie's text, SELECT during a question, the last piece sold, Config after the bestiary, the title screen | 19 checks |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Changed in build 16
+**Sleep and paralysis** now end as in Dawn of Souls. Everybody who is asleep or paralysed gets one roll at
+the end of each round (not at the own turn), and none in the round in which it began. A monster with more
+than 80 HP always wakes up at the end of the round after the spell, so Sleep costs it that whole round; one
+with 80 HP or less may sleep on. Paralysis ends 1 time in 4. The same goes for your characters.
 
 ## Fixed in build 15 (found by an audit of the code; none of it was reported by a player)
 1. **THE END erased save files 2 and 3.** If you finished the game with builds 5 to 14, look at those

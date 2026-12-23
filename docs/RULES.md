@@ -109,13 +109,23 @@ TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resist
 away; HEL2 has its strength; whole-party spells of enemies include their caster; weapons
 use their element and kind; enemies attack with their own element, not their weakness;
 HARM does nothing to the party; attacks and spells at a defeated enemy go to a random
-living one, as on the GBA; a sleeping enemy wakes with a chance of its maximum HP in 81 each turn (the NES
-rule for the party; the original woke every enemy at once), so only those with 80 HP or less can stay
-asleep; a confused enemy ends its turn properly (the battle could
+living one, as on the GBA; sleep and paralysis end as on the GBA (see below; the original woke every enemy
+at once); a confused enemy ends its turn properly (the battle could
 hang); running uses the level; Black Belt defense; party order after battles; CUR4 for
 the dead and stoned; the House restores MP before saving; the colours of the third group
 in mixed formations; the FOG of an enemy adds up; a door closes where it stands (the original drew it
 where the last door was opened: wrong after a menu or a battle on the door).
+
+## Sleep and paralysis (build 16)
+As Dawn of Souls (0x71A3C, called once at the end of every round, for the party and the monsters alike;
+`U_RoundAil`, compared with the GBA routine on the same dice in `test/gba_compare.py`):
+- asleep: awake if the maximum HP is above a number of 0-80. So only those with 80 HP or less can go on
+  sleeping, and even 1 HP wakes up 1 time in 81;
+- paralysed: free again 1 time in 4;
+- not in the round in which the fighter got an ailment by a hit or a spell (0x716EC sets a mark; `u_newail`).
+At the turn of somebody asleep or paralysed there is only the message; nothing is rolled there. So Sleep
+costs a monster the rest of the round it is cast in and the whole next round. Before build 16 the roll was
+at the fighter's own turn (as on the NES), which cost one turn only.
 
 ## Found by the audit of build 14 (four reviewers of the code, `test/t_audit.py`)
 - The picture of THE END was drawn in memory at $6800: since build 5 that is save file 2 and 3. Now $7000.
