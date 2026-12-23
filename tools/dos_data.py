@@ -11,7 +11,7 @@ import struct
 import sys
 
 NES_SHA1 = "e8f34d93576048528be4cb736f292edb431083e0"
-GBA_SHA1 = "6472695d"
+GBA_SHA1 = "6472695d69661490f78245e2982e1e676c080be7"
 
 # Dawn of Souls tables (offsets in the ROM)
 G_EXP = 0x1BE3B4       # u32 per level: EXP that ends level L (L = 1-98)

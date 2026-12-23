@@ -228,6 +228,10 @@ U_Bestiary:
       TAX
       CMP #BEASTS
       BCC @Set
+      LDX #BEASTS-1             ; (the last page is short: from the page before one gets to its end)
+      LDA bs_cur
+      CMP #(BEASTS-1) & $F0
+      BCC @Set
       LDX #0
       BEQ @Set
   @Left:

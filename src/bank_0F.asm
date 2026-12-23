@@ -3397,7 +3397,7 @@ SMMove_CloseRoom:
     BPL SMMove_OK     ; if we're not, just move normally
     EOR #$84          ; otherwise, clear the inroom flag, and set the 'exiting' flag
     STA inroom        ; record that so the room will be exited
-    JSR PlayDoorSFX   ; play the door sound effect
+    JSR CloseRoomDoor ; play the door sound effect (Ultimate: and say where the door is)
 
     ; no JMP or RTS -- code continues on to SMMove_OK
     ;  note the game doesn't set doorppuaddr here even though closing the door
@@ -6547,6 +6547,7 @@ PalCyc_Step:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
+    .res 6, $EA          ; Ultimate: (never run) keeps the two timed loops below inside one page
 DoAltarEffect:
     LDA sm_scroll_x      ; get the X scroll for the map
     ASL A                ; multiply it by 16 to get the value need to be written to $2005
@@ -6594,14 +6595,14 @@ DoAltarEffect:
       JSR WaitAltarScanline
       DEX
       BNE @LinesDelay
-          PAGECHECK @LinesDelay
+          CRITPAGECHECK @LinesDelay
 
     LDX tmp+1              ; then illuminate 'tmp+1' scanlines
     @LinesIllum:
       JSR DoAltarScanline
       DEX
       BNE @LinesIllum
-          PAGECHECK @LinesIllum
+          CRITPAGECHECK @LinesIllum     ; (Ultimate: it did cross, and the beam was slanted: now an error)
 
     LDA tmp+2              ; check the phase to see if the beam is expanding/retracting
     BNE @RetractBeam       ; if retracting, jump ahead
@@ -6980,6 +6981,30 @@ OpenTreasureChest:
   @Gold:
     JSR AddGPToParty         ; (tmp has the amount)
     JMP @Normal
+
+CloseRoomDoor:               ; Ultimate: the door that closes is the tile the party stands on.  (The original
+    LDA scroll_y             ;  kept the address of the door opened last: wrong after a menu or a battle on the
+    CLC                      ;  door, with two doors, and after loading a game saved there: tiles were drawn
+    ADC #7                   ;  into the pattern table.)
+    CMP #15
+    BCC :+
+      SBC #15
+  : TAX
+    LDA sm_scroll_x
+    CLC
+    ADC #7
+    PHA
+    AND #$10
+    LSR A
+    LSR A
+    ORA lut_2xNTRowStartHi, X
+    STA doorppuaddr+1
+    PLA
+    AND #$0F
+    ASL A
+    ORA lut_2xNTRowStartLo, X
+    STA doorppuaddr
+    JMP PlayDoorSFX
 
 LoadSMTiles_Chests:          ; (here, and not there: the code of the screen wipe must not move)
     JSR LoadSMTilesetData

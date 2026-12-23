@@ -329,7 +329,69 @@ def order():
     check(pos[0] < pos[1] < pos[2] < pos[3], "agility 99, 60, 20, 1: average places %s" % [round(p / 300, 1) for p in pos])
 
 
-for f in (files, dungeon, inn, keyitems, forget, names, beasts, order):
+def stale():
+    """found by the audit of build 14: texts wiped, a SELECT that acts later, what stays on the screen"""
+    S = SY
+    # the faerie's text stays until a button
+    g = Game(level=10, items="heal:3")
+    g.w(S["item_bottle"], 1)
+    tap(g, "start", 60, "a", 60, "select", 60)
+    k = [g.r(S["u_list"] + i) for i in range(16)].index(S["item_bottle"] - S["items"])
+    tap(g, *["down"] * k, "a", 30)
+    box = lambda h: bytes(h.nt[32 * 23:32 * 28])
+    a = box(g)
+    g.wait(200)
+    check(g.r(S["item_bottle"]) == 0 and box(g) == a and set(a) - {0xFF, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xF7, 0xF8, 0xF9, 0}, "the faerie's text stays on the screen")
+    tap(g, "a", 90)
+    check(box(g) != a and S["item_bottle"] - S["items"] not in [g.r(S["u_list"] + i) for i in range(g.r(S["cursor_max"]))] and g.badvram[0] == 0, "and after a button the list is there without the bottle")
+    # SELECT pressed where it does nothing must not act later
+    g = Game(level=20, classes="0,3,4,5")
+    for i in range(0x41, 0xC7):
+        g.w(BAG + i, 2)
+    tap(g, "start", 60, "down", "down", "a", 10, "a", 100, "a", 60, "select", 30, "b", 90)
+    check(not any(g.r(CH(0) + 0x18 + k) for k in range(8)), "equip: SELECT in the list does not put on the best gear afterwards")
+    tap(g, "select", 120)
+    check(any(g.r(CH(0) + 0x18 + k) for k in range(8)), "equip: SELECT on the slots still does")
+    g = Game(level=40, classes="0,3,4,5", spells="all")
+    tap(g, "start", 60, "down", "a", 10, "right", "a", 80)
+    sp = lambda: bytes(g.r(S["ch_spells"] + 0x40 + k) for k in range(24))
+    s0 = sp()
+    tap(g, "select", 40, "select", 20, "b", 60)
+    check(g.r(S["descboxopen"]) == 0 and sp() == s0, "magic: SELECT during the question does not ask again")
+    tap(g, "a", 60)
+    check(sp() == s0, "magic: and A then forgets nothing")
+    g = Game(level=10, items="heal:3,lute:1")
+    mega = next(int(l[1:3], 16) for l in open(os.path.join(ROOT, "src/gba/names_plain.txt")) if l[0] == "I" and l[4:].strip() == "Megalixir")
+    g.w(BAG + mega, 2)
+    tap(g, "start", 60, "a", 60, "down")                # the Megalixir asks first
+    it = g.r(S["u_list"] + g.r(S["cursor"]))
+    tap(g, "a", 40)
+    asked = g.r(S["descboxopen"])
+    tap(g, "select", 20, "b", 60)
+    check(it == mega and asked and g.r(S["il_mode"]) == 0 and g.r(S["u_list"]) == 0x16 and g.r(S["items"] + it) == 2, "items: SELECT during a question does not change the list")
+    tap(g, "select", 60)
+    check(g.r(S["il_mode"]) == 1 and g.r(S["u_list"]) == 1, "items: SELECT in the list still does")
+    # the last piece sold: no list, no marks, "nothing to sell"
+    g = Game(level=20, classes="0,3,4,5", gold=100)
+    for i in range(0x41, 0xC7):
+        g.w(BAG + i, 0)
+    g.w(BAG + 0x41 + 4, 1)
+    g.shop(1), g.wait(150)
+    tap(g, "down", "a", 90, "a", 90, "a", 250)
+    area = bytes(b for y in range(17, 29) for b in g.nt[32 * y + 9:32 * y + 31])
+    marks = sum(1 for k in range(64) if g.oam[4 * k] < 0xEF and 0x80 <= g.oam[4 * k + 1] <= 0x83 and g.oam[4 * k + 3] >= 0xA8)
+    check(g.r24(0x601C) > 100 and g.r(BAG + 0x45) == 0 and not set(area) - {0, 0xFF} and g.r(S["sh_lookon"]) == 0 and marks == 0 and g.badvram[0] == 0,
+          "the last piece sold: the box is gone and nobody shows a mark (%d tiles left, %d marks)" % (len([b for b in area if b not in (0, 0xFF)]), marks))
+    # Config: back from the bestiary the cursor is on Bestiary
+    g = Game(level=10)
+    tap(g, "start", 60, "up", "up", "a", 70, "down", "down", "down", "a", 90, "b", 90)
+    f = g.r(S["cfg_flags"])
+    check(g.r(S["u_cur"]) == 3, "config: the cursor is on Bestiary again")
+    tap(g, "a", 90, "b", 90)
+    check(g.r(S["cfg_flags"]) == f and g.badvram[0] == 0, "config: A there opens the bestiary and changes nothing")
+
+
+for f in (files, dungeon, inn, keyitems, forget, names, beasts, order, stale):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

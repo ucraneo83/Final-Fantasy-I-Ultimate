@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 14 (2026-12-22), `ff1-ult.nes` CRC32 `B7B73DDA`. When something looks wrong, a
+Build 15 (2026-12-22), `ff1-ult.nes` CRC32 `9405526F`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -8,7 +8,7 @@ screenshot and the save file (`.sav`) are enough.
 |---|---|
 | Every dialogue, page by page, on the screen | 281 texts, 393 pages |
 | Who says what at each step of the story (people with several texts) | 42 cases |
-| Every name in full on every screen (battle, bag, equip, magic, shops) | 845 checks |
+| Every name in full on every screen (battle, bag, equip, magic, shops) | 1129 checks |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
 | Rules, chests, shops, saves, bug fixes | done |
@@ -35,8 +35,29 @@ screenshot and the save file (`.sav`) are enough.
 | Items, Magic and Config: titles in the middle of their boxes, also after SELECT, using an item and forgetting a spell | 41 checks |
 | Chests: every chest of every map opened from each side: looks open, only it changes, still open after the menu; on foot in Cornelia with save and load; closed if one carries 99 | all chests |
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
-| Random buttons in battles and menus | 16 parties: no crash, no lost gear |
-| Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
+| Random buttons in battles and menus | 24 parties: no crash, no lost gear |
+| What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
+| The same in the menus: the faerie's text, SELECT during a question, the last piece sold, Config after the bestiary, the title screen | 19 checks |
+| Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
+| Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
+| An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Fixed in build 15 (found by an audit of the code; none of it was reported by a player)
+1. **THE END erased save files 2 and 3.** If you finished the game with builds 5 to 14, look at those
+   files. File 1 was never touched.
+2. **The battle dice started again** each time a list with names was shown (items, magic, gear, shops,
+   bestiary): battles after a menu began with the same rolls.
+3. **Faerie Tonic** stayed for good on a character without MP. A save where a Warrior, Thief, Monk,
+   Knight or Ninja has kept 200 MP from one keeps them: tell me and I take them away.
+4. **Gear changed in battle** lost strong spells (two times Blink, Temper and Saber many times) and the
+   extra hits of a Speed Drink.
+5. **Golden Apple, Silver Apple, Soma Drop** were used up at 999.
+6. **A game saved on a door** and loaded: black tiles with dots after leaving the room.
+7. **The orb altars**: the beam was slanted.
+8. Small ones: the text of the Bottled Faerie vanished at once; SELECT pressed during a question acted
+   afterwards (best gear, forget a spell, key items); a box stayed after selling the last piece; the
+   cursor in Config after the bestiary; battle lists of ten pages and more; "Found" with 99 in the bag;
+   one line of the bestiary could not page to the end; the title screen's boxes.
 
 ## Please try (new in builds 9 and 10)
 1. **Your save**: does it go on? If it was made in an extra dungeon, you are in front of the cave, and

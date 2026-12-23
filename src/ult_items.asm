@@ -275,15 +275,25 @@ Raise:
     RTS
   @Stat: .byte 0, 3, 1, 2, 4    ; strength, stamina, agility, intellect, luck
   @HP:
+    LDA ch_maxhp, X             ; 999 already: it is not used up (C set)
+    CMP #<999
+    LDA ch_maxhp+1, X
+    SBC #>999
+    BCS :+
     LDA u_items+2, Y
     JSR AddMaxHP
     CLC
-    RTS
+  : RTS
   @MP:
+    LDA ch_maxmp16, X
+    CMP #<999
+    LDA ch_maxmp16+1, X
+    SBC #>999
+    BCS :+
     LDA u_items+2, Y
     JSR AddMaxMP
     CLC
-    RTS
+  : RTS
 
 ;;  Y, u_t+7 = place of item A in u_items.  X kept
 Record:
@@ -504,12 +514,12 @@ U_ItemFx:
     SEC
     RTS
   @MaxMP:
-    LDA ch_origmp, X
-    ORA ch_origmp+1, X
-    BNE :+
+    LDA ch_origmp+1, X
+    BMI :+
       LDA ch_maxmp16, X
       STA ch_origmp, X
       LDA ch_maxmp16+1, X
+      ORA #$80
       STA ch_origmp+1, X
   : LDA btlmag_effectivity
     JSR AddMaxMP
@@ -537,12 +547,12 @@ U_BattleEnd:
         LDA ch_maxhp+1, X
         STA ch_curhp+1, X
   @NoHP:
-    LDA ch_origmp, X
-    ORA ch_origmp+1, X
-    BEQ @NoMP
+    LDA ch_origmp+1, X
+    BPL @NoMP
       LDA ch_origmp, X
       STA ch_maxmp16, X
       LDA ch_origmp+1, X
+      AND #$7F
       STA ch_maxmp16+1, X
       LDA ch_curmp16, X
       CMP ch_maxmp16, X
@@ -610,11 +620,13 @@ U_Drops:
     CMP u_col
     BEQ :+
     BCS @Next
-  : LDX u_count
+  : LDA u_itemid
+    JSR U_BagAdd
+    BCS @Next                   ; 99 of it already: nothing is found
+    LDX u_count
     LDA u_itemid
     STA u_list, X
     INC u_count
-    JSR U_BagAdd
   @Next:
     LDA u_row
     CLC
@@ -672,26 +684,32 @@ U_EqGear:                       ; u_list = what can go to slot u_cur
 ;;  kept in u_stats (U_EqAfter puts it on the new numbers).  C set = no room in the bag
 U_EqPut:
     LDX EQ_CHAR
+    LDA #0
+    STA u_stats+6               ; a bit for each: the difference (9 bits) is not below 0
     LDY #btlch_dmg
     LDA (btl_ib_charstat_ptr), Y
     SEC
     SBC ch_dmg, X
     STA u_stats
+    ROL u_stats+6
     LDY #btlch_hitrate
     LDA (btl_ib_charstat_ptr), Y
     SEC
     SBC ch_hitrate, X
     STA u_stats+1
+    ROL u_stats+6
     LDY #btlch_absorb
     LDA (btl_ib_charstat_ptr), Y
     SEC
     SBC ch_absorb, X
     STA u_stats+2
+    ROL u_stats+6
     LDY #btlch_evade
     LDA (btl_ib_charstat_ptr), Y
     SEC
     SBC ch_evade, X
     STA u_stats+3
+    ROL u_stats+6
     LDY #btlch_elemresist
     LDA ch_resist, X
     EOR #$FF
@@ -703,6 +721,12 @@ U_EqPut:
     JMP PutOn
 
 U_EqAfter:
+    LDA u_stats+6               ; the four bits to the top: @Add takes one each time
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    STA u_stats+6
     LDY #btlch_dmg
     LDA u_stats
     JSR @Add
@@ -715,6 +739,21 @@ U_EqAfter:
     LDY #btlch_evade
     LDA u_stats+3
     JSR @Add
+    LDX EQ_CHAR                 ; the hits that the higher accuracy gave (as BtlMag_SavePlayerDefenderStats)
+    LDA ch_hitrate, X
+    JSR @By32
+    STA u_t
+    LDY #btlch_hitrate
+    LDA (btl_ib_charstat_ptr), Y
+    JSR @By32
+    SEC
+    SBC u_t
+    BCC :+                      ; (never fewer)
+      LDY #btlch_numhits
+      CLC
+      ADC (btl_ib_charstat_ptr), Y
+      STA (btl_ib_charstat_ptr), Y
+  :
     LDY #btlch_elemresist
     LDA (btl_ib_charstat_ptr), Y
     ORA u_stats+4
@@ -723,10 +762,16 @@ U_EqAfter:
     LDA u_stats+5
     STA (btl_ib_charstat_ptr), Y
     RTS
-  @Add:                         ; the byte at Y += A (signed), 0-255
-    STA u_t
-    CMP #$80
-    BCS @Less
+  @By32:
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    RTS
+  @Add:                         ; the byte at Y += A (with its sign in u_stats+6), 0-255
+    ASL u_stats+6
+    BCC @Less
       CLC
       ADC (btl_ib_charstat_ptr), Y
       BCC :+

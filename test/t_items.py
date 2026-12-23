@@ -53,9 +53,9 @@ def menu():
                 elif name == "Gold Needle" and ail == 2 or name in ("Antidote", "Remedy") and ail == 3:
                     use, w["ail"] = True, 0
                 elif ail in (0, 3) and name in ("Golden Apple", "Silver Apple"):
-                    use, w["mhp"] = True, min(999, mhp + (10 if name[0] == "G" else 5))
+                    use, w["mhp"] = mhp < 999, min(999, mhp + (10 if name[0] == "G" else 5))     # (not used up at 999)
                 elif ail in (0, 3) and name == "Soma Drop":
-                    use, w["mmp"] = True, min(999, mmp + 5)
+                    use, w["mmp"] = mmp < 999, min(999, mmp + 5)
                 elif ail in (0, 3) and name in STAT and a["st"][STAT[name]] < 99:
                     use, k = True, STAT[name]
                     d = b["st"][k] - a["st"][k]

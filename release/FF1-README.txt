@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 14, 2026-12-22
-ff1-ult.nes   CRC32 B7B73DDA   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 15, 2026-12-22
+ff1-ult.nes   CRC32 9405526F   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -88,6 +88,8 @@ NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
+  15 2026-12-22  9405526F  audit: THE END kept files 2 and 3; battle dice; tonics;
+                           gear in battle; doors; altars; menus (list in FF1-TESTING.md)
   14 2026-12-22  B7B73DDA  opened chests look open; shops: party and table in step
   13 2026-12-22  53AE0755  Items, Magic and Config: titles in the middle of their boxes
   12 2026-12-22  40043635  shops: name and gil in the middle of their boxes

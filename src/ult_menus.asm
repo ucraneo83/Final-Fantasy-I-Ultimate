@@ -289,6 +289,8 @@ U_EquipMenu:
     ASL A
     ADC #7*8
     STA eq_y
+    LDA #0                      ; (only a SELECT of this frame counts, none pressed in the list)
+    STA joy_select
     JSR EquipFrame
     LDX joy_b
     BEQ :+
@@ -971,9 +973,11 @@ CFG_LINES = 4
 
 U_Config:
     LDA #0
+    STA u_cur
+ConfigAgain:                    ; (back from the bestiary: the cursor stays on its line)
+    LDA #0
     STA $2001
     STA menustall
-    STA u_cur
     FARJSR ClearNT
     BOXAT 1, 2, 10, 3
     BOXAT 1, 5, 30, 11
@@ -1009,7 +1013,9 @@ U_Config:
       CPX #3
       BNE @AIsRight
         FARJSR U_Bestiary
-        JMP U_Config
+        LDA #3
+        STA u_cur
+        JMP ConfigAgain
   @AIsRight:
       LDX #0
       STX joy_a

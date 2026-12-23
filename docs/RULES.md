@@ -109,10 +109,28 @@ TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resist
 away; HEL2 has its strength; whole-party spells of enemies include their caster; weapons
 use their element and kind; enemies attack with their own element, not their weakness;
 HARM does nothing to the party; attacks and spells at a defeated enemy go to a random
-living one, as on the GBA; enemies stay asleep; a confused enemy ends its turn properly (the battle could
+living one, as on the GBA; a sleeping enemy wakes with a chance of its maximum HP in 81 each turn (the NES
+rule for the party; the original woke every enemy at once), so only those with 80 HP or less can stay
+asleep; a confused enemy ends its turn properly (the battle could
 hang); running uses the level; Black Belt defense; party order after battles; CUR4 for
 the dead and stoned; the House restores MP before saving; the colours of the third group
-in mixed formations; the FOG of an enemy adds up.
+in mixed formations; the FOG of an enemy adds up; a door closes where it stands (the original drew it
+where the last door was opened: wrong after a menu or a battle on the door).
+
+## Found by the audit of build 14 (four reviewers of the code, `test/t_audit.py`)
+- The picture of THE END was drawn in memory at $6800: since build 5 that is save file 2 and 3. Now $7000.
+- The 17th byte of the name buffer was the state of the battle dice: every item, spell or monster
+  name put them to 0. The dice are at $6E72 now.
+- Faerie Tonic: bit 7 of `ch_origmp+1` says that one was taken (0 MP is a real maximum). Golden and
+  Silver Apple and Soma Drop are not used up at 999.
+- Equip in battle: the difference to the numbers has 9 bits (spells of +128 and more were lost), and
+  the hits that higher accuracy gave are kept.
+- A game saved on a door tile and loaded: leaving the room wrote into the tile pictures.
+- The orb altars: a timed loop crossed a page (the beam was slanted); the build stops if it does again.
+- Battle lists with ten pages and more; a drop with 99 in the bag is not announced; the bestiary's
+  last page; battery memory that was never written; a text that was wiped at once (Bottled Faerie);
+  SELECT pressed during a question acted afterwards; what stayed on the screen after selling the last
+  piece; the cursor in Config after the bestiary; the boxes of the title screen.
 
 ## Saves
 Three files. Save in the main menu asks for one, and asks again before replacing another game.

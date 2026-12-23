@@ -473,7 +473,7 @@ DrawFancyTheEndGraphic:
     ADC #$00
     STA @fillppu+1
     CLC
-    ADC #$60
+    ADC #>theend_drawbuf - $08  ; (Ultimate: the buffer is not at $6800 any more: the save files are there)
     STA @fillram+1
     
     ; Get the mask for this pixel
@@ -651,7 +651,7 @@ TheEnd_SetPixel:
     ADC #$00
     STA @ppuaddr+1
     CLC
-    ADC #$60
+    ADC #>theend_drawbuf - $08
     STA @bufaddr+1
     
     ; Then get the mask to the appropriate pixel
