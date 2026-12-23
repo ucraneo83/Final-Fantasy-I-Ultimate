@@ -7,7 +7,7 @@
 .include "text.inc"
 
 .export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
-.export U_BeastDrop
+.export U_BeastDrop, U_OpenChests
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
@@ -61,6 +61,38 @@ U_Chest:
   : LDA #$FF
     RTS
   @Text: .byte " gil", 0
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_OpenChests: the chests of this tileset that were opened look open.  Each chest is
+;;  a tile of its own, so its four pictures in tsa_* are changed ($7A-$7D, tools/rip.py)
+
+U_OpenChests:
+    LDX #0
+  @Tile:
+    LDA tileset_prop, X
+    AND #TP_SPEC_MASK
+    CMP #TP_SPEC_TREASURE
+    BNE @Next
+    LDY tileset_prop+1, X       ; the number of the chest
+    LDA game_flags, Y
+    AND #GMFLG_TCOPEN
+    BEQ @Next
+      TXA
+      LSR A
+      TAY
+      LDA #CHR_OPENCHEST
+      STA tsa_ul, Y
+      LDA #CHR_OPENCHEST+1
+      STA tsa_ur, Y
+      LDA #CHR_OPENCHEST+2
+      STA tsa_dl, Y
+      LDA #CHR_OPENCHEST+3
+      STA tsa_dr, Y
+  @Next:
+    INX
+    INX
+    BNE @Tile
+    RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_UseItem: item A on character X, outside of battle.  C set = no effect

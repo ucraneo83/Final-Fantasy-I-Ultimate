@@ -21,7 +21,7 @@
 
 
 
-.import lut_SpellPrices, U_Chest
+.import lut_SpellPrices, U_Chest, U_OpenChests
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
@@ -3678,7 +3678,7 @@ PrepStandardMap:
     STA entering_shop
 
     JSR LoadSMCHR           ; load all the necessary CHR
-    JSR LoadSMTilesetData   ; load tileset and TSA data
+    JSR LoadSMTiles_Chests  ; load tileset and TSA data (Ultimate: the opened chests look open)
     JSR LoadMapPalettes     ; load palettes
     JSR DrawFullMap         ; draw the map onto the screen
 
@@ -6969,6 +6969,7 @@ OpenTreasureChest:
     LDA game_flags, X        ; mark this chest as open
     ORA #GMFLG_TCOPEN
     STA game_flags, X
+    JSR ShowOpenChest        ; Ultimate
     LDA #DLGID_TCGET         ; "In this chest you found..."
     RTS
 
@@ -6979,6 +6980,59 @@ OpenTreasureChest:
   @Gold:
     JSR AddGPToParty         ; (tmp has the amount)
     JMP @Normal
+
+LoadSMTiles_Chests:          ; (here, and not there: the code of the screen wipe must not move)
+    JSR LoadSMTilesetData
+    FARJSR U_OpenChests
+    RTS
+
+ShowOpenChest:               ; Ultimate: the chest in front of the party is drawn open, in a frame of its own
+    FARJSR U_OpenChests      ; (its picture, for when the map is drawn)
+    LDA facing
+    JSR GetSMTargetCoords    ; tmp+4 = column on the map, Y = row on the screen
+    TYA
+    CLC
+    ADC scroll_y
+    CMP #15                  ; 15 rows on the nametable
+    BCC :+
+      SBC #15
+  : TAX
+    LDA tmp+4
+    AND #$10                 ; the nametable: $2000 or $2400
+    LSR A
+    LSR A
+    ORA lut_2xNTRowStartHi, X
+    STA tmp+1
+    LDA tmp+4
+    AND #$0F
+    ASL A
+    ORA lut_2xNTRowStartLo, X
+    STA tmp
+
+    JSR WaitForVBlank_L
+    LDA #>oam
+    STA $4014
+    LDX #CHR_OPENCHEST
+    LDA tmp
+    JSR @Row                 ; the upper half
+    LDA tmp
+    ORA #$20
+    JSR @Row                 ; the lower half
+    JSR SetSMScroll
+    LDA #$1E
+    STA $2001
+    JMP CallMusicPlay_NoSwap
+
+  @Row:                      ; tiles X and X+1 at tmp+1, A
+    LDY $2002
+    LDY tmp+1
+    STY $2006
+    STA $2006
+    STX $2007
+    INX
+    STX $2007
+    INX
+    RTS
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;

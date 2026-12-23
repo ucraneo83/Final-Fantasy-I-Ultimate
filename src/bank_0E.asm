@@ -4141,6 +4141,7 @@ EnterShop:
     LDA #0
     STA sh_lookon
     STA sh_delay
+    STA sh_line
     JSR DrawShop           ; draw the shop
 
     LDA shop_type              ; use the shop type to get the entry point for this shop
@@ -4826,14 +4827,47 @@ ShopFrame:
 
     LDA #>oam
     STA $4014                  ; do sprite DMA
+    LDA sh_line                ; Ultimate: and the table that belongs to them, all in this VBlank
+    BEQ :+
+      JSR ShopTable
 
-    LDA #BANK_THIS
+  : LDA #BANK_THIS
     STA cur_bank
     JSR CallMusicPlay          ; set the current bank, and call music play
 
     JMP _ShopFrame_CheckBtns   ; the jump ahead to check the buttons
 
     RTS                        ; useless RTS (impossible to reach)
+
+ShopTable:                     ; LOOKBUF: rows 5-14, columns 1-8 (about 1100 cycles)
+    LDX #0
+    STX sh_line
+    LDY #0
+    LDA $2002
+  @Row:
+    LDA @Hi, Y
+    STA $2006
+    LDA @Lo, Y
+    STA $2006
+    .repeat 8, I
+      LDA LOOKBUF+I, X
+      STA $2007
+    .endrepeat
+    TXA
+    CLC
+    ADC #LOOKLINE
+    TAX
+    INY
+    CPY #10
+    BNE @Row
+    LDA soft2000
+    STA $2000
+    LDA #0
+    STA $2005
+    STA $2005
+    RTS
+  @Hi: .byte $20,$20,$20, $21,$21,$21,$21,$21,$21,$21
+  @Lo: .byte $A1,$C1,$E1, $01,$21,$41,$61,$81,$A1,$C1
 
 ShopFrameNoCursor:
     JSR ClearOAM               ; do all the same things as above, in the same order
@@ -5593,7 +5627,7 @@ DrawShopPartySprites:
   : RTS
   @PosX:  .byte $B0, $D0, $B0, $D0
   @PosY:  .byte $38, $38, $58, $58
-  @Tiles: .byte 0, $80, $82, $81, $83, 0
+  @Tiles: .byte 0, $80, $82, $81, $83, 0, 0
 
   @AtCounter:
     LDA #$98

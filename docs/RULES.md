@@ -43,6 +43,11 @@ both on the same dice.
 ## Bag and equipment
 - Weapons and armor are in one bag for everybody, up to 99 of each: chests, shops and the
   smith put them there, shops buy from it. A chest with a 100th piece stays closed.
+- An opened chest looks open. The NES game has no picture for it: `tools/rip.py` draws one
+  (lid and inside; the front is the chest's own, wood or metal) in tiles $7A-$7D of the map
+  sets, which are free. Each chest is a tile of its own, so `U_OpenChests` changes its
+  four pictures in RAM when a map is loaded, and `ShowOpenChest` when one is opened.
+- Shops: the party and the table at the left change in the same frame (`ShopFrame`).
 - EQUIP in the main menu: five slots; damage, hit, defense and evade are shown before
   confirming. Left and right change the character. SELECT puts on the best gear of the bag:
   the weapon by attack, then accuracy; the rest by defense, then evasion.

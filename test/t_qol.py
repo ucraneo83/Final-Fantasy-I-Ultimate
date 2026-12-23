@@ -133,6 +133,58 @@ def titles():
     look(g, "config", ("Config", 1, 10))
 
 
+def insync():
+    """gear and magic shops: the characters and the table change in the same frame, and all march together"""
+    def looks(g):
+        o, P = bytes(g.oam), {}
+        for k in range(64):
+            y, t, a, x = o[4 * k:4 * k + 4]
+            if 0x30 <= y < 0x78 and x >= 0xA8:
+                P.setdefault((x >= 0xCC) + 2 * (y >= 0x55), []).append((t, y))
+        return [tuple(sorted(P.get(c, ()))) for c in range(4)]
+    text = lambda g: bytes(b for y in range(5, 15) for b in g.nt[32 * y + 1:32 * y + 9])
+
+    def watch(g, n, key=None):
+        """[(frame, characters that change, does the text change)]"""
+        out, l0, t0 = [], looks(g), text(g)
+        for f in range(n):
+            g.hold(key if key and f < 3 else "")
+            g.step()
+            l, t = looks(g), text(g)
+            if l != l0 or t != t0:
+                out.append((f, [c for c in range(4) if l[c] != l0[c]], t != t0))
+            l0, t0 = l, t
+        return out
+
+    def march(ev, what):
+        """after the change: the same ones each time, every 16 frames"""
+        ev = [e for e in ev if e[1]]
+        check(len({tuple(e[1]) for e in ev}) <= 1 and all(b[0] - a[0] == 16 for a, b in zip(ev, ev[1:])) and not any(e[2] for e in ev),
+              "%s: they march in step, %s" % (what, [(e[0], e[1]) for e in ev][:5]))
+        return len(ev)
+    moved = marched = 0
+    for shop in (1, 2, 5, 11, 15, 21, 24, 31, 34):
+        g = Game(level=12, classes="0,3,4,5", gold=60000)
+        g.shop(shop), g.wait(150)
+        if g.r(g.sym["shop_type"]) < 2:
+            tap(g, "a", 90)
+        for move in ("down", "down", "up", "down"):
+            ev = watch(g, 120, move)
+            first = [e for e in ev if e[0] < 12]
+            check(len(first) <= 1, "shop %d, %s: one change, %s" % (shop, move, first))
+            moved += len(first) and first[0][2] and first[0][1] != []
+            marched += march([e for e in ev if e[0] >= 12], "shop %d, %s" % (shop, move))
+        if g.r(g.sym["shop_type"]) < 2:                 # buy: a message, then both together
+            tap(g, "a", 90, "a")
+            g.till(lambda: g.r(g.sym["sh_delay"]) == 90, 600)
+            check(g.r(g.sym["sh_delay"]) == 90 and bytes(g.r(g.sym["sh_look"] + c) for c in range(4)) == b"\6\6\6\6", "shop %d: they stand while the message is read" % shop)
+            ev = watch(g, 200)
+            check(ev and 80 < ev[0][0] < 100 and ev[0][2] and not any(e[2] for e in ev[1:]), "shop %d, after buying: %s" % (shop, ev[:3]))
+            march(ev[1:], "shop %d, after buying" % shop)
+        check(g.badvram[0] == 0, "shop %d: no writes to the screen at a wrong time" % shop)
+    check(moved >= 8 and marched > 50, "%d changes, %d steps seen" % (moved, marched))
+
+
 def shops():
     r = random.Random(5)
     for shop in (1, 2, 5, 11, 15, 61, 62, 64):
@@ -355,7 +407,7 @@ def mainmenu():
         check(g.badvram[0] == 0, "main menu: no writes to the screen at a wrong time")
 
 
-for f in (config, mainmenu, order, shopboxes, titles, shops, preview, best, cursor):
+for f in (config, mainmenu, order, shopboxes, titles, insync, shops, preview, best, cursor):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

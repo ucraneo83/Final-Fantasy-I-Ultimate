@@ -27,7 +27,8 @@ def way(g, goal, beside=False):
     ok = goal if callable(goal) else lambda x, y: (x, y) == goal
     M, P = bytes(g.wram[0x1000:0x2000]), g.sym["tileset_prop"]
     P = [g.r(P + 2 * k) for k in range(128)]
-    free = [not (a & 1 and (a & 0x1E) != 2 or a & 0xC0) for a in P]     # (doors are "special": one can go in)
+    doors = (2, 4) if g.r(g.sym["item_mystickey"]) else (2,)            # (4: locked)
+    free = [not (a & 1 and (a & 0x1E) not in doors or a & 0xC0) for a in P]     # (doors are "special": one can go in)
     seen, todo = {start: None}, deque([start])
     while todo:
         p = todo.popleft()

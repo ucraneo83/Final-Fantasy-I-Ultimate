@@ -5,7 +5,7 @@
 .segment "BANK_02"
     .INCBIN "bin/bank_02.dat"
 .segment "BANK_03"
-    .INCBIN "bin/bank_03.dat"
+    .INCBIN "bin/bank_03.dat"           ; the map tiles, with an open chest (tools/rip.py)
 .segment "BANK_04"
     .INCBIN "bin/bank_04.dat"
 .segment "BANK_05"

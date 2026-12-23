@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 13 (2026-12-22), `ff1-ult.nes` CRC32 `53AE0755`. When something looks wrong, a
+Build 14 (2026-12-22), `ff1-ult.nes` CRC32 `B7B73DDA`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -33,6 +33,8 @@ screenshot and the save file (`.sav`) are enough.
 | Main menu: gil (0, 108, 999999) and orbs in the middle of their boxes, also after the item menu | 27 checks |
 | Shops: name and gil (0, 108, 999999) in the middle of their boxes, all 8 kinds, also after buying | 91 checks |
 | Items, Magic and Config: titles in the middle of their boxes, also after SELECT, using an item and forgetting a spell | 41 checks |
+| Chests: every chest of every map opened from each side: looks open, only it changes, still open after the menu; on foot in Cornelia with save and load; closed if one carries 99 | all chests |
+| Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 16 parties: no crash, no lost gear |
 | Menus, shops, talk, battle, bridge scene and the whole ending in Mesen | looked at |
 

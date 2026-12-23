@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 13, 2026-12-22
-ff1-ult.nes   CRC32 53AE0755   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 14, 2026-12-22
+ff1-ult.nes   CRC32 B7B73DDA   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -50,7 +50,7 @@ NEW IN BUILD 4 (the items of Dawn of Souls)
   Shops        the stock of the GBA. While you look at gear, everybody's change is shown;
                who gets better moves and has a green arrow, who can't use it crouches.
                Magic shops: first the spell, then who learns it
-  Chests       have what the GBA's have
+  Chests       have what the GBA's have; once opened they look open
   Monsters     49 of them can leave something
   Equip        in battle too; it does not cost the turn
   Dash         only in towns and dungeons, not on the world map
@@ -88,6 +88,7 @@ NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
+  14 2026-12-22  B7B73DDA  opened chests look open; shops: party and table in step
   13 2026-12-22  53AE0755  Items, Magic and Config: titles in the middle of their boxes
   12 2026-12-22  40043635  shops: name and gil in the middle of their boxes
   11 2026-12-22  316EEC58  main menu: gil and orbs in the middle of their boxes
