@@ -115,7 +115,7 @@ with 80 HP or less may sleep on. Paralysis ends 1 time in 4. The same goes for y
 3. Class change, then a Knight or Ninja: 0 MP at first, MP with each level.
 
 ## Not tested
-- A complete playthrough and a real console.
+- A complete playthrough by a person (a script has finished the game), the balance, and a real console.
 
 ## Bugs of the original that are fixed
 TMPR and SABR; LOCK and LOK2; XFER; HEL2; enemy whole-party spells skipping their

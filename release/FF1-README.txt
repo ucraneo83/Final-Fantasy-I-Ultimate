@@ -6,7 +6,7 @@ The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 5 to 9 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 15 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
