@@ -64,9 +64,9 @@ the map. Average steps between two battles:
 | Marsh, in the south | 26 | 31, 54 |
 | Desert, river | 26 | 54 |
 | Sea | 85 | 113 |
-| Dungeons | 32 on most floors | 16 to 54, 22 on most floors |
+| Dungeons | 32 on most floors | 16 to 54, 22 on more than half of them |
 
-Two dungeon floors had battles and have none on the GBA. On the southern rivers you meet the monsters of the northern
+On the southern rivers you meet the monsters of the northern
 ones, as on the GBA. Five groups can have another monster with them, or fewer of one.
 
 ## Changed in build 17
