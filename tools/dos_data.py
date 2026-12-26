@@ -26,6 +26,8 @@ G_ITEM = 0x19F08C      # 16 bytes: effect, power, buying and selling price
 G_SHOP = 0x1DFB04       # 8 bytes: kind and count, pointer to the list
 G_CHEST = 0x217FB4     # 4 bytes by chest number: type, id, 0, 80 or gil
 G_NAMES = 0x1E178E     # 13 bytes each
+G_ACT_OF = 0x22F0B8    # which of the action lists each monster has
+G_ACT = 0x22F17C       # 16 bytes: the action lists
 G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, items
 
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
@@ -153,6 +155,20 @@ def main():
     put("enemies.bin", en)
     put("enemyint.bin", enint)
     put("enemyagi.bin", bytes(gba[G_ENEMY + 32 * i + 13] for i in range(128)))
+
+    # what they do: chance of a spell and of a special attack, 8 spells, FF, 4 specials, FF
+    nes_id = {gba_id(k): k for k in range(92) if gba_id(k)}
+    acts, act_of = bytearray(), gba[G_ACT_OF:G_ACT_OF + 128]
+    assert all(a == (b if b != 255 else 44) for a, b in zip(act_of, en[7::20]))
+    for k in range(max(act_of) + 1):
+        a = gba[G_ACT + 16 * k:G_ACT + 16 * k + 16]
+        assert a[10] == a[15] == 255 and (a[2] != 255 or not a[0]) and (a[11] != 255 or not a[1]), k
+        acts += a[:2] + bytes(255 if s == 255 else nes_id[s] for s in a[2:10]) + b"\xff"
+        acts += bytes(255 if s == 255 else nes_id[65 + s] for s in a[11:15]) + b"\xff"
+    put("ai.bin", acts)
+    put("aiof.bin", act_of)
+    # how hard it is to run from them: evade + (morale - 100) / 16
+    put("runno.bin", bytes(gba[G_ENEMY + 32 * i + 8] + (gba[G_ENEMY + 32 * i + 6] - 100 >> 4) for i in range(128)))
 
     # the weapons, and the first 16 armors, are the same in both games
     for i in range(40):

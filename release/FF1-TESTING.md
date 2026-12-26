@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 16 (2026-12-22), `ff1-ult.nes` CRC32 `2153B240`. When something looks wrong, a
+Build 17 (2026-12-26), `ff1-ult.nes` CRC32 `E691D3CB`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -42,9 +42,27 @@ screenshot and the save file (`.sav`) are enough.
 | The same in battles: a real Sleep spell, who acts in the next rounds, the chances, a character asleep | 13 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
 | The same in the menus: the faerie's text, SELECT during a question, the last piece sold, Config after the bestiary, the title screen | 19 checks |
+| Every spell in a real battle, chosen in the menu: who is hit, what changes and that nothing else does, the MP; once taking hold and once failing | 64 spells, 128 battles |
+| Every spell and special on every monster's list, chosen by the monster in a real battle | all 44 lists, 260 battles, all 26 specials |
+| Confused and silenced monsters, to the end of the round and of the battle | 24 rounds |
+| What a monster does, surprise and first strike, running, monster against monster, against the real GBA code on the same dice | 6,500 cases, 0 different (but for two overflows of the GBA, not copied: docs/RULES.md) |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Changed in build 17
+Compared with the GBA code, these were still the NES's rules. Now they are the GBA's:
+1. **Monsters cast less**: about a third fewer spells. Special attacks (breath, gaze...) are as often as before.
+   **Chaos** has the GBA's order of actions and casts 1 time in 5 (it was 1 in 2); more of his turns are special attacks or hits.
+2. **A silenced monster** goes on with special attacks and hits. It used to lose those turns.
+3. **A confused monster** hits one of its own side, or itself, with its normal attack. It used to be a weak Fire.
+4. **Surprise and first strike**: a free first round comes 5 to 7 times in 100 battles, whoever leads. It was 9 at
+   the start and up to 40 with a fast, lucky leader. Being surprised: 13 in 100 at the start, 8 in the
+   middle of the game (it was 11 and 0), never with a very good leader. Some groups are better at it.
+5. **Running**: intelligence, agility and luck of the one who runs, against the monsters that are left. Easy from slow,
+   weak monsters, hard from nimble ones.
+
+Please try: does running feel fair at a low level? Are the mages and Chaos too easy now?
 
 ## Changed in build 16
 **Sleep and paralysis** now end as in Dawn of Souls. Everybody who is asleep or paralysed gets one roll at
@@ -121,6 +139,6 @@ with 80 HP or less may sleep on. Paralysis ends 1 time in 4. The same goes for y
 TMPR and SABR; LOCK and LOK2; XFER; HEL2; enemy whole-party spells skipping their
 caster; weapon elements and kinds; enemy attack elements; HARM against the party;
 attacks at a defeated enemy (they go to another one); sleeping enemies that woke at once; the confused last
-enemy (the battle could hang); running; several levels in one battle; Black Belt
+enemy (the battle could hang); several levels in one battle; Black Belt
 defense; party order after a battle; CUR4 for the dead; MP missing in a save made with
 a House; colours of some mixed groups.

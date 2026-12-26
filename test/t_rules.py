@@ -404,22 +404,27 @@ def fixes():
     g.w16(en(g, 0, 2), 1), g.w(en(g, 0, 6), 0x80), g.w(S["btl_rngstate"], 7)
     for k in range(30):
         turn(g, "Battle_DoEnemyTurn", a=0)
-        if g.r(S["btl_enemyIDs"]) == 255:
+        if g.r(S["btl_defender_ailments"]) & 1:    # (it is taken away by the end of the turn: test/t_magic.py confused)
             break
         g.w(en(g, 0, 6), 0x80)
-    check(g.r(S["btl_enemyIDs"]) == 255 and g.r(S["btl_defender_ailments"]) & 1 and g.r(S["battle_defenderisplayer"]) == 0, "a confused enemy that beats itself is reported, so the battle can end")
-    # running: luck against the level
-    for lv, luck in ((0, 15), (30, 15), (60, 99), (98, 5)):
+    check(g.r(S["battle_defender_index"]) == 0 and g.r(S["btl_defender_ailments"]) & 1 and g.r(S["battle_defenderisplayer"]) == 0, "a confused enemy that beats itself is reported, so the battle can end")
+    # running (Dawn of Souls): a roll below intelligence + agility + luck against one below the average of the monsters
+    runno = GBA("runno.bin")
+    ids = [base.r(S["btl_enemyIDs"] + i) for i in range(9)]
+    ids = [e for e in ids if e != 255]
+    avg = max(1, sum(runno[e] for e in ids) // len(ids))
+    for smart, luck in ((1, 5), (8, 15), (30, 40), (99, 99)):
         n = 0
         for k in range(100):
             g = new() if not k else g
-            g.w(CH(2) + 0x26, lv), g.w(CH(2) + 0x14, luck), g.w(S["btl_result"], 0), g.w(S["btl_rngstate"], k * 5 & 255), g.w(S["btlform_enplt"], 0), g.w(S["btl_strikingfirst"], 0)
+            g.w(CH(2) + 0x11, smart), g.w(CH(2) + 0x12, smart), g.w(CH(2) + 0x14, luck), g.w(S["btl_result"], 0), g.w(S["btl_rngstate"], k * 5 & 255), g.w(S["btlform_enplt"], 0), g.w(S["btl_strikingfirst"], 0)
             sp = g.sp
             r = L.nes_call(g.h, S["Battle_PlayerTryRun"], 2, 0, 0, 0, 40000000) if L.nes_bankset(g.h, 0x0C) is None else 0
             n += g.r(S["btl_result"]) == 3
             g.sp = sp
-        want = min(1, luck / (lv + 1 + 16)) * 100
-        check(abs(n - want) < 16, f"run: level {lv + 1}, luck {luck}: {n}% (expected {want:.0f}%)")
+        ours = 2 * smart + luck
+        want = 100 * sum(a > b for a in range(ours) for b in range(avg)) / (ours * avg)
+        check(abs(n - want) < 16, f"run: {ours} against {avg}: {n}% (expected {want:.0f}%)")
     # Black Belts: the defense of an empty body does not depend on the weapon
     b = CH(3)
     g = new(); g.call("U_Recalc", x=0xC0); d = g.r(b + 0x22); g.w(b + 0x18, 0x81); g.call("U_Recalc", x=0xC0)

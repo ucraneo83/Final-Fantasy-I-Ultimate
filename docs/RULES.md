@@ -35,10 +35,27 @@ both on the same dice.
 - Cures: (power + intelligence) x 1, 2 or 3 + 0 to half the target's luck.
 - Poison and regeneration: 1/20 of the maximum HP per round.
 - 15 monsters have the GBA's numbers (Chaos: 20,000 HP); the other 113 are the same in
-  both games. Their spells and turns are the NES's.
+  both games. What they do, see below.
 - Who acts first: agility + 0 to 39, highest first; on a tie the party (GBA code 0x79D34).
   The NES shuffled everybody. Monsters have the GBA's agility.
-- Enemies flee by the leader's level once, not twice (levels go up to 99).
+
+## What monsters do, surprises, running (build 17, `src/ult_ai.asm`)
+Compared with the GBA routines on the same dice (`test/gba_compare.py monsters`), and every spell and special
+used in a real battle (`test/t_magic.py`).
+- A monster (0x79B3C) flees if morale - the leader's level + 0 to 49 is below 80 (the NES took the level twice),
+  never from a battle that the party cannot leave. Else it casts a spell with its chance out of 200 (NES: 128, so
+  it casts about a third less), else a special with its chance out of 128, else it attacks. The lists of spells and specials
+  are the same in both games, but for Chaos: another order, and a spell 1 time in 5 (NES: 1 in 2).
+- Silenced, it casts no spells; specials and attacks go on (NES: the turn was lost).
+- Confused (0x79BBE), it attacks a random monster of its own side, or itself, with its normal attack (NES: a FIRE). 1 time in 5
+  it comes to its senses instead.
+- Surprise (0x78970): s = (agility + luck of the leader) / 8; v = s + 0 to 99-s - the formation's rate. Up to 10 the party is
+  surprised, over 90 it strikes first. The NES counted s twice and struck first much more often with a good leader.
+- Running (0x7ACEC): a roll below intelligence + agility + luck has to be higher than one below the average of the monsters'
+  evade + (morale - 100) / 16. The NES: luck against the level.
+- Two numbers of the GBA wrap around below 0 (or over 255), and do the opposite of what they are for. Here they do not:
+  a formation that is good at surprising surprises (on the GBA the party then strikes first), and monsters far below
+  the leader's level flee (on the GBA they stay).
 
 ## Bag and equipment
 - Weapons and armor are in one bag for everybody, up to 99 of each: chests, shops and the
@@ -111,7 +128,7 @@ use their element and kind; enemies attack with their own element, not their wea
 HARM does nothing to the party; attacks and spells at a defeated enemy go to a random
 living one, as on the GBA; sleep and paralysis end as on the GBA (see below; the original woke every enemy
 at once); a confused enemy ends its turn properly (the battle could
-hang); running uses the level; Black Belt defense; party order after battles; CUR4 for
+hang); running does not read the wrong number; Black Belt defense; party order after battles; CUR4 for
 the dead and stoned; the House restores MP before saving; the colours of the third group
 in mixed formations; the FOG of an enemy adds up; a door closes where it stands (the original drew it
 where the last door was opened: wrong after a menu or a battle on the door).

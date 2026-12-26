@@ -10,7 +10,7 @@
 .include "text.inc"
 
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
-.export U_NewAilment, U_RoundAil
+.export U_NewAilment, U_RoundAil, EffInt, EffAgi
 .export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
 .export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype

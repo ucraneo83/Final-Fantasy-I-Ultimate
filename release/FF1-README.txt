@@ -1,16 +1,24 @@
-FINAL FANTASY I ULTIMATE (NES)            build 16, 2026-12-22
-ff1-ult.nes   CRC32 2153B240   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 17, 2026-12-26
+ff1-ult.nes   CRC32 E691D3CB   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 5 to 15 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 16 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 17 (what monsters do, as on the GBA)
+  Monsters     cast spells about a third less often; Chaos has the GBA's list of actions
+  Silence      a silenced monster still uses its special attacks and hits
+  Confusion    a confused monster hits its own side with its full strength
+  Surprise     being surprised and striking first follow the GBA: far fewer free first
+               rounds for a party with a fast, lucky leader
+  Running      intelligence, agility and luck count, against the monsters that are left
 
 NEW IN BUILD 10
   Inn          after Load Game you are outside of the town, as in the original game. Save in
@@ -88,6 +96,7 @@ NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
+  17 2026-12-26  E691D3CB  what monsters do, surprises, first strikes, running: as on the GBA
   16 2026-12-22  2153B240  sleep and paralysis end as on the GBA: at the end of the round
   15 2026-12-22  9405526F  audit: THE END kept files 2 and 3; battle dice; tonics;
                            gear in battle; doors; altars; menus (list in FF1-TESTING.md)
