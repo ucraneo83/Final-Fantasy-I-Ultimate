@@ -326,6 +326,95 @@ def running():
     g.call("U_TryRun", a=who)
     same("running", g.p & 1, q, (who, st, ids))
 
+# ---- a step on the map: does a battle start, against which group (0x5B534; our U_StepOW, U_StepSM)
+G2 = T.gba_new(ROM, len(ROM))
+EW2 = C.cast(T.gba_ew(G2), C.POINTER(C.c_uint8 * 0x40000)).contents
+T.gba_hook(G2, 0x080696AC, 2)                      # (the numbers with all their bits)
+T.gba_hook(G2, 0x0806858C, 0), T.gba_hook(G2, 0x080692CC, 256 + 6)     # (the tile of a dungeon: one with battles)
+FIELD = 0x02010000
+nesrom = open(VANILLA, "rb").read()[16:]
+
+def nes_world():
+    out = []
+    for y in range(256):
+        p, r = 0x4000 + struct.unpack_from("<H", nesrom, 0x4000 + 2 * y)[0] - 0x8000, []
+        while nesrom[p] != 0xFF:
+            t = nesrom[p]
+            p += 1
+            if t & 0x80:
+                r += [t & 0x7F] * (nesrom[p] or 256)
+                p += 1
+            else:
+                r.append(t)
+        out.append(r)
+    return out
+WORLD = nes_world()
+TERRAIN = open(os.path.join(ROOT, "src/gba/terrain.bin"), "rb").read()
+SAME = ({1, 2}, {3, 4, 5}, {11}, {9, 10}, {6, 7, 8}, {12})      # the GBA's types of our six terrains
+seen_ = {}
+
+def step_both(gbamap, x, y, nes):
+    """one step with the same dice and the same steps before it: (battle, group, steps) of both"""
+    C.memset(EW2, 0, 0x40000)
+    def w(a, f, v):
+        b = struct.pack("<" + f, v)
+        EW2[a & 0x3FFFF:(a & 0x3FFFF) + len(b)] = b
+    n = random.choice((0, random.randrange(16), 14, 15))
+    d = [random.choice((random.randrange(65536), random.randrange(8192))) for _ in range(2)]
+    a = (u16 * 2)(*d)
+    T.gba_dice(G2, a, 2)
+    w(0x02000584, "I", 0x02030000), w(FIELD + 0xBE0 + 12, "I", gbamap), w(FIELD + 0xBE0 + 48, "I", gbamap != 0)
+    w(FIELD + 0x90C4, "h", x - 7), w(FIELD + 0x90C6, "h", y - 7), w(FIELD + 0x3826, "B", n)
+    if T.gba_call(G2, 0x0805B534, FIELD, 0, 0, 0, 400000) < 0:
+        raise RuntimeError("gba step: " + T.gba_err(G2).decode() + " at %X" % T.gba_errpc(G2))
+    hit = T.gba_r0(G2) & 1
+    q = (hit, (EW2[0x10BDC] | EW2[0x10BDD] << 8) if hit else 0, EW2[0x13826])
+    b = (u16 * 2)(d[0] >> 6, d[1] >> 10)
+    L.nes_dice(g.h, S["StepRoll"], g.bk["StepRoll"], b, 2)
+    g.w(S["battlecounter"], n)
+    nes()
+    r = (g.p & 1, g.a if g.p & 1 else 0, g.r(S["battlecounter"]))
+    g.dice(None)
+    return r, q, (n, d)
+
+PLACES = {}                                        # the GBA's type -> the places with battles (every type is used equally often)
+for y in range(7, 256):
+    for x in range(7, 256):
+        if nesrom[2 * WORLD[y][x] + 1] & 0xC0 == 0x40:
+            PLACES.setdefault(ROM[0x47E7D8 + 4 + 255 * (y - 7) + x - 7], []).append((x, y))
+
+def step_world():
+    ty = random.randrange(1, 13)
+    x, y = random.choice(PLACES[ty])
+    t = WORLD[y][x]
+    if ty not in SAME[TERRAIN[t]]:                 # (a few tiles at the edges are another terrain on the GBA's map)
+        seen_["edge"] = seen_.get("edge", 0) + 1
+        return
+    seen_[ty] = seen_.get(ty, 0) + 1
+    r, q, info = step_both(0, x, y, lambda: g.call("U_StepOW", a=t, x=x, y=y))
+    same("step", r, q, (x, y, "tile %02X" % t, "type", ty, info))
+
+ROWS = {}
+for k in range(135):
+    ROWS.setdefault(ROM[0x2177CC + 8 * k:0x2177CC + 8 * k + 8], []).append(k)
+STEPS = open(os.path.join(ROOT, "src/gba/mapsteps.bin"), "rb").read()
+
+def step_dungeon():
+    m = random.choice((random.randrange(3, 61), random.randrange(3, 61), random.randrange(3, 61), 34))
+    own = nesrom[0x2C200 + 8 * m:0x2C200 + 8 * m + 8]
+    ks = [96] if m == 51 else ROWS.get(own, []) if any(own) else []
+    if not ks:
+        same("no battles here", STEPS[m + 1], 0, m)
+        return
+    k = random.choice(ks)
+    y = random.randrange(64)
+    if m == 34:
+        k, y = random.choice(((43, random.randrange(2, 11)), (44, random.randrange(19, 51))))
+    g.w(0x48, m), g.w(S["sm_scroll_y"], y - 7 & 63), g.w(S["battlerate"], STEPS[m + 1])
+    r, q, info = step_both(k, 20, 20, lambda: g.call("U_StepSM"))
+    seen_["map"] = seen_.get("map", set()) | {m}
+    same("step in a dungeon", r, q, (m, k, y, info))
+
 # ---- physical attacks
 def physical(confused=False):
     clear()
@@ -456,6 +545,10 @@ if "rest" not in ARGS and "levels" not in ARGS:    # (three parts, to run side b
     section("surprise and first strike", surprise, 4 * N)
     section("what the monsters do: attack, spell, special, run away", plan, 6 * N)
     section("running", running, 2 * N)
+    section("a step on the world map: battle, group, steps", step_world, 12 * N)
+    check(set(range(1, 13)) <= set(seen_) and seen_["edge"] < .3 * 12 * N, "all 12 terrains of the GBA met (%s)" % {k: v for k, v in seen_.items() if k != "map"})
+    section("a step in a dungeon: battle, group, steps", step_dungeon, 6 * N)
+    check(len(seen_["map"]) >= 41, "%d floors with groups compared" % len(seen_["map"]))
     section("a confused monster attacks another one", lambda: physical(True), N)
     for w, (n, ok) in wrapped.items():
         check(n == ok, f"{w}: {n} cases (the GBA's number wraps around: docs/RULES.md), {n - ok} not as meant")

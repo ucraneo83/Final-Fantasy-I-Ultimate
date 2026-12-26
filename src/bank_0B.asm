@@ -32,7 +32,7 @@ Bank0B_Start:
 
 .ALIGN $100            ; must be on page bound
 lut_BattleFormations:
-  .INCBIN "bin/0B_8400_battleformations.bin"
+  .INCBIN "gba/formations.bin"        ; (the NES ones with the five that Dawn of Souls changed)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -40,7 +40,7 @@ lut_BattleFormations:
 ;;  LUT for battle encounter rates per map  [$8C00 :: 0x2CC10]
 
 lut_BattleRates:
-  .INCBIN "bin/0B_8C00_mapencounterrates.bin"
+  .INCBIN "gba/mapsteps.bin"          ; (Ultimate: 1-6 = which row of st_rates, 0 = no battles; ult_steps.asm)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

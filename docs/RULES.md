@@ -57,6 +57,20 @@ used in a real battle (`test/t_magic.py`).
   a formation that is good at surprising surprises (on the GBA the party then strikes first), and monsters far below
   the leader's level flee (on the GBA they stay).
 
+## When battles start (build 18, `src/ult_steps.asm`)
+Dawn of Souls 0x5B534 and 0x6682C, compared step by step (`test/gba_compare.py monsters`, `test/t_steps.py`).
+- `battlecounter` counts the steps on ground with battles, up to 15, since the last battle or since the map was entered. The chance is
+  a number out of 1024 from one of six rows of 15 (`st_rates`): grass, forest, inside of a big forest, marsh, marsh of the south (y from 192 on),
+  desert, river, sea; each dungeon floor has its row (`lut_BattleRates` holds the row + 1, 0 = no battles).
+- The areas (8 x 8 on the world map), their eight groups and the odds of each are the same in both games. The GBA has a few other
+  groups for deserts and for the southern marshes, and one set for all rivers.
+- The inside of the big forests is painted on the GBA's map tile by tile; `tools/dos_data.py` reads it. About one tile in ten at the
+  edge of a terrain counts as the neighbouring terrain on the GBA; here a tile counts as what it shows.
+- NES map 34 is two maps on the GBA: the part above y = 15 has another row than the rest.
+- The random numbers of the steps are their own (`StepRoll`, 16 bits, with the frame counter): the ones of the NES gave the same battles
+  after the same steps from power-on.
+- Formations 0E, 5D, 65, 67 have one more monster, 26 (variant B) another smallest number: now all are the GBA's.
+
 ## Bag and equipment
 - Weapons and armor are in one bag for everybody, up to 99 of each: chests, shops and the
   smith put them there, shops buy from it. A chest with a 100th piece stays closed.

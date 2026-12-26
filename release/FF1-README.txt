@@ -1,16 +1,22 @@
-FINAL FANTASY I ULTIMATE (NES)            build 17, 2026-12-26
-ff1-ult.nes   CRC32 E691D3CB   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 18, 2026-12-26
+ff1-ult.nes   CRC32 88F7B79F   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
-  Saves of builds 5 to 16 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 17 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 18 (when battles start, as on the GBA)
+  Battles      each step without a battle makes the next one more likely: seldom two in a
+               row, seldom a long walk without one. More of them in most dungeons, fewer at
+               sea, on rivers and in deserts; most often deep inside of a forest
+  Monsters     five groups have the monsters of the GBA (one more kind, or fewer)
 
 NEW IN BUILD 17 (what monsters do, as on the GBA)
   Monsters     cast spells about a third less often; Chaos has the GBA's list of actions
@@ -96,6 +102,7 @@ NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
 BUILDS
+  18 2026-12-26  88F7B79F  how often battles start, and five monster groups: as on the GBA
   17 2026-12-26  E691D3CB  what monsters do, surprises, first strikes, running: as on the GBA
   16 2026-12-22  2153B240  sleep and paralysis end as on the GBA: at the end of the round
   15 2026-12-22  9405526F  audit: THE END kept files 2 and 3; battle dice; tonics;

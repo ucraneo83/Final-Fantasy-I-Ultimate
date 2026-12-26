@@ -223,7 +223,7 @@ npcdir_seed     = $F4  ; RNG seed for determining direction for NPCs to walk
 
 battlestep      = $F5
 battlestep_sign = $F6
-battlecounter   = $F7
+battlecounter   = $F7  ; Ultimate: steps since the last battle, up to 15
 battlerate      = $F8  ; X/256 chance of a random encounter occuring (SM only apparently)
 
 startintrocheck = $F9
@@ -961,5 +961,6 @@ LOOK_WAIT       = 6         ; (a message is being read: they just stand)
 u_newail        = $6E73     ; 13 (to $6E7F): an ailment was inflicted on this fighter in this round (0-3 the party, 4-12 the monsters)
 cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
 bestiary        = $6E80     ; 25: a bit for each monster that was defeated
+u_rnd           = $6E99     ; 2: the random numbers of the steps (ult_steps.asm)
 
 NNAMES          = 25        ; names of the GBA that fit in 4 letters

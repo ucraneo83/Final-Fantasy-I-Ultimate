@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 17 (2026-12-26), `ff1-ult.nes` CRC32 `E691D3CB`. When something looks wrong, a
+Build 18 (2026-12-26), `ff1-ult.nes` CRC32 `88F7B79F`. When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs
@@ -46,9 +46,28 @@ screenshot and the save file (`.sav`) are enough.
 | Every spell and special on every monster's list, chosen by the monster in a real battle | all 44 lists, 260 battles, all 26 specials |
 | Confused and silenced monsters, to the end of the round and of the battle | 24 rounds |
 | What a monster does, surprise and first strike, running, monster against monster, against the real GBA code on the same dice | 6,500 cases, 0 different (but for two overflows of the GBA, not copied: docs/RULES.md) |
+| When a battle starts and against which group, against the real GBA code on the same dice: all terrains of the world map, every dungeon floor | 9,000 steps, 0 different |
+| How often battles start with the game's own random numbers, and how often each group comes; walking on grass and in a dungeon | 6 kinds of ground, 156,000 steps |
+| Every group of monsters (kinds and numbers), against the GBA ROM | 256, 0 different |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Changed in build 18
+**When battles start** follows the GBA. The chance grows with every step since the last battle or since you entered
+the map. Average steps between two battles:
+
+| | builds 1 to 17 | now |
+|---|---|---|
+| Grass | 26 | 22 |
+| Forest, deep inside of a big one | 26 | 16, 12 |
+| Marsh, in the south | 26 | 31, 54 |
+| Desert, river | 26 | 54 |
+| Sea | 85 | 113 |
+| Dungeons | 32 on most floors | 16 to 54, 22 on most floors |
+
+Two dungeon floors had battles and have none on the GBA. On the southern rivers you meet the monsters of the northern
+ones, as on the GBA. Five groups can have another monster with them, or fewer of one.
 
 ## Changed in build 17
 Compared with the GBA code, these were still the NES's rules. Now they are the GBA's:
@@ -61,8 +80,6 @@ Compared with the GBA code, these were still the NES's rules. Now they are the G
    middle of the game (it was 11 and 0), never with a very good leader. Some groups are better at it.
 5. **Running**: intelligence, agility and luck of the one who runs, against the monsters that are left. Easy from slow,
    weak monsters, hard from nimble ones.
-
-Please try: does running feel fair at a low level? Are the mages and Chaos too easy now?
 
 ## Changed in build 16
 **Sleep and paralysis** now end as in Dawn of Souls. Everybody who is asleep or paralysed gets one roll at
@@ -133,7 +150,7 @@ with 80 HP or less may sleep on. Paralysis ends 1 time in 4. The same goes for y
 3. Class change, then a Knight or Ninja: 0 MP at first, MP with each level.
 
 ## Not tested
-- A complete playthrough by a person (a script has finished the game), the balance, and a real console.
+- A complete playthrough by a person (a script has finished the game), and a real console.
 
 ## Bugs of the original that are fixed
 TMPR and SABR; LOCK and LOK2; XFER; HEL2; enemy whole-party spells skipping their

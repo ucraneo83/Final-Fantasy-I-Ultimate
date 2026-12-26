@@ -28,6 +28,10 @@ G_CHEST = 0x217FB4     # 4 bytes by chest number: type, id, 0, 80 or gil
 G_NAMES = 0x1E178E     # 13 bytes each
 G_ACT_OF = 0x22F0B8    # which of the action lists each monster has
 G_ACT = 0x22F17C       # 16 bytes: the action lists
+G_STEPS = 0x21B334     # rows of 16 chances out of 1024: a battle after 1-15 steps
+G_MAPGROUPS = 0x2177CC # 8 groups for each map
+G_WORLD = 0x47E7D8     # the terrain of the world map: 255 x 255
+G_FORMATION = 0x22D3E4 # 20 bytes each
 G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, items
 
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
@@ -67,6 +71,80 @@ def element(e):
     if e & 0x0100:
         b |= 2
     return b
+
+
+def encounters(prg, gba, put):
+    """when battles start and against whom (0x5B534, 0x6682C)"""
+    put("stepodds.bin", gba[G_STEPS:G_STEPS + 6 * 32])
+    put("groupodds.bin", gba[0x2170A0:0x2170E0])
+    put("groups.bin", gba[0x2170E0:0x2176F8])
+    old = prg[0x2C000:0x2C400]
+    assert gba[0x2170E0:0x2172F8] == old[:67 * 8]                  # the areas, rivers and sea are the NES's
+    # the maps: the one with the same groups on the GBA; its row (1-6) and groups
+    have = {}
+    for k in range(135):
+        have.setdefault(gba[G_MAPGROUPS + 8 * k:G_MAPGROUPS + 8 * k + 8], []).append(k)
+    rows, groups = bytearray(1), bytearray()
+    for m in range(63):
+        own = old[8 * (64 + m):8 * (64 + m) + 8]
+        ks = [96] if m == 51 else have.get(own, []) if m > 2 and any(own) else []      # (51: two of its groups are swapped)
+        row = {gba[0x2160D0 + 8 * k + 6] for k in ks} or {0}
+        assert len(row) == 1 or (m == 34 and row == {2, 3})                         # (34: two maps; ult_steps.asm)
+        assert not (m > 2 and any(own)) or ks, m
+        rows.append(min(row))
+        groups += gba[G_MAPGROUPS + 8 * ks[0]:G_MAPGROUPS + 8 * ks[0] + 8] if ks else bytes(8)
+    assert [r for r in rows if r > 6] == [] and sorted(rows)[-1] == 5
+    put("mapsteps.bin", rows)
+    put("mapgroups.bin", groups + bytes(8))
+    # the terrain of the tiles of the world map: 0 grass, 1 forest, 2 desert, 3 marsh, 4 river, 5 sea
+    kind = bytearray(128)
+    for k, tiles in ((1, "03 04 05 13 14 15 23 24 25"), (2, "42 43 45 52 53"), (3, "55 62 63 72 73"), (4, "40 41 44 50 51")):
+        for t in bytes.fromhex(tiles):
+            kind[t] = k
+    for t in range(128):
+        if prg[2 * t + 1] & 0xC3 == 0x42:
+            kind[t] = 5
+        assert (kind[t] == 4) == (prg[2 * t + 1] & 0xC3 == 0x41)
+        assert not kind[t] or prg[2 * t + 1] & 0x40, t
+    put("terrain.bin", kind)
+    # the inside of the big forests has a row of its own on the GBA's map (type 5; it is 7 tiles off)
+    runs = []
+    for y in range(256):
+        p, x = 0x4000 + struct.unpack_from("<H", prg, 0x4000 + 2 * y)[0] - 0x8000, 0
+        while prg[p] != 0xFF:
+            t, n = prg[p] & 0x7F, 1
+            if prg[p] & 0x80:
+                p += 1
+                n = prg[p] or 256
+            p += 1
+            for x in range(x, x + n):
+                gx, gy = x - 7, y - 7
+                if kind[t] == 1 and gx >= 0 and gy >= 0 and gba[G_WORLD + 4 + 255 * gy + gx] == 5:
+                    if runs and runs[-1][0] == y and runs[-1][2] == x - 1:
+                        runs[-1][2] = x
+                    else:
+                        runs.append([y, x, x])
+            x += 1
+    assert 0 < len(runs) < 256 and sum(b - a + 1 for _, a, b in runs) > 600
+    put("deepwood.bin", bytes(r[k] for k in range(3) for r in runs))
+
+    # the formations: five have one more monster, or another smallest number, on the GBA
+    f = bytearray(prg[0x2C400:0x2C400 + 128 * 16])
+    for i, k, monster, amount, picture, palette in ((0x0E, 3, 6, 0x02, 1, 0), (0x5D, 2, 19, 0x01, 3, 0), (0x65, 3, 93, 0x01, 3, 0), (0x67, 2, 58, 0x02, 3, 1)):
+        r = 16 * i
+        assert f[r + 6 + k] == 0 and not f[r + 13] >> (7 - k) & 1 and not f[r + 1] >> 2 * k & 3
+        f[r + 2 + k], f[r + 6 + k] = monster, amount
+        f[r + 1] |= picture << 2 * k
+        f[r + 13] |= palette << (7 - k)
+    assert f[0x26 * 16 + 15] == 0x13
+    f[0x26 * 16 + 15] = 0x03
+    for i in range(128):                                           # now all of them are the GBA's
+        for b in (0, 128):
+            q = f[16 * i + 14:16 * i + 16] if b else f[16 * i + 6:16 * i + 10]
+            g = gba[G_FORMATION + 20 * (i + b):G_FORMATION + 20 * (i + b) + 20]
+            a = sorted((f[16 * i + 2 + k], x >> 4, x & 15) for k, x in enumerate(q) if x)
+            assert not a or a == sorted((g[4 + 4 * k], g[5 + 4 * k], g[6 + 4 * k]) for k in range(4) if g[4 + 4 * k] != 255 and g[6 + 4 * k]), (i, b)
+    put("formations.bin", f)
 
 
 def main():
@@ -154,6 +232,7 @@ def main():
         enint.append(m[14])
     put("enemies.bin", en)
     put("enemyint.bin", enint)
+    encounters(prg, gba, put)
     put("enemyagi.bin", bytes(gba[G_ENEMY + 32 * i + 13] for i in range(128)))
 
     # what they do: chance of a spell and of a special attack, 8 spells, FF, 4 specials, FF

@@ -49,7 +49,9 @@ struct Gba {
     for (int i = 0; i < max; i++) {
       if ((p | 1) == 0x0FFFFFF1) return i;
       for (int h = 0; h < nhooks; h++) if (hooks[h].pc == p) {
-        if (hooks[h].kind == 1) { r[0] = ndice ? dice[dpos++ % ndice] : 0; } else r[0] = 0;
+        if (hooks[h].kind == 1) r[0] = ndice ? dice[dpos++ % ndice] : 0;
+        else if (hooks[h].kind == 2) { u32 d = ndice ? dice[dpos++ % ndice] : 0; r[0] = d << 16 | d; }      // (all 32 bits)
+        else r[0] = hooks[h].kind >= 256 ? hooks[h].kind - 256 : 0;                                         // (a fixed answer)
         p = r[14] & ~1u; goto next; }
       { u16 o = r16(p); if (err) { errpc = p; return -1; }
       u32 nx = p + 2; r[15] = p + 4;

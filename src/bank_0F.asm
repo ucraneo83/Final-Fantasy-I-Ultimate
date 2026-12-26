@@ -26,6 +26,7 @@
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
 .import U_NewGame, U_Migrate, U_FileScreen
+.import U_StepOW, U_StepSM
 .import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
 .import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
@@ -1247,185 +1248,38 @@ OWCanMove:
     SEC                  ; otherwise, failure
     RTS
 
-  @Fighting:
-    LDA #10              ; 10 / 256 chance of getting in a random encounter normally
-    LDX vehicle          ; check the current vehicle
-    CPX #$04             ; see if it's the ship
-    BNE :+               ; if it is....
-       LDA #3            ;   ... 3 / 256 chance instead  (more infrequent battles at sea)
-
-:   STA tmp              ; store chance of battle in tmp
-    JSR BattleStepRNG    ; get a random number for battle steps
-    CMP tmp              ; compare it to our chance
-    BCC @DoEncounter     ; if the random number < our odds -- do a random encounter
-
-      LDA #0             ; otherwise, no random encounter
+  @Fighting:                 ; Ultimate: the steps of Dawn of Souls (ult_steps.asm)
+StepCode:
+    LDY #0
+    LDA (tmp), Y         ; the tile
+    LDX tmp+2            ; and where it is
+    LDY tmp+3
+    FARJSR U_StepOW
+    BCS SetFormation
+      LDA #0             ; no random encounter
       STA tileprop+1     ; clear tileprop+1 to indicate no battle yet
       CLC                ; CLC for success
       RTS                ; and exit
 
-  @DoEncounter:
-    LDA tileprop+1       ; find out which type of counter we're to do
-    AND #$03             ;   by checking the low 2 bytes of tileprop+1
+StepInMap:               ; a step in a dungeon: C set if there is a battle
+    FARJSR U_StepSM
+    BCS :+
+      RTS
+  : STA btlformation
+    RTS
 
-    BEQ @LandDomain      ; if 0, get battle from land domain
-
-    CMP #2
-    BEQ @SeaDomain       ; if 2, get battle from sea domain
-                         ;   else, get from river domain
-
-   ;; Note that river and land domains just add 7 to the scroll to get
-   ;;  player position... however this gets the player's position BEFORE
-   ;;  the move.  So if you get in a battle just as you cross a domain boundary,
-   ;;  the battle formation will be chosen from the domain you're leaving, rather
-   ;;  than the domain you're entering.  Some might say that's BUGGED -- especially
-   ;;  when you consider the ACTUAL player position has already been recorded to tmp+2
-   ;;  tmp+3 -- so it could just load those and not do any math.
-
-  @RiverDomain:
-    LDA ow_scroll_y      ; get OW Y scroll
+SetFormation:
+    STA btlformation
     CLC
-    ADC #7               ; add 7 to get player position
+    RTS
 
-    ASL A                ; rotate bit 7 ($80) into bit 0 ($01)
-    ROL A
+EnterMap:                ; the last thing when a map is entered: A = the row of its steps
+    STA battlerate
+    LDA #0
+    STA battlecounter
+    JMP GetSMTilePropNow
 
-    AND #$01             ; isolate bit 1
-    ORA #$40             ; and add $40 to it  (ie:  domain $40 for upper half of map, $41 for lower half)
-    JMP GetBattleFormation
-
-  @SeaDomain:
-    LDA #$42                ; all of the world's sea uses the same domain:  $42
-    BNE GetBattleFormation  ; always branches
-
-
-   ;; For land domains... the entire map is divided into an 8x8 grid.  Each element in this
-   ;;  grid has it's own domain -- and consists of 32x32 map tiles
-  @LandDomain:
-    LDA ow_scroll_x    ; get X scroll
-    CLC
-    ADC #$07           ; add 7 to get player X coord
-    ROL A              ; rotate left by 4
-    ROL A              ;   which ultimately is just a shorter way
-    ROL A              ;   of right-shifting by 5 (high 3 bits become the low 3 bits)
-    ROL A
-    AND #%00000111     ; mask out the low 3 bits
-    STA tmp            ; and write to tmp.  This is the column of the domain grid
-
-    LDA ow_scroll_y    ; get Y scroll
-    CLC
-    ADC #$07           ; add 7 to get player Y coord
-    LSR A              ; right shift by 2
-    LSR A
-    AND #%00111000     ; and mask out the high bits -- this is the row of the domain grid
-    ORA tmp            ; OR with column for the desired domain.
-                       ;  A is now the desired domain number
-
-              ; no JMP or RTS -- flow seamlessly into GetBattleFormation
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Get Battle Formation  [$C54A :: 0x3C55A]
-;;
-;;    Gets a (weighted) random battle formation from the given domain.
-;;
-;;  IN:   A = domain ID
-;;
-;;  OUT:  C = cleared (this is so OWCanMove can JMP to this rather than having to JSR to it)
-;;        btlformation = formation ID to engage in
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-GetBattleFormation:
-    LDY #(>lut_Domains) >> 3 ; set high byte of pointer (right shifted by 3)
-    STY tmp+1                ;   because we'll be rotating in 3 bits
-
-    ASL A                ; multiply domain by 8 (8 formations per domain)
-    ROL tmp+1            ;   rotating carry into the high byte of our pointer
-    ASL A
-    ROL tmp+1
-    ASL A
-    ROL tmp+1
-    STA tmp              ; write low byte of pointer
-                         ; (tmp) now points to lut_Domains+(domain*8)
-
-    LDA #BANK_DOMAINS
-    JSR SwapPRG_L        ; swap to bank containing domain information
-
-    INC battlecounter    ; increment the battle counter
-    LDX battlecounter    ; and put it in X
-    LDA lut_RNG, X       ; use it as seed to get a random number
-
-    AND #$3F                    ; drop the 2 high bits of the random number
-    TAX                         ; and put in X
-    LDY lut_FormationWeight, X  ; use that to index the formation weight LUT to know which formation to use
-
-    LDA (tmp), Y         ; get the desired formation from the given domain
-    STA btlformation     ; record as our battle formation
-
-    CLC                  ; CLC (to indicate success for OWCanMove -- since it JMPs here)
-    RTS                  ; and exit
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Battle Step RNG   [$C571 :: 0x3C581]
-;;
-;;    This is a pRNG which returns a seemingly random/scrambled number
-;;  in A.  This number is then used to determine whether or not to have a random
-;;  encounter this step.
-;;
-;;    Random numbers are generated by stepping through a RNG LUT.  Once it
-;;  cycles through the entire LUT, it cycles through it again -- potentially
-;;  in a reversed direction.  Which direction it's going depends on battlestep_sign.
-;;
-;;  OUT:   A = random number
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-BattleStepRNG:
-    BIT battlestep_sign    ; see if sign indicates a decrement
-    BMI @Negative
-
-  @Positive:
-    INC battlestep         ; increment battlestep
-    BNE @Done              ; if it hasn't expired, finish up
-    BEQ @Expired           ; otherwise, it has  (always branches)
-
-  @Negative:
-    DEC battlestep         ; if negative, decrement battlestep
-    BNE @Done              ; if it hasn't expired, finish up
-
-  @Expired:                ; if battlestep has expired (= zero)
-    LDA battlestep_sign    ; add $A0 to the battlestep_sign
-    CLC                    ;   this may potentially change directions
-    ADC #$A0
-    STA battlestep_sign
-
-  @Done:
-    LDX battlestep         ; put battlestep in X
-    LDA lut_RNG, X         ; use it to get a random number from the LUT
-    RTS                    ; and exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Formation weight LUT  [$C58C :: 0x3C59C]
-;;
-;;    64-byte LUT that assigns weight to each of the 8 formations
-;;  in battle domains.  The more a number is included in this table,
-;;  the more that formation is chosen from the domain.
-
-
-lut_FormationWeight:
-  .BYTE 0,0,0,0,0,0, 0,0,0,0,0,0    ; 12/64 chance of formation 0
-  .BYTE 1,1,1,1,1,1, 1,1,1,1,1,1    ; 12/64
-  .BYTE 2,2,2,2,2,2, 2,2,2,2,2,2    ; 12/64
-  .BYTE 3,3,3,3,3,3, 3,3,3,3,3,3    ; 12/64
-  .BYTE 4,4,4,4,4,4                 ;  6/64
-  .BYTE 5,5,5,5,5,5                 ;  6/64
-  .BYTE 6,6,6                       ;  3/64
-  .BYTE 7                           ;  1/64
+    .RES 207 - (* - StepCode), $FF       ; (the code behind stays where it is)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1832,8 +1686,8 @@ PrepOverworld:
 
     LDA #BANK_BTLDATA     ; swap to battle rate bank and get the battle rate for the overworld
     JSR SwapPRG_L         ;  (first entry in the table).  And record it to 'battlerate'.
-    LDA lut_BattleRates   ; However, this value goes unused because the battle rate for overworld
-    STA battlerate        ; is hardcoded... so this is effectively useless for OW (it's used for SM, though).
+    LDA lut_BattleRates   ; Ultimate: (0) the steps are counted from here
+    STA battlecounter
 
     RTS                   ; then exit!
 
@@ -3265,14 +3119,9 @@ SMMove_Battle:
     LDA tileprop+1         ; check the secondary property byte to see which battle to do
     BPL @Spiked            ; if high bit is clear, this is a spiked tile (forced battle)
                            ;   otherwise... it's a random encounter
-    JSR BattleStepRNG      ; get a pseudo-random number from the battle step RNG
-    CMP battlerate         ; if that number is >= the battle rate for this map...
-    BCS @Done              ;  ... then there's no battle
+    JSR StepInMap          ; Ultimate: the steps of Dawn of Souls
+    BCC @Done              ;  no battle
 
-      LDA cur_map             ; otherwise, begin a random encounter
-      CLC                     ;  get the current map, and add 8*8 to it to get past the
-      ADC #8*8                ;  overworld domains.
-      JSR GetBattleFormation  ; Get the battle formation from this map's domain
       LDA #TP_BATTLEMARKER    ; then set the battle marker bit in the tileprop byte, so that a
       STA tileprop            ;   battle is triggered.
 
@@ -3287,6 +3136,7 @@ SMMove_Battle:
 
     CLC               ; CLC because movement is A-OK, and exit
     RTS
+    .RES 10, $FF      ; (the code behind stays where it is)
 
  ;; SMMove_Dmg  [$CDE4 :: 0x3CDF4]
  ;;  TP_SPEC_DAMAGE
@@ -3719,9 +3569,9 @@ PrepStandardMap:
     JSR SwapPRG_L
     LDX cur_map                 ; use current map to index the rate LUT
     LDA lut_BattleRates+1, X    ; get this map's rate (+1 because first entry is for overworld [unused])
-    STA battlerate              ; and record it
-
-    JMP GetSMTilePropNow        ; then get the properties of the current tile, and exit
+    JMP EnterMap                ; and record it; then get the properties of the current tile, and exit
+    NOP
+    NOP
 
  ;; the LUT containing the music tracks for each tileset
 
