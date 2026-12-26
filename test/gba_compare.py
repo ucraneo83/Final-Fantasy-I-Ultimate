@@ -48,7 +48,7 @@ def dice(n=64):
     T.gba_dice(G, a, n)
     g.dice(d)
 def clear():
-    EW[:] = bytes(0x40000)
+    C.memset(EW, 0, 0x40000)
     pk(CTL, "I", BASE)
     pk(BASE + 0x4AEC, "I", CHARS)
 
@@ -234,16 +234,108 @@ def wake():
         nes.append((ail & ~g.a & 0xFFFF, g.r(S["u_newail"] + i)))
     same("end of the round (ailments, flag)", nes, q, units)
 
-# ---- physical attacks
-def physical():
+# ---- the start of a battle: surprise and first strike (0x78970; our U_Surprise)
+for a in (0x080726FC, 0x0818AC28, 0x0818ABFC, 0x080704F4):
+    T.gba_hook(G, a, 0)                            # its sound and drawing
+FORM = [ROM[0x22D3E4 + 20 * i:0x22D3E4 + 20 * i + 20] for i in range(256)]
+wrapped = {}                                       # cases where a number of the GBA goes below 0 and wraps around: name -> [count, as documented]
+
+def wrap(what, nes, want, info):
+    n = wrapped.setdefault(what, [0, 0])
+    n[0] += 1
+    n[1] += nes == want
+    if nes != want and n[0] - n[1] < 5:
+        print(f"  {what}: NES {nes}, not {want}  {info}")
+
+def surprise():
     clear()
-    enemy = random.random() < .6                   # an enemy attacks
+    dice(4)
+    f = random.randrange(256)
+    while FORM[f][1]:                              # (without the check on both sides: Battle_AfterFadeIn)
+        f = random.randrange(256)
+    agi, luck = random.choice(((random.randrange(1, 100), random.randrange(1, 100)), (random.randrange(1, 20), random.randrange(1, 20)), (99, 99)))
+    pk(CHARS + 30, "B", agi), pk(CHARS + 33, "B", luck), pk(BASE + 0x4B72, "H", f)
+    gba(0x78970, CTL, 0)
+    q = gt(BASE + 0x48E7, "B")[0]
+    g.w(0x6111, agi), g.w(0x6114, luck), g.w(S["btlform_surprise"], FORM[f][2])
+    g.call("U_Surprise")
+    a = (agi + luck) >> 3
+    if a + dice.keep[0] % (100 - a) < FORM[f][2]:
+        return wrap("surprise", g.a, 2, (agi, luck, f))
+    same("surprise", g.a, q, (agi, luck, f))
+
+# ---- what a monster does (0x79B3C; our U_EnemyPlan)
+def plan():
+    clear()
+    dice(40)
+    f = random.randrange(256)
+    lead = random.choice((random.randrange(1, 100), random.randrange(1, 40)))
+    pk(0x02000584, "I", CHARS - 0x7AC), pk(CHARS + 15, "B", lead), pk(BASE + 0x4B72, "H", f)
+    e = random.choice((random.randrange(128), 127, random.choice([i for i in range(128) if ROM[0x22F0B8 + i] != 44])))
+    mor = random.choice((ROM[0x223F4C + 32 * e + 6], random.randrange(256)))
+    ail = random.choice((0, 0, 0, 0x40, 0x04, 0x08, 0x4C))
+    k = random.randrange(9)                        # one monster, in any place
+    L_ = ROM[0x22F17C + 16 * ROM[0x22F0B8 + e]:][:16]
+    pos = random.randrange(8 if L_[2] != 255 else 1), random.randrange(4 if L_[11] != 255 else 1)
+    for i in range(4):
+        pk(UNIT(i) + 8, "HH", 100, 100)
+    for i in range(9):
+        pk(UNIT(4 + i) + 65, "B", e if i == k else 255)
+        g.w(S["btl_enemyIDs"] + i, e if i == k else 255)
+    u = UNIT(4 + k)
+    pk(u, "H", ail), pk(u + 6, "B", mor), pk(u + 8, "HH", 100, 100), pk(CTL + 32 + 4 * k, "BB", *pos)
+    gba(0x79B3C, CTL)
+    cmd, num = gt(u + 60, "HH")
+    q = {7: (0, 0), 8: (1, num), 9: (2, 0)}[cmd] + gt(CTL + 32 + 4 * k, "BB")
+    r = S["btl_enemystats"] + 20 * k
+    g.w(r + S["en_ailments"], ail), g.w(r + S["en_morale"], mor), g.w(r + S["en_aimagpos"], pos[0]), g.w(r + S["en_aiatkpos"], pos[1])
+    g.w(0x6126, lead - 1), g.w(S["btlform_norun"], FORM[f][1])
+    g.call("U_EnemyPlan", x=k)
+    n = g.r(S["u_t"])
+    nes = (g.a, gid(n) if g.a == 1 else 0, g.r(r + S["en_aimagpos"]), g.r(r + S["en_aiatkpos"]))
+    info = (e, "leader", lead, "morale", mor, "formation", f, "ailments", ail, pos)
+    v = mor - lead + dice.keep[0] % 50
+    if not FORM[f][1] and mor < lead:
+        return wrap("monster with a morale below the leader's level", nes[0], 2, info)
+    if not FORM[f][1] and v > 255:
+        return wrap("monster with a morale near 255", nes[0] != 2, True, info)
+    same("what it does", nes, q, info)
+
+# ---- running (0x7ACEC; our U_TryRun)
+def running():
+    clear()
+    dice(4)
+    c = character()
+    pk(CHARS + 13, "B", c["cls"])
+    who = random.randrange(4)
+    gba(0x71EC8, BASE, 0)                          # intelligence and agility with the gear
+    st = gt(UNIT(0) + 54, "BB") + (c["st"][4],)
+    pk(UNIT(who) + 54, "3B", *st), pk(UNIT(who), "H", 0), pk(UNIT(who) + 8, "HH", 100, 100)
+    ids = [random.choice((random.randrange(128), 255)) for _ in range(9)]
+    if set(ids) == {255}:
+        ids[random.randrange(9)] = random.randrange(128)
+    for i, e in enumerate(ids):
+        pk(UNIT(4 + i) + 65, "B", e), pk(UNIT(4 + i) + 8, "HH", 100, 100)
+        g.w(S["btl_enemyIDs"] + i, e)
+    pk(CTL + 80, "B", who), pk(CTL + 22, "B", 2), pk(BASE + 0x4B72, "H", 0)
+    gba(0x7ACEC, CTL, who)
+    q = {3: 1, 4: 0}[gt(CTL + 22, "B")[0]]
+    g.call("U_Recalc", x=0)
+    for i in range(64):                            # (character 0 is the one with the numbers)
+        g.w(0x6100 + 64 * who + i, g.r(0x6100 + i))
+    g.call("U_TryRun", a=who)
+    same("running", g.p & 1, q, (who, st, ids))
+
+# ---- physical attacks
+def physical(confused=False):
+    clear()
+    enemy = confused or random.random() < .6       # an enemy attacks (confused: another enemy)
     r = lambda n: random.randrange(n)
     A = dict(atk=random.choice((r(60), r(256))), acc=random.choice((r(60), r(256))), crit=random.choice((r(41), r(100))), hits=1 + r(12), mult=r(3),
              el=random.choice((0, 1 << r(8))), cat=random.choice((0, 1 << r(8))), ail=random.choice((0, 0, 8, 16, 64)), aa=random.choice((0, 4, 16, 1)) if enemy else 0)
     D = dict(eva=random.choice((r(70), r(256))), df=random.choice((r(40), r(256))), mdef=random.choice((r(100), r(256))), weak=r(256) if r(2) else 0, res=r(256) if r(2) else 0,
              cat=random.choice((0, r(256))), ail=random.choice((0, 0, 0, 8, 16, 32, 64)))
-    a, d = (4, 0) if enemy else (0, 4)
+    a, d = (4, 5) if confused else (4, 0) if enemy else (0, 4)
     for i, u in ((a, A), (d, D)):
         pk(UNIT(i), "H", u["ail"])
         pk(UNIT(i) + 8, "HH", 999, 999)
@@ -259,7 +351,7 @@ def physical():
                      attacker_category=A["cat"], attacker_ailments=A["ail"], attacker_attackailment=A["aa"], defender_evade=D["eva"], defender_absorb=D["df"], defender_magdef=D["mdef"],
                      defender_elemweakness=D["weak"], defender_elemresist=D["res"], defender_category=D["cat"], defender_ailments=D["ail"]).items():
         g.w(S["btl_" + k], v)
-    g.w(S["battle_defenderisplayer"], enemy)
+    g.w(S["battle_defenderisplayer"], enemy and not confused)
     g.call("U_PhysSetup"), g.call("U_PhysHits")
     same("physical", [g.r16(S["battle_totaldamage"]), g.r(S["battle_hitsconnected"]), g.r(S["u_ail"])], q, (A, D, enemy))
 
@@ -360,7 +452,14 @@ def spell(n=None, fx=None):
     diff = {k: (e[k], q[k]) for k in e if e[k] != q[k]}
     same("effect %d (NES, GBA)" % m[4], diff, {}, info)
 
-if "levels" not in ARGS:                           # (two parts, to run side by side: rest, levels)
+if "rest" not in ARGS and "levels" not in ARGS:    # (three parts, to run side by side: monsters, rest, levels)
+    section("surprise and first strike", surprise, 4 * N)
+    section("what the monsters do: attack, spell, special, run away", plan, 6 * N)
+    section("running", running, 2 * N)
+    section("a confused monster attacks another one", lambda: physical(True), N)
+    for w, (n, ok) in wrapped.items():
+        check(n == ok, f"{w}: {n} cases (the GBA's number wraps around: docs/RULES.md), {n - ok} not as meant")
+if "monsters" not in ARGS and "levels" not in ARGS:
     section("attack, accuracy, defense, evade", derived, N)
     section("level up", level, N)
     section("physical attacks", physical, N)
@@ -369,7 +468,7 @@ if "levels" not in ARGS:                           # (two parts, to run side by 
     section("damage spells", lambda: spell(fx=(1, 2)), N)
     section("cures", lambda: spell(fx=(6, 7)), N)
     section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)
-if "rest" not in ARGS:
+if "rest" not in ARGS and "monsters" not in ARGS:
     section("level up: all 12 classes x 98 levels (rounds)", every_level, 2)
     section("24 careers from level 1 to 99, with and without the class change (rounds)", careers, 2)
 done()

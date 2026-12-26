@@ -16,7 +16,7 @@ BANK_THIS = $0C
 
 .import FarJsr
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
-.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList, U_NewAilment, U_RoundAil
+.import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList, U_NewAilment, U_RoundAil, U_Surprise, U_TryRun, U_EnemyPlan
 
 .segment "BANK_0C"
 
@@ -99,20 +99,6 @@ data_EnemyStats:
 
 lut_BattlePalettes:
   .INCBIN "bin/0C_8F20_battlepalettes.bin"
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  LUT for Enemy AI [$9020 :: 0x31030]
-;;
-;;    $10 bytes per AI
-;;
-;;  byte      0 = chance to cast spell         ($00-80)
-;;  byte      1 = chance to use special attack ($00-80)
-;;  bytes   2-9 = magic spells available.  Each entry 0-based.  Or 'FF' to mark end of spells
-;;  bytes $B-$E = special attacks (0 based), or 'FF' to mark end of attacks
-
-lut_EnemyAi:
-  .INCBIN "bin/0C_9020_aidata.bin"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -361,48 +347,12 @@ Battle_AfterFadeIn:
     AND #$01                ; see if "no run" bit is set.  If it is, there is no strike first/surprised check
     BNE BattleLogicLoop
     
-    ; This block of code does some math to see if the party will be surprised or
-    ;   get a first strike in the battle.  The end result of this math is:
-    ; 
-    ; S = (leaders_agility + leaders_luck) / 8
-    ; V = random[S+S, S+100] - surpised_rate
-    ;
-    ; if V <  11, party is surprised  (possibly BUGGED, since 0 is a valid value, should this be 10 instead of 11?)
-    ; if V >= 90, party strikes first
-    ; otherwise, normal fight
+    FARJSR U_Surprise       ; Ultimate: the rule of Dawn of Souls
+    CMP #1
+    BCC BattleLogicLoop     ; 0: a normal fight
+    BNE @Surprised          ; 2: surprised
     
-    LDA #$00
-    STA btl_mathbuf+1   ; clear high byte of mathbuf0
-    
-    LDA ch_agil
-    CLC
-    ADC ch_luck
-    LSR A
-    LSR A
-    LSR A
-    STA btl_mathbuf     ; mathbuf0 = (agil+luck)/8   -- party leader's stats only
-    
-    LDX #100
-    JSR RandAX          ; random value between that and 100
-    TAX
-    
-    LDA #$00
-    JSR MathBuf_Add     ; add random value, effectively creating range of [2*stat, stat+100], where 'stat' is above agil+luck value
-    LDX btlform_surprise; get surprise rate
-    LDA #$00
-    JSR MathBuf_Sub     ; subtracts surprise rate from that value
-    
-    LDY btl_mathbuf         ; put value in XY
-    LDX btl_mathbuf+1
-    JSR ZeroXYIfNegative    ; clip at 0 (pointless, because MathBuf_Sub already does this)
-    
-    TYA                     ; drop high byte and check low byte
-    CMP #11
-    BCC @Surprised          ; if < 11, SURPRISED!
-    CMP #90
-    BCC BattleLogicLoop     ; if < 90, normal fight
-    
-      ; otherwise (>= 90), STRIKE FIRST
+      ; 1: STRIKE FIRST
       LDA #BTLMSG_STRIKEFIRST
       JSR DrawBtlMsg_ClearCombatBoxes   ; draw strike first message
       INC btl_strikingfirst             ; set flag
@@ -3534,8 +3484,7 @@ Battle_PlayerTryRun:
     PHA                             ; backup player ID
     JSR DrawPlayerAttackerCombatBox ; draw attacker box
     PLA                             ; restore ID
-    
-    JSR PrepCharStatPointers        ; prep stat pointers for later
+    STA $88
     
     LDA btl_strikingfirst           ; are we striking first?
     BNE @Success                    ; If yes, run success is guaranteed
@@ -3544,17 +3493,9 @@ Battle_PlayerTryRun:
     AND #$01                        ; if the 'no run' bit is set in the formation,
     BNE @Fail                       ;   then failure is guaranteed.
     
-    ; Run if:  Luck > random[0, level+15]
-    LDY #ch_level - ch_stats
-    LDA (btl_ob_charstat_ptr), Y    ; (0-based)
-    CLC
-    ADC #16
-    TAX
-    LDA #$00
-    JSR RandAX
-    LDY #ch_luck - ch_stats
-    CMP (btl_ob_charstat_ptr), Y
-    BCC @Success
+    LDA $88                         ; Ultimate: the rule of Dawn of Souls: C set = away
+    FARJSR U_TryRun
+    BCS @Success
 
   @Fail:
     LDA #BTLMSG_CANTRUN             ; on failure, print 'Can't Run' 
@@ -3769,17 +3710,6 @@ PlayerAttackEnemy_Physical:
     STX battle_defender_index   ; set defender index
     STX btl_defender
     
-    TXA
-    JSR GetEnemyStatPtr
-    STA $84                         ; $84,85 points to enemy stats in RAM
-    STX $85
-    LDY #en_romptr
-    LDA ($84), Y
-    STA $86
-    INY
-    LDA ($84), Y
-    STA $87                         ; $86,87 points to enemy stats in ROM
-    
     ;;;;;;;;;;;;;;;;;;;;;;;;
     ;; Attacker/PLAYER stats
     LDA #$00                        ; clear this value to zero to indicate the defender
@@ -3838,33 +3768,7 @@ PlayerAttackEnemy_Physical:
     
     ;;;;;;;;;;;;;;;;;;;;;;;;
     ;; Defender/ENEMY stats
-    LDY #en_ailments                ; ailment from RAM
-    LDA ($84), Y
-    STA btl_defender_ailments
-    
-    LDY #ENROMSTAT_CATEGORY         ; category from ROM
-    LDA ($86), Y
-    STA btl_defender_category
-    
-    LDY #ENROMSTAT_ELEMWEAK         ; elemental weakness from ROM
-    LDA ($86), Y                    ; BUGGED - it should be taking this from enemy RAM stats, not from ROM stats
-    STA btl_defender_elemweakness   ;   as a result, spells which modify this (XFER) have no effect when used on enemies.
-    
-    LDY #en_evade                   ; evade from RAM
-    LDA ($84), Y
-    STA btl_defender_evade
-    
-    LDY #en_defense                 ; absorb/defense from RAM
-    LDA ($84), Y
-    STA btl_defender_absorb
-    
-    LDY #en_hp                      ; HP from RAM
-    LDA ($84), Y
-    STA btl_defender_hp
-    INY
-    LDA ($84), Y
-    STA btl_defender_hp+1
-    
+    JSR LoadEnemyDefender
     
     LDA battle_attacker_index       ; set btl_attacker
     ORA #$80
@@ -3874,16 +3778,7 @@ PlayerAttackEnemy_Physical:
     JSR DoPhysicalAttack            ; Do the attack!!
     ;;;;;;;;;;;;;;;;;;;;
     
-    LDY #en_ailments                ; IB ailements
-    LDA btl_defender_ailments
-    STA ($84), Y
-    
-    LDY #en_hp                      ; IB HP
-    LDA btl_defender_hp
-    STA ($84), Y
-    INY
-    LDA btl_defender_hp+1
-    STA ($84), Y
+    JSR SaveEnemyDefender
     
     LDY #btlch_ailments             ; update attacker ailments (pointless, they're not changed by physical attacks)
     LDA btl_attacker_ailments
@@ -3911,61 +3806,9 @@ EnemyAttackPlayer_Physical:
                                     ; btl_defender is set later
     JSR PrepCharStatPointers        ; get pointer to char stats in btl_ib_charstat_ptr and btl_ob_charstat_ptr
     
-    STX battle_attacker_index       ; record attacker index
-    STX btl_attacker
-    TXA
-    JSR GetEnemyStatPtr             ; get pointer to enemy stats in XA
-    
-    STA $84                 ; pointer to enemy RAM stats at $84,85
-    STX $85
-    LDY #en_romptr
-    LDA ($84), Y
-    STA $86
-    INY
-    LDA ($84), Y
-    STA $87                 ; pointer to enemy ROM stats at $86,87
-        
-    ;;;;;;;;;;;;;;;;;;;;;
-    ; Attacker ENEMY stats
-    
-    LDA #$01                    ; mark that the defender is a player and not an enemy
+    JSR LoadEnemyAttacker           ; X = the monster
+    LDA #$01                        ; the defender is a player and not an enemy
     STA battle_defenderisplayer
-    
-    LDY #en_strength            ; strength from RAM
-    LDA ($84), Y
-    STA btl_attacker_strength
-    
-    LDY #ENROMSTAT_CATEGORY     ; category from ROM (this doesn't really make sense because 
-    LDA ($86), Y                ;   defending player does not have any category)
-    STA btl_attacker_category
-    
-    LDY #ENROMSTAT_UNKNOWN_E    ; the element of its attack (the original used its weakness)
-    LDA ($86), Y
-    STA btl_attacker_element    ;  attacking with fire.
-    
-    LDX battle_attacker_index   ; accuracy
-    LDA u_enhit, X
-    STA btl_attacker_hitrate
-    
-    LDY #en_numhitsmult         ; num hits multiplier from RAM
-    LDA ($84), Y
-    STA btl_attacker_numhitsmult
-    
-    LDY #ENROMSTAT_NUMHITS      ; num hits from ROM
-    LDA ($86), Y
-    STA btl_attacker_numhits
-    
-    LDY #ENROMSTAT_CRITRATE     ; crit rate from ROM
-    LDA ($86), Y
-    STA btl_attacker_critrate
-    
-    LDY #ENROMSTAT_ATTACKAIL    ; attack ailment from ROM  (curse you, Sorcerers!!!)
-    LDA ($86), Y
-    STA btl_attacker_attackailment
-    
-    LDY #en_ailments            ; inflicted ailments from RAM
-    LDA ($84), Y
-    STA btl_attacker_ailments
     
     ;;;;;;;;;;;;;;;;;;;;;
     ; Defender PLAYER CHARACTER stats
@@ -4049,18 +3892,139 @@ EnemyAttackPlayer_Physical:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+LoadEnemyAttacker:                  ; X = the slot of the monster
+    STX battle_attacker_index       ; record attacker index
+    STX btl_attacker
+    TXA
+    JSR GetEnemyStatPtr             ; get pointer to enemy stats in XA
+    
+    STA $84                 ; pointer to enemy RAM stats at $84,85
+    STX $85
+    LDY #en_romptr
+    LDA ($84), Y
+    STA $86
+    INY
+    LDA ($84), Y
+    STA $87                 ; pointer to enemy ROM stats at $86,87
+        
+    ;;;;;;;;;;;;;;;;;;;;;
+    ; Attacker ENEMY stats
+    
+    LDY #en_strength            ; strength from RAM
+    LDA ($84), Y
+    STA btl_attacker_strength
+    
+    LDY #ENROMSTAT_CATEGORY     ; category from ROM (this doesn't really make sense because 
+    LDA ($86), Y                ;   defending player does not have any category)
+    STA btl_attacker_category
+    
+    LDY #ENROMSTAT_UNKNOWN_E    ; the element of its attack (the original used its weakness)
+    LDA ($86), Y
+    STA btl_attacker_element    ;  attacking with fire.
+    
+    LDX battle_attacker_index   ; accuracy
+    LDA u_enhit, X
+    STA btl_attacker_hitrate
+    
+    LDY #en_numhitsmult         ; num hits multiplier from RAM
+    LDA ($84), Y
+    STA btl_attacker_numhitsmult
+    
+    LDY #ENROMSTAT_NUMHITS      ; num hits from ROM
+    LDA ($86), Y
+    STA btl_attacker_numhits
+    
+    LDY #ENROMSTAT_CRITRATE     ; crit rate from ROM
+    LDA ($86), Y
+    STA btl_attacker_critrate
+    
+    LDY #ENROMSTAT_ATTACKAIL    ; attack ailment from ROM  (curse you, Sorcerers!!!)
+    LDA ($86), Y
+    STA btl_attacker_attackailment
+    
+    LDY #en_ailments            ; inflicted ailments from RAM
+    LDA ($84), Y
+    STA btl_attacker_ailments
+    RTS
+
+LoadEnemyDefender:                  ; the monster in slot battle_defender_index
+    LDA battle_defender_index
+    JSR GetEnemyStatPtr
+    STA $84                         ; $84,85 points to enemy stats in RAM
+    STX $85
+    LDY #en_romptr
+    LDA ($84), Y
+    STA $86
+    INY
+    LDA ($84), Y
+    STA $87                         ; $86,87 points to enemy stats in ROM
+    
+    LDY #en_ailments                ; ailment from RAM
+    LDA ($84), Y
+    STA btl_defender_ailments
+    
+    LDY #ENROMSTAT_CATEGORY         ; category from ROM
+    LDA ($86), Y
+    STA btl_defender_category
+    
+    LDY #ENROMSTAT_ELEMWEAK         ; elemental weakness from ROM
+    LDA ($86), Y                    ; BUGGED - it should be taking this from enemy RAM stats, not from ROM stats
+    STA btl_defender_elemweakness   ;   as a result, spells which modify this (XFER) have no effect when used on enemies.
+    
+    LDY #en_evade                   ; evade from RAM
+    LDA ($84), Y
+    STA btl_defender_evade
+    
+    LDY #en_defense                 ; absorb/defense from RAM
+    LDA ($84), Y
+    STA btl_defender_absorb
+    
+    LDY #en_hp                      ; HP from RAM
+    LDA ($84), Y
+    STA btl_defender_hp
+    INY
+    LDA ($84), Y
+    STA btl_defender_hp+1
+    RTS
+
+SaveEnemyDefender:
+    LDY #en_ailments                ; IB ailements
+    LDA btl_defender_ailments
+    STA ($84), Y
+    
+    LDY #en_hp                      ; IB HP
+    LDA btl_defender_hp
+    STA ($84), Y
+    INY
+    LDA btl_defender_hp+1
+    STA ($84), Y
+    RTS
+
+;;  EnemyAttackEnemy_Physical (Ultimate): a confused monster (btl_attacker) attacks the one in slot X
+EnemyAttackEnemy_Physical:
+    STX battle_defender_index
+    STX btl_defender
+    LDX btl_attacker
+    JSR LoadEnemyAttacker
+    LDA #0
+    STA battle_defenderisplayer
+    JSR LoadEnemyDefender
+    LDA #$20                        ; (the colours of the explosion)
+    STA btl_attacker_varplt
+    JSR DoPhysicalAttack
+    JMP SaveEnemyDefender
+
 LivingEnemy:                    ; X = enemy slot X, or if it is empty another one that is not
     JSR DoesEnemyXExist
-    BNE @Done
-  @Loop:
+    BNE :+
+RandomEnemy:                    ; X = a random monster that is there
     LDA #0
     LDX #8
     JSR RandAX
     TAX
     JSR DoesEnemyXExist
-    BEQ @Loop
-  @Done:
-    RTS
+    BEQ RandomEnemy
+  : RTS
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -4117,6 +4081,8 @@ DoPhysicalAttack:
     BNE @EnemyAttackingPlayer   ; jump ahead if enemy is attacking a player
     
   @PlayerAttackingEnemy:
+    LDA btl_attacker
+    BPL @Hurt                   ; (Ultimate: a confused monster attacks a monster)
     LDX btl_attacker_graphic    ; If the graphic is zero... then we shouldn't draw it
     BNE :+
       INC btlattackspr_nodraw   ; set set the 'nodraw' flag for attack sprites
@@ -4126,6 +4092,7 @@ DoPhysicalAttack:
     LDA battle_attacker_index   ; the attacker (0-3)
     JSR WalkForwardAndStrike    ; Do the animation to walk the character forward, swing their weapon, and walk back
     
+  @Hurt:
     LDA btl_defender_ailments
     AND #AIL_DEAD | AIL_STONE
     BNE :+                      ; if the enemy target is not already dead or stone...
@@ -6280,59 +6247,16 @@ Battle_DoEnemyTurn:
       LDA #ALTBTLMSG_CURED_1
       BNE @PrintAndEnd
       
-  : JSR DrawCombatBox_Attacker          ; otherwise, the enemy is confused....
-    LDA #MG_FIRE - MG_START             ;   cast FIRE on a random enemy  -- which is totally lame.  I would expect stronger
-    STA btl_attackid            ;   enemies to have a stronger attack.
-    LDA #0
-    STA btlmag_fakeout_ailments
-    JSR Battle_PrepareMagic     ; Note that even though we are casting FIRE, the attack combat box is never drawn, so
-    JSR Battle_CastMagicOnRandEnemy ;   it *looks* like a physical attack.
-    JMP Battle_EndMagicTurn     ; then end the turn (the enemy may have beaten the last one)
+  : JSR RandomEnemy             ; Ultimate: it attacks one of its own side, or itself (0x79BBE)
+    JMP EnemyAttackEnemy_Physical
 
     ;;  Code reaches here if enemy has normal status -- not stunned, asleep, or confused.  It can just do
     ;;  its normal action:
   @EnemyActive_AndNotConfused:
-        @enrom = $9C            ; local - points to enemy data in ROM
-        
-    LDY #en_romptr
-    LDA (@enram), Y
-    STA @enrom
-    INY
-    LDA (@enram), Y
-    STA @enrom+1           ; pointer to enemy ROM data in $9C,9D  (for Enemy_DoAi)
-    
-    LDA ch_level                ; the level of the party leader (Dawn of Souls: once, not
-    CLC                         ;  twice; the levels go up to 99 now)
-    ADC #1
-    STA $9E             ; $9E = level of party leader
-    
-    ; Check the enemy's morale and see if they are going to run away.
-    ; The formula for this is:
-    ;
-    ;   V = X + Morale - L
-    ;
-    ; where:
-    ;   X = random number between [0,49]
-    ;   Morale = enemy's morale stat
-    ;   L = level of the party leader.
-    ;
-    ;   if V is less than $50, the enemy will run!
-    
-    LDY #en_morale
-    LDA (@enram), Y     ; morale
-    SEC
-    SBC $9E
-    BCC @RunAway        ; run if morale < level_of_leader
-    STA $9E             ; store Morale-L in 9E
-    LDA #$00
-    LDX #49
-    JSR RandAX          ; random between [0,49]
-    CLC
-    ADC $9E             ; A is now 'V' above... X+Morale-L
-    BCS Enemy_DoAi      ; if > 255, do not run
-    CMP #$50
-    BCS Enemy_DoAi      ; if >= $50, do not run
-    ; Otherwise, fall through to @RunAway
+    LDX btl_attacker            ; Ultimate: Dawn of Souls decides (ult_ai.asm)
+    FARJSR U_EnemyPlan
+    CMP #2
+    BNE Enemy_DoAi
     
   @RunAway:
     JSR DrawCombatBox_Attacker
@@ -6390,122 +6314,18 @@ ShowAltBattleMessage_ClearAllBoxes:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  EnemyAi_ShouldPerformAction  [$B294 :: 0x332A4]
+;;  Enemy_DoAi
 ;;
-;;  input:   A = 'rate' between $00-80
-;;  output:  C = CLEAR if the action should be performed.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-EnemyAi_ShouldPerformAction:
-    STA $07CF       ; store rate
-    LDA #$00
-    LDX #$80
-    JSR RandAX      ; rand[ 0, 128 ]
-    CMP $07CF       ; C clear if rand is less than rate (action should be performed)
-    RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Enemy_DoAi  [$B2A2 :: 0x332B2]
-;;
-;;    Have the enemy check its AI and pick an action to perform, then actually perform
-;;  the action.
-;;
-;;  input:  $9A,9B = points to enemy stats in RAM
-;;          $9C,9D = points to enemy stats in ROM
+;;    The monster does what U_EnemyPlan has chosen: A = 1 the spell or special attack in u_t (the
+;;  numbers of lut_MagicData), 0 = attack a random character.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 Enemy_DoAi:
-        @enram = $9A        ; input - pointer to enemy RAM stats
-        @enrom = $9C        ; input - pointer to enemy ROM stats
-        
-        @aiptr = $9E        ; local - pointer to enemy's AI data
-    
-    LDA #$00                    ; initialize high byte of AI pointer (in preparation for math below)
-    STA @aiptr+1                ;   (this could be done in the below math, but whatever)
-    
-    LDY #ENROMSTAT_AI
-    LDA (@enrom), Y
-    CMP #$FF                    ; get AI id from ROM (if it's read from ROM, why is it stored in RAM?)
-    BNE :+
-      JMP ChooseAndAttackPlayer ; no AI -- just attack a random player
-      
-    ; use enemy AI
-  : LDX #$10                ; get a pointer to this enemy's AI data
-    JSR MultiplyXA          ; $10 bytes per AI entry
-    CLC                     ;   end result, of this math:  @aiptr points to this enemy's AI data
-    ADC #<lut_EnemyAi
-    STA @aiptr
-    TXA
-    ADC #>lut_EnemyAi
-    STA @aiptr+1            ; pointer to AI data
-    
-    LDY #$00
-    LDA (@aiptr), Y                 ; Get byte 0 (magic rate)
-    JSR EnemyAi_ShouldPerformAction ; See if we should do a magic attack
-    BCS @CheckSpecialAttack         ; if not, jump ahead to check for special attacks
-    
-  @DoMagicAttack:
-    LDY #en_aimagpos
-    LDA (@enram), Y
-    AND #$07                        ; get current magic pos
-    JSR @IncrementAiPos             ; increment magic position
-    ADC #$02                        ; position+2 is the index to the spell to cast
-    TAY
-    LDA (@aiptr), Y                 ; get the spell to cast
-    CMP #$FF                        ; if $FF (empty slot)...
-    BNE :+
-      LDA #$00                      ; ...reset position, and start over
-      LDY #en_aimagpos
-      STA (@enram), Y
-      JMP @DoMagicAttack            ; keep going until we find a non-empty spell slot
-    
-  : JMP Enemy_DoMagicEffect         ; with the magic spell in A, do the magic attack
-    
-    ;;  This is like a mini-subroutine used by the surrounding code
-    ;;    it is always JSR'd to, never branched to.  So RTS is OK.
-  @IncrementAiPos:
-    PHA                             ; backup position
-    CLC
-    ADC #$01                        ; +1
-    STA (@enram), Y                    ; and write it back
-    PLA                             ; restore backup
-    RTS
-  
-  @CheckSpecialAttack:
-    LDY #$01
-    LDA (@aiptr), Y                 ; get special attack rate
-    JSR EnemyAi_ShouldPerformAction ; see if we should do it
-    BCS ChooseAndAttackPlayer       ; if not, just do a normal attack
-    
-    ; otherwise, do a special attack
-  @DoSpecialAttack:
-    LDY #en_aiatkpos            ; This block is the same as @DoMagicAttack -- the only difference
-    LDA (@enram), Y             ;   is it cycles through the 4 enemy attack slots instead of the
-    AND #$03                    ;   8 magic slots.
-    JSR @IncrementAiPos
-    ADC #$0B
-    TAY
-    LDA (@aiptr), Y
-    CMP #$FF
-    BNE :+
-      LDA #$00
-      LDY #en_aiatkpos
-      STA (@enram), Y
-      JMP @DoSpecialAttack
-  : CLC
-    ADC #$42                    ; add $42 to the special attack ID to indicate it's a special attack (0-3F are magic, and 40,41 are heal/pure potions)
-    JMP Enemy_DoMagicEffect     ; and perform the special attack
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  ChooseAndAttackPlayer  [$B319 :: 0x33329]
-;;
-;;    Choose a random player target, and then do a physical attack against them.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+    CMP #1
+    BNE ChooseAndAttackPlayer
+    LDA u_t
+    JMP Enemy_DoMagicEffect
 
 ChooseAndAttackPlayer:
     JSR GetRandomPlayerTarget       ; get random target
@@ -6966,15 +6786,8 @@ Enemy_DoMagicEffect:
     JSR Battle_PrepareMagic                 ; load magic's stats
     JSR PrepareEnemyMagAttack               ; load attacker's stats (never used!  Pointless!)
     
-    LDY #en_ailments
-    LDA (@enram), Y                         ; get this enemy's ailments
-    AND #AIL_MUTE                           ; are they muted?
-    BEQ :+
-      JSR DrawCombatBox_Attack              ; if yes, draw their attack name
-      LDA #ALTBTLMSG_INEFFECTIVE            ; but then just say "ineffective"
-      JMP ShowAltBattleMessage_ClearAllBoxes; then clear boxes and exit
-    
-  : LDY #MAGDATA_TARGET                 ; get the spell's Target byte
+                                        ; (Ultimate: the silenced choose no spells, U_EnemyPlan; the rest works)
+    LDY #MAGDATA_TARGET                 ; get the spell's Target byte
     LDA (btl_magdataptr), Y
     JSR Battle_EnemyMagic_CastOnTarget  ; and use it to cast this spell!
   ; JMP Battle_EndMagicTurn             ; <- flow into -- end the turn
