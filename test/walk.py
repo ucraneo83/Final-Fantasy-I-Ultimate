@@ -249,9 +249,28 @@ def fight_through(g, goal, beside):
     return False
 
 
+def up_to(g, goal, beside):
+    """somebody walks about in the way to goal: goes up to them, but not onto the goal (a stair).  True = a step was made"""
+    path, (W, H), first = way(g, goal, beside, True)[0], size(g), here(g)
+    for d in (path or ()) if beside else (path or ())[:-1]:
+        q = (here(g)[0] + DIRS[d][0]) % W, (here(g)[1] + DIRS[d][1]) % H
+        for _ in range(60):
+            if q not in objects(g):
+                break
+            g.wait(10)
+        else:
+            break
+        g.press(d, hold=4), g.wait(24)
+        window(g)
+        if here(g) != q:
+            break
+    return here(g) != first
+
+
 def walk(g, goal, beside=False, quiet=True):
     """goes there. False = no way.  quiet = no battles on the way"""
     m, (W, H) = g.r(g.sym["cur_map"]), size(g)
+    ups = 0
     for _ in range(400):
         if quiet:
             g.w(g.sym["battlerate"], 0)
@@ -269,7 +288,10 @@ def walk(g, goal, beside=False, quiet=True):
                     g.press(d, hold=4), g.wait(20)
             path, last = way(g, goal, beside)
         longest[0] = max(longest[0], waited / 2)
-        if path is None:
+        if path is None:                    # (a crowd: the whole way is never free at once.  Up to the next one, and past them)
+            if ups < 40 and up_to(g, goal, beside):
+                ups += 1
+                continue
             return False
         for i, d in enumerate(path):
             a = here(g)

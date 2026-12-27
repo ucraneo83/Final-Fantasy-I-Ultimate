@@ -204,7 +204,8 @@ def bahamut(g):
     return down(g)
 
 
-def ghosts(g):
+def at_rest(g):
+    """the twenty ghosts are spoken to"""
     d = g.r(g.sym["soc_floor"])
     for i in range(20):
         f = meet(g, i)
@@ -212,6 +213,12 @@ def ghosts(g):
         if i == 9:
             leave_by(g, ways_out(g, 3)[0])
             check(g.r(g.sym["soc_floor"]) == d, "too early for the stairs")
+
+
+def ghosts(g):
+    d = g.r(g.sym["soc_floor"])
+    if not gone(g):                             # (a whole visit has done it, for the chests)
+        at_rest(g)
     check(meet(g, 20) == [], "the old one thanks")
     leave_by(g, ways_out(g, 3)[0])
     return g.r(g.sym["soc_floor"]) == d + 1
@@ -413,15 +420,16 @@ def houses():
             if not travel(h, (x, y), beside=True):
                 continue
             h.w24(0x601C, 5000) if hasattr(h, "w24") else None
+            h.w(S["shop_id"], 0), h.w(S["shop_type"], 0xFF)     # (both are set when a shop opens)
             h.press("a"), h.wait(30)
             hit = bool(busy(h) or h.r(S["dlg_line"]))
             shop = 0
             for _ in range(40):
-                h.press("a", hold=2), h.wait(12)
-                if h.bank == 0x0E:
+                if h.r(S["shop_type"]) != 0xFF:
                     shop = h.r(S["shop_id"])
                     break
-                if floor(h) and not busy(h):
+                h.press("a", hold=2), h.wait(12)
+                if floor(h) and not busy(h) and h.r(S["shop_type"]) == 0xFF:
                     break
             for _ in range(14):
                 h.press("b"), h.wait(30)
@@ -532,6 +540,8 @@ def visit_(d, seed, first, last):
         got = []
         if n in (152, 173):                                     # (who is in the way)
             check(meet(g, n == 152) == [{152: 139, 173: 144}[n] - 128], "the boss is beaten")
+        if n == 176 and c:                                      # (they wander about in the narrow way to a chest)
+            at_rest(g)
         world = g.r(S["soc_set"]) == WORLD
         for p in c:
             bag, gil = [g.r(0x6020 + k) for k in range(0xC7)], g.r24(0x601C)
