@@ -101,6 +101,12 @@ SINCE BUILD 1
 NOT IN, ON PURPOSE
   The extra dungeons of Dawn of Souls (Soul of Chaos), and what can only be found there.
 
+WHO MADE THIS
+  All of this project's own code was built with Claude, from Anthropic, under the
+  maintainer's supervision. It may be used by asking for permission and quoting the source.
+  It builds on Disch's disassembly, which is not covered by this. Final Fantasy belongs to
+  Square Enix; this is an unofficial fan project.
+
 BUILDS
   18 2026-12-26  88F7B79F  how often battles start, and five monster groups: as on the GBA
   17 2026-12-26  E691D3CB  what monsters do, surprises, first strikes, running: as on the GBA

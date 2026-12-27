@@ -24,3 +24,10 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
   (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_names` (every name on every screen), and
   `gba_compare` (the NES routines against the real GBA ones on the same dice). They
   run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen.
+
+## Who made this
+All of this project's own code (`src/ult_*.asm`, the changes in the other sources, `tools/`, `test/`) was built with Claude,
+from Anthropic, under the maintainer's supervision. It may be used by asking for permission and quoting the source.
+
+The disassembly it builds on is Disch's work and is not covered by this. Final Fantasy and its data belong to Square Enix;
+this is an unofficial fan project.
