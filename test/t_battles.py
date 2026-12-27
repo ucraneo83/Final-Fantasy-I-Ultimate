@@ -76,7 +76,7 @@ if __name__ == "__main__":
     form = open(VANILLA, "rb").read()[16 + 0x2C400:]
     used = lambda f: f < 128 or any(q & 15 for q in form[16 * (f & 127) + 14:16 * (f & 127) + 16])       # (some have no B variant)
     fs = [int(a, 16) for a in ARGS if a != "-v"] or [f for f in range(256) if used(f)]
-    with Pool(min(16, os.cpu_count())) as p:
+    with Pool(int(os.environ.get("JOBS", min(16, os.cpu_count())))) as p:
         for f, why in p.imap(fight, fs):
             check(why is None, f"formation {f:02X}" + (": " + why if why else ""))
     done()

@@ -1,6 +1,6 @@
 """Random buttons in battles and in the menus: nothing crashes, nothing is written to
 the screen outside of vblank, the numbers stay in range and no weapon or armor is
-lost or made.   python3 test/t_random.py [-v] [seeds]
+lost or made.   python3 test/t_random.py [-v] [seeds] [-1/4: the first quarter of them]
 """
 import random
 from multiprocessing import Pool
@@ -90,7 +90,8 @@ def play(seed):
 
 if __name__ == "__main__":
     n = int(next((a for a in ARGS if a.isdigit()), 24))
-    with Pool(min(16, os.cpu_count())) as p:
-        for s, why, info in p.imap(play, range(n)):
+    k, m = next((map(int, a[1:].split("/")) for a in ARGS if "/" in a), (1, 1))
+    with Pool(int(os.environ.get("JOBS", min(16, os.cpu_count())))) as p:
+        for s, why, info in p.imap(play, range(k - 1, n, m)):
             check(why is None, f"seed {s}: {why or info}")
     done()
