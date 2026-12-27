@@ -1,20 +1,29 @@
-FINAL FANTASY I ULTIMATE (NES)            build 21, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 FB70E9AD   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 23, 2026-12-27
+Final Fantasy - Ultimate.nes   CRC32 F5B069E8   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
-  The normal game was checked in Mesen, the extra dungeons so far only in the project's own
-  test emulator. Not yet checked on a real console.
+  Checked in Mesen, the extra dungeons too (every floor). Not yet checked on a real console.
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 20 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 22 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 23
+  Barrel       in Onrac one is asked before getting in, and sees the ride down to the Sunken
+               Shrine and up again, with the GBA's music "Into the Depths" (A or START: skip)
+  Hide-and-    the kid with the black, the blue or the red hair can be told from the others
+  seek         now (Whisperwind Cove)
+  Figures      flames, statues and dancers move as on the GBA, children and cats no longer
+               walk backwards, stones and chests stand still
+  Bosses       better colors for Barbariccia, Gilgamesh and the second Scarmiglione
+  Shops        buy their own kind only, as before (build 22 tried another way)
 
 NEW IN BUILD 21 (THE FOUR EXTRA DUNGEONS OF DAWN OF SOULS)
   Earthgift Shrine    cave west of Cornelia, open after Lich        5 floors
@@ -138,6 +147,8 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  23 2026-12-27  F5B069E8  barrel ride, figures and boss colors as on the GBA, hide-and-seek
+  22 2026-12-27  C05E8809  (a trial, taken back: every shop buys everything)
   21 2026-12-27  FB70E9AD  the four extra dungeons, new music, teachers, bridge scene
   20 2026-12-27  92D06623  party screen, crystals, film music, logo
   19 2026-12-27  0B919796  the GBA's title, opening film and its music

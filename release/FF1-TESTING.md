@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 21 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `FB70E9AD`
+Build 23 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `F5B069E8`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -63,6 +63,13 @@ screenshot and the save file (`.sav`) are enough.
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## New in build 23
+- Onrac, with the Oxyale: press A in front of the barrel. B stays, A gets in: the ride down with its music, and up again when you leave
+  the Sunken Shrine by the way you came.
+- Whisperwind Cove, the house with the boy who plays hide-and-seek: is the kid with the hair he names easy to tell from the others?
+- The bosses Barbariccia (Hellfire Chasm) and Gilgamesh (Lifespring Grotto): colors.
+- Flames, statues of the Fiends, children and cats in the extra dungeons: how they move.
 
 ## New in build 21: the four extra dungeons
 | Dungeon | Where | Opens after | Floors | Bosses |

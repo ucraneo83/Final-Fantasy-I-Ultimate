@@ -43,10 +43,18 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined Castle and Game Over, arranged for the NES's four voices by `tools/tunes.py`;
 the player is `src/tuneplay.inc`. In the normal game, temples, inns and those battles have them where Dawn of Souls has them.
 
+## Figures and the ride in the barrel
+- `tools/soc_people.py` reads which frame is down, up and left from the GBA's own animations (they are not in the same order for all).
+  What does not walk is one of three kinds: a thing (always the same picture), a flame (four pictures, 8 frames each) and a figure
+  with two pictures (the statues of the Fiends, the dancers). `Things` in `src/ult_soc.asm` shows them.
+- The hide-and-seek asks for the kid with the black, blue or red hair: exactly one child of the town has each.
+- `src/ult_ride.asm`, `tools/ride.py`: the barrel in Onrac asks first; then the ride down to the Sunken Shrine (light, ruins, bubbles,
+  fish) with "Into the Depths", and up again on the way back. A or Start ends it early.
+
 ## What is not like on the GBA
 - A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
 - The five gardens have fewer dancers side by side: the NES shows eight sprites in a line.
-- The barrel in Onrac: here one steps in, the GBA asks first. The walks and gestures of people in the story scenes of the normal game are the NES's.
+- The walks and gestures of people in the story scenes of the normal game are the NES's.
 - Where the ship of an outdoor floor is at first was not found in the GBA's data: here at the first place of the open sea that the party comes to.
 
 ## Tests
