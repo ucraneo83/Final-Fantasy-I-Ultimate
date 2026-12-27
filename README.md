@@ -8,9 +8,10 @@ weapons and armor, one MP pool, level 99, dash, and the bugs of the original fix
 gives `rom/ff1-ult.nes` (MMC3, 512 KB, 8 KB battery RAM) and `rom/ff1-ult.bps`, a
 patch for the original ROM. Needs cc65 and Python 3.
 
-Built from Disch's disassembly (github.com/Entroper/FF1Disassembly). No ROM, ROM
-data or GBA data is in this repository: `tools/rip.py` cuts the data out of your own
-NES ROM, `tools/dos_data.py` and `tools/dos_text.py` out of your own GBA ROM, at build time. The first
+Built from Disch's disassembly (github.com/Entroper/FF1Disassembly). No ROM and no data
+files of either game are in this repository: `tools/rip.py` cuts the data out of your own
+NES ROM, `tools/dos_data.py` and `tools/dos_text.py` out of your own GBA ROM, at build time.
+(The disassembled code keeps the small tables that are part of it.) The first
 commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 
 - `docs/RULES.md`: what is different from the original, and where the rules come from
