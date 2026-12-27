@@ -25,6 +25,7 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
   music for the NES out of your own ROMs at build time (`docs/FILM.md`)
 - `src/ult_soc.asm`, `src/ult_socbtl.asm`, `src/ult_socdata.asm` and `tools/soc*.py`: the extra dungeons; `src/ult_tunes.asm`, `src/tuneplay.inc` and
   `tools/tunes.py`: the music that Dawn of Souls has and the NES has not
+- `src/ult_ride.asm` and `tools/ride.py`: the ride in the barrel from Onrac to the Sunken Shrine
 - `src/ult_ai.asm` (bank $15): what the monsters do, surprises, running; `src/ult_steps.asm`: when battles start
 - `test/`: `t_steps` (how often battles start), `t_magic` (every spell and special in a real battle), `t_dash`, `t_battles` (every formation), `t_rules`, `t_random`, `t_dialogue`
   (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_all` (is everything of the extra dungeons in?), `t_soul` and `t_deep` (the dungeons played), `t_scenes` (teachers, Chancellor, the men at the bridge), `t_tunes` (the new music), `t_film` (title and film: timing, scenes, texts), `t_maps` (every map, unpacked by the game, against the original ROM), `t_names` (every name on every screen), and
