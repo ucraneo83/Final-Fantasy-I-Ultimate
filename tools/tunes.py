@@ -1,5 +1,5 @@
-"""The music of Dawn of Souls that the NES does not have: Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined
-Castle, Game Over, arranged for its two square waves, triangle and noise.  Taken from the user's own GBA ROM at build time.
+"""The music of Dawn of Souls that the NES does not have: Mini Boss Battle, Boss Battle A and B, Last Boss, Church, The Ruined
+Castle, Build that Bridge!, Restoration of the Crystals, Into the Depths, arranged for its two square waves, triangle and noise.  Taken from the user's own GBA ROM at build time.
 python3 tools/tunes.py <gba rom> <out>
     tunes.bin, tunes.inc.  A row of bytes for each voice: $00-$3F a note (0 = rest, 1 = key 33...; drums: which one) as long as the
     last $40+n said (n + 1 times 3 ticks), $80+n = phrase n, $C0+n = another sound, $E0 = the end of a phrase, $E1 = back to the
@@ -17,7 +17,7 @@ LEAD_, SECOND_, BASS_, HORN, PLUCK, ORGAN = range(6)        # sounds
 KICK, SNARE, HAT, CRASH, TOM, ROLL = range(1, 7)
 # the song; for the melody and the second voice the instruments in the order in which they are taken: in each bar the first one that
 # plays (which of its notes at the same time, sound); bass; drums: (instrument, program or None, key or None): which drum
-SONGS = (
+SONGS = (                           # (Inn, Game Over and The Lute are the original's shop music, $52 and Prelude, note for note)
     ("mini", 0xE715D4, ((3, HORN), (2, HORN)), ((0, SECOND_), (9, SECOND_)), (6,), {(8, None, 36): SNARE, (8, None, 37): CRASH, (7, None, None): 0}),
     ("boss_a", 0xE723F8, ((2, LEAD_), (5, HORN), (3, LEAD_), (6, HORN)), ((5, HORN), (3, SECOND_), (6, SECOND_), (4, SECOND_)), (9, 10),
      {(0, 124, None): SNARE, (0, 125, None): ROLL, (1, 121, None): CRASH, (1, 122, None): CRASH}),
@@ -27,13 +27,10 @@ SONGS = (
      {(0, None, 36): KICK, (0, None, 37): SNARE, (0, None, 38): HAT, (0, None, 39): CRASH, (0, None, 40): CRASH, (0, None, 41): CRASH, (0, None, 42): TOM,
       (0, None, 43): TOM, (0, None, 44): TOM, (0, None, 45): TOM, (0, None, 46): HAT}),
     ("church", 0xE6FCCC, ((0, ORGAN), (1, ORGAN)), ((4, ORGAN), (5, ORGAN)), (2, 3), {}),
-    ("inn", 0xE62C5C, ((4, HORN), (3, SECOND_)), ((3, SECOND_), (2, SECOND_)), (6, 0), {}),
     ("ruined", 0xE78258, ((2, HORN), (4, PLUCK)), ((9, PLUCK),), (1, 8), {}),
     ("bridge", 0xE76F40, ((0, HORN), (2, HORN)), ((1, SECOND_),), (3, 5), {}),
-    ("lute", 0xE76380, ((0, PLUCK),), ((2, PLUCK), (5, PLUCK)), (1,), {}),
     ("restore", 0xE78B68, ((3, PLUCK),), ((4, SECOND_), (1, SECOND_)), (2,), {}),
     ("depths", 0xE7691C, ((0, PLUCK), (2, PLUCK), (7, PLUCK), (6, PLUCK)), ((7, PLUCK), (6, PLUCK), (1, PLUCK), (4, SECOND_)), (3, 1), {}),
-    ("over", 0xE6F508, ((0, HORN),), ((4, SECOND_), (2, SECOND_)), (5, 7), {}),
 )
 
 
@@ -234,7 +231,7 @@ def song(g, address, lead, second, bass, drums):
 
 
 def beats(tempo):
-    """[(beat, its speed)]: where it changes within a beat (Game Over holds a moment), the beat takes as long as on the GBA"""
+    """[(beat, its speed)]: where it changes within a beat, the beat takes as long as on the GBA"""
     at = lambda t: [b for q, b in tempo if q <= t][-1]
     out = []
     for beat in sorted({t // 24 + k for t, _ in tempo for k in (0, 1)}):

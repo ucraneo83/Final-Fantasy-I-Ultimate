@@ -4,8 +4,9 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  FF1 Ultimate: the music that Dawn of Souls added: for battles (Mini Boss Battle, Boss Battle A and B, Last Boss), and Church, Inn,
-;;  The Ruined Castle, Game Over, Build that Bridge!, The Lute and Restoration of the Crystals
+;;  FF1 Ultimate: the music that Dawn of Souls added: for battles (Mini Boss Battle, Boss Battle A and B, Last Boss), and Church,
+;;  The Ruined Castle, Build that Bridge!, Restoration of the Crystals and Into the Depths.  (Inn, Game Over and The Lute are the original's
+;;  own: the music of the shops, $52 and the Prelude)
 ;;
 ;;    tools/tunes.py arranges it for the NES and says how the data look.  music_track = $60-$6B starts one of them (a number
 ;;  below $60 is a track of the original, which ends it); CallMusicPlay comes here in every frame while one plays.  It uses the
@@ -78,17 +79,14 @@ Tune3: .incbin "gba/tune_last.bin"
 TUNE_BANK = 2
 TUNE_MASK = 7
 .include "tuneplay.inc"
-lut_TuneLo: .byte <Tune8, <Tune9, <TuneA, <TuneB, <Tune4, <Tune5, <Tune6, <Tune7      ; ($68-$6B, $64-$67)
-lut_TuneHi: .byte >Tune8, >Tune9, >TuneA, >TuneB, >Tune4, >Tune5, >Tune6, >Tune7
+lut_TuneLo: .byte <Tune8, 0, <TuneA, <TuneB, <Tune4, 0, <Tune6, 0      ; ($68-$6B, $64-$67; Inn, Game Over and the lute are the original's $4F, $52, $41)
+lut_TuneHi: .byte >Tune8, 0, >TuneA, >TuneB, >Tune4, 0, >Tune6, 0
 .endscope
 U_Tune2:
     JMP TunesB::Frame
 
 Tune4: .incbin "gba/tune_church.bin"
-Tune5: .incbin "gba/tune_inn.bin"
 Tune6: .incbin "gba/tune_ruined.bin"
-Tune7: .incbin "gba/tune_over.bin"
 Tune8: .incbin "gba/tune_bridge.bin"
-Tune9: .incbin "gba/tune_lute.bin"
 TuneA: .incbin "gba/tune_restore.bin"
 TuneB: .incbin "gba/tune_depths.bin"

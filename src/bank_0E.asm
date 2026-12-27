@@ -4164,19 +4164,14 @@ lut_ShopEntryJump:
   .WORD EnterShop_Item       ; item
   .WORD EnterShop_Caravan    ; caravan
 
-ShopTrack:                      ; Ultimate: Dawn of Souls has other music in temples and inns.  X, Y kept
+ShopTrack:                      ; Ultimate: Dawn of Souls has music of its own in temples (its inns play the shop's).  X, Y kept
     LDA shop_type
     CMP #4
     BEQ @Church
-    CMP #5
-    BEQ @Inn
     LDA #$4F
     RTS
   @Church:
     LDA #$64
-    RTS
-  @Inn:
-    LDA #$65
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7328,8 +7323,8 @@ UseItem_Lute:
     ASL A                       ; completely pointless shift (undoes above LSR, but has no real effect)
     JSR HideMapObject           ; hide the lute plate object
     LDA #$05                    ; get relevent description text
-    JSR DrawItemDescBox         ; Ultimate: with the lute's own melody
-    LDA #$69
+    JSR DrawItemDescBox         ; Ultimate: with its melody, the Prelude
+    LDA #$41
     STA music_track
     JMP ItemMenu_Loop           ; then return to item loop
 

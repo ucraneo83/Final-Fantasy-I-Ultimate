@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 24 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `BFDB944B`
+Build 25 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `E1823B09`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -65,7 +65,7 @@ screenshot and the save file (`.sav`) are enough.
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
 
 ## New in build 24
-- Music of the boss battles, Church, Inn, Ruined Castle and Game Over: does anything still sound wrong next to the GBA?
+- Music of the boss battles, Church and Ruined Castle: does anything still sound wrong next to the GBA?
 
 ## New in build 23
 - Onrac, with the Oxyale: press A in front of the barrel. B stays, A gets in: the ride down with its music, and up again when you leave

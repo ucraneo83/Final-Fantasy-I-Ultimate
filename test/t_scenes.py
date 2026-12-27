@@ -144,8 +144,9 @@ def bridge():
 def songs():
     g = castle(CASTLE)
     S = g.sym
-    g.w(S["music_track"], 0x69), g.wait(600)
-    check(g.r(S["tune_on"]) == 2, "the lute goes on")
+    for shop, song in ((0, 0x4F), (4, 0x64), (5, 0x4F), (6, 0x4F)):
+        g.w(S["shop_type"], shop)
+        check(g.sub("ShopTrack")[0] == song, "music of shops of kind %d: %02X" % (shop, song))
     was = g.r(S["dlgmusic_backup"])
     g.w(S["music_track"], 0x6A), g.wait(60)
     check(g.r(S["tune_on"]) == 2, "the crystals")

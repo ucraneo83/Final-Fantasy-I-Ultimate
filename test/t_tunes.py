@@ -9,7 +9,7 @@ import tunes
 
 GBA_ = os.path.expanduser("~/ff1-roms/ff12dos.gba")
 NAMES_ = "mini", "boss_a", "boss_b", "last"
-MAP_SONGS = {"church": 0x64, "inn": 0x65, "ruined": 0x66, "over": 0x67, "bridge": 0x68, "lute": 0x69, "restore": 0x6A, "depths": 0x6B}
+MAP_SONGS = {"church": 0x64, "ruined": 0x66, "bridge": 0x68, "restore": 0x6A, "depths": 0x6B}
 
 
 def fight(f):

@@ -40,7 +40,7 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 - Eleven new attacks (numbers 26-36 of the enemy attacks). HP, statistics, spells, attacks and what they leave are the GBA's.
 
 ## Music
-Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined Castle and Game Over, arranged for the NES's four voices by `tools/tunes.py`;
+Mini Boss Battle, Boss Battle A and B, Last Boss, Church and The Ruined Castle, arranged for the NES's four voices by `tools/tunes.py`;
 the player is `src/tuneplay.inc`. In the normal game, temples, inns and those battles have them where Dawn of Souls has them.
 
 ## Figures and the ride in the barrel
@@ -54,7 +54,8 @@ the player is `src/tuneplay.inc`. In the normal game, temples, inns and those ba
 ## Music
 `tools/tunes.py`. The GBA's samples do not all sound at the key that is written: some are an octave or two away, the organ 18 half tones,
 the horn 9 (`SOUNDS`, measured from the samples). The arrangement takes the notes that are heard. Compared with the GBA's song played from its
-own samples, the harmony (12 half tones, 4 times a second) agrees in all twelve songs.
+own samples, the harmony (12 half tones, 4 times a second) agrees in all of them. Inn, Game Over and The Lute are not arranged: the NES has
+them itself, note for note (the music of its shops, `$52` and the Prelude).
 
 ## What is not like on the GBA
 - A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
