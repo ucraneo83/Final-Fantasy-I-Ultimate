@@ -388,7 +388,7 @@ MENU = {
     0x36: "Leave this place?\nA: Yes   B: No",
     0x37: "Not saved: all three files\nhave other games. Use Save\nin the menu.",
     0x38: "SELECT: Key Items", 0x39: "SELECT: Items",
-    0x3A: "Forget this spell for good?\nA: Yes   B: No", 0x3B: "SELECT: name  START: next", 0x3C: "SELECT: forget a spell",
+    0x3A: "Forget this spell for good?\nA: Yes   B: No", 0x3B: "A: name   B: class", 0x3D: "SELECT: any name  START: go", 0x3E: "Ready?   A: Yes   B: No", 0x3C: "SELECT: forget a spell",
     0x3F: "Game saved.",
 }
 BATTLE = {

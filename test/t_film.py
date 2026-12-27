@@ -2,6 +2,9 @@
 
 timing   where the writes of the moving bands fall: always at the end of the right line
 film     the whole film as nobody touches the pad: scenes, texts, no frame lost, nothing drawn while the screen is on
+logo     the letters of the logo have the thickness of the GBA's, the last one too
+crystals the four crystals: what the NES cannot show of them (eight sprites on a line), dot by dot
+music    the arrangement: the drum is on the beat, the bass is a bass and does not run after the melody
 start    Start and A at many moments: always to the menu, and the menu is the same as ever
 """
 import os
@@ -159,7 +162,78 @@ def start():
     check(len(set(ref)) > 2, "the menu is empty")
 
 
-parts = [timing, film, start]
+def logo():
+    """black dots of every letter on the finished title against the GBA's logo"""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import dos_film as D
+    gba = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
+    lo = D.gba_layer(gba, D.gba_tiles(gba, D.G_TITLE_TILES), D.G_LOGO)
+    col = D.gba_colours(gba, D.G_TITLE_PAL, 0x50)
+    g = Game(sav=False)
+    g.step(900)
+    for y in range(48):
+        for a, b in ((0, 90), (90, 180)):           # (from 180 on: "TM")
+            want = [x for x in range(a, b) if lo[y][x] and sum(col[lo[y][x]]) < 384]
+            miss = [x for x in want if g.fb[(D.TOP + 32 + y) * 256 + D.LOGO_X + x] != 0x0F]
+            check(not miss, "logo: line %d of the letters lacks the dots %s" % (y, miss))
+
+
+def crystals():
+    g = Game(sav=False)
+    assert g.till(lambda: Z(g, "f_scene") == 5 and Z(g, "f_mask"), 8000)
+    n, lost = 0, []
+    while Z(g, "f_scene") == 5 and n < 360:
+        g.step()
+        o, gone = g.ram[0x200:0x300], 0
+        lines = [[] for _ in range(256)]
+        for i in range(0, 256, 4):
+            for j in range(16):
+                if o[i] < 0xEF and o[i] + 1 + j < 240:
+                    lines[o[i] + 1 + j].append((i, j))
+        for y in range(240):
+            if len(lines[y]) > 8:
+                want, seen = {}, {}
+                for k, (i, j) in enumerate(lines[y]):
+                    t = (o[i + 1] & 1) * 4096 + (o[i + 1] & 0xFE) * 16 + j % 8 + j // 8 * 16
+                    bits = g.chr[t] | g.chr[t + 8]
+                    for x in range(8):
+                        if bits >> 7 - x & 1:
+                            want.setdefault(o[i + 3] + x, i)
+                            if k < 8:
+                                seen.setdefault(o[i + 3] + x, i)
+                gone += sum(1 for x in want if want[x] != seen.get(x))
+        lost.append(gone)
+        n += 1
+    some = [f for f, v in enumerate(lost) if v > 15]
+    check(n == 360, "the crystals were seen for only %d frames" % n)
+    check(len(some) < 30, "%d frames in which a part of the crystals is missing (from %s)" % (len(some), some[:1]))
+    check(max(lost) < 200, "%d dots are missing in frame %d" % (max(lost), lost.index(max(lost))))
+    check(not [f for f in some if f < 300], "something is missing before they meet: frames %s" % some[:9])
+
+
+def music(d=None, inc=None):
+    d = d or open(os.path.join(ROOT, "src/gba/film_tune.bin"), "rb").read()
+    inc = inc or open(os.path.join(ROOT, "src/gba/film.inc")).read()
+    voices = []
+    for p in (int(q.split("+")[1].split(",")[0]) for q in inc.split(".word ")[1].split("\n")[0].split(", ")):
+        f, v = 0, []
+        while d[p] != 255:
+            if d[p] < 128:
+                if d[p] > 1:
+                    v.append((f, d[p]))
+                f, p = f + d[p + 1], p + 1
+            p += 1
+        voices.append(v)
+    lead, second, low, drums = voices
+    beat = {f for f, _ in second}
+    late = [f for f, _ in drums if f not in beat and f - 1 not in beat and f + 1 not in beat and any(0 < f - b < 9 for b in beat)]
+    check(not late, "the drum comes just after the beat at frames %s" % late[:5])
+    check(max(k for _, k in low) < 78, "the bass plays high notes: %s" % [q for q in low if q[1] >= 78][:5])
+    turns = [f for f, k in lead if any(k == m and 20 < g - f < 45 for g, m in low)]
+    check(len(turns) < 3, "the bass runs after the melody at frames %s" % turns[:9])
+
+
+parts = [timing, film, logo, crystals, music, start]
 if __name__ == "__main__":
     for f in parts:
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]:

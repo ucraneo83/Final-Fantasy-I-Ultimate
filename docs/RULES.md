@@ -122,8 +122,8 @@ Dawn of Souls 0x5B534 and 0x6682C, compared step by step (`test/gba_compare.py m
 - Config has the bestiary: 127 monsters (not Chaos: nothing can be saved after him), known
   once defeated, with picture, numbers, weak and strong points and what they leave. The
   pictures are the NES's, found in the formations at build time. Kept in each file.
-- New game: SELECT gives the character at the cursor one of the GBA's names (the 25 with up
-  to 4 letters), START goes to the next one.
+- New game: the D-pad goes to any of the four characters, A writes a name, B changes the class, SELECT gives one of the
+  GBA's names (the 25 with up to 4 letters), START goes on (who has no name gets one) and asks once.
 - Order (it was only on SELECT), Config and Save are new.
 - Config: dash with B held or always (B then walks); the battle cursor starts on Attack or
   where each character left it (command, spell, item); battle speed. Kept in the save.

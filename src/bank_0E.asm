@@ -2761,29 +2761,33 @@ NewGamePartyGeneration:
                     ;   and not with the actual drawing makes no sense to me.
     
     
-  @Char_0:                      ; To Character generation for each of the 4 characters
-    LDA #$00                    ;   branching back to the previous char if the user
-    STA char_index              ;   cancelled by pressing B
-    JSR DoPartyGen_OnCharacter
-    BCS @Char_0
-  @Char_1:
-    LDA #$10
+    LDA #$00                    ; Ultimate: all four on one screen, in any order
     STA char_index
-    JSR DoPartyGen_OnCharacter
-    BCS @Char_0
-  @Char_2:
-    LDA #$20
+  @Choose:
+    JSR PtyGen_Choose           ; until START
+
+    LDA char_index              ; who has no name yet gets one
+    PHA
+    LDX #$30
+  @Named:
+    LDA ptygen_name, X
+    AND ptygen_name+1, X
+    AND ptygen_name+2, X
+    AND ptygen_name+3, X
+    CMP #$FF                    ; (four blanks)
+    BNE :+
+      STX char_index
+      FARJSR U_AutoName
+      LDX char_index
+  : TXA
+    SEC
+    SBC #$10
+    TAX
+    BCS @Named
+    PLA
     STA char_index
-    JSR DoPartyGen_OnCharacter
-    BCS @Char_1
-  @Char_3:
-    LDA #$30
-    STA char_index
-    JSR DoPartyGen_OnCharacter
-    BCS @Char_2
-    
-    
-    ; Once all 4 characters have been generated and named...
+
+    LDA #$3E                    ; "Ready?  A: Yes  B: No"
     JSR PtyGen_DrawScreen       ; Draw the screen one more time
     JSR ClearOAM                ; Clear OAM
     JSR PtyGen_DrawChars        ; Redraw char sprites
@@ -2794,7 +2798,7 @@ NewGamePartyGeneration:
     JSR MenuWaitForBtn_SFX      ; Wait for the user to press A (or B) again, to
     LDA joy                     ;  confirm their party decisions.
     AND #$40
-    BNE @Char_3                 ; If they pressed B, jump back to Char 3 generation
+    BNE @Choose                 ; If they pressed B, back to the choice
     
     ;;  Otherwise, they've pressed A!  Party confirmed!
     LDA #$00
@@ -2837,7 +2841,8 @@ NewGamePartyGeneration:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-PtyGen_DrawScreen:
+PtyGen_DrawScreen:              ; Ultimate: A = the text at the top
+    PHA
     LDA #$08
     STA soft2000          ; set BG/Spr pattern table assignments
     LDA #0
@@ -2853,90 +2858,97 @@ PtyGen_DrawScreen:
     STA joy_start
     JSR PtyGen_DrawBoxes    ;  draw the boxes
     JSR PtyGen_DrawText     ;  and the text in those boxes
-    LDA #2                  ; Ultimate: "SELECT: names  START: next"
+    LDA #2                  ; Ultimate: what the buttons do
     STA dest_x
     STA dest_y
-    LDA #$3B
+    PLA
+    PHA
     JSR DrawMenuString
-    JMP TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the PPU On
+    PLA
+    CMP #$3B
+    BNE :+
+      LDA #2
+      STA dest_x
+      LDA #27
+      STA dest_y
+      LDA #$3D
+      JSR DrawMenuString
+  : JMP TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the PPU On
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  DoPartyGen_OnCharacter  [$9D15 :: 0x39D25]
+;;  PtyGen_Choose  (Ultimate; it was DoPartyGen_OnCharacter  [$9D15 :: 0x39D25], one character after the other)
 ;;
-;;    Does character selection and name input for one character.
+;;    The D-pad goes from one character to the other, A writes a name, B changes the class,
+;;  SELECT gives a name.  Ends with START.
 ;;
-;;  input:      ptygen = should be filled appropriately
-;;          char_index = $00, 10, 20, 30 to indicate which character's name we're setting
-;;
-;;  output:    C is cleared if the user confirmed/named their character
-;;             C is set if the user pressed B to cancel/go back
+;;  char_index = $00, 10, 20, 30: the character at the cursor
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-DoPartyGen_OnCharacter:
+PtyGen_Choose:
+    LDA #$3B
     JSR PtyGen_DrawScreen           ; Draw the Party generation screen
     
-    ; Then enter the main logic loop
   @MainLoop:
       JSR PtyGen_Frame              ; Do a frame and update joypad input
       INC framecounter
       LDA joy_a
       BEQ :+
-        JMP DoNameInput             ; if A was pressed, do name input
-    : LDA joy_select                ; Ultimate: a name for this one
+        JSR DoNameInput             ; if A was pressed, do name input
+        JMP PtyGen_Choose
+    : LDA joy_select                ; a name for this one
       BEQ :+
         LDA #0
         STA joy_select              ; (once for each press)
         JSR PlaySFX_MenuSel
         FARJSR U_AutoName
-        LDA #1                      ; (drawn while the screen is on)
-        STA menustall
-        LDX char_index
-        JSR PtyGen_DrawOneText
-        JMP @MainLoop
-    : LDA joy_start                 ; the next one, if this one has a name
+        JMP @Redraw
+    : LDA joy_start
       BEQ :+
         LDA #0
         STA joy_start
-        LDX char_index
-        LDA ptygen_name, X
-        CMP #$FF
-        BEQ :+
-          JSR PlaySFX_MenuSel
-          CLC
-          RTS
+        JMP PlaySFX_MenuSel         ; done
     : LDA joy_b
-      BEQ :+
-        ; if B pressed -- just SEC and exit
-        SEC
-        RTS
-      
-      ; Code reaches here if A/B were not pressed
-    : LDA joy
-      AND #$0F
-      CMP joy_prevdir
-      BEQ @MainLoop             ; if there was no change in directional input, loop to another frame
-      
-      STA joy_prevdir           ; otherwise, record new directional input as prevdir
-      CMP #$00                  ; if directional input released (rather than pressed)
-      BEQ @MainLoop             ;   loop to another frame.
-    
-     ; Otherwise, if any direction was pressed:
-      LDX char_index
-      CLC
-      LDA ptygen_class, X       ; Add 1 to the class ID of the current character.
-      ADC #1
-      CMP #6
-      BCC :+
-        LDA #0                  ; wrap 5->0
-    : STA ptygen_class, X
-  
-      LDA #$01                  ; set menustall (drawing while PPU is on)
+      BEQ @Directions
+        LDA #0
+        STA joy_b
+        LDX char_index
+        CLC
+        LDA ptygen_class, X         ; Add 1 to the class ID of the current character.
+        ADC #1
+        CMP #6
+        BCC :+
+          LDA #0                    ; wrap 5->0
+      : STA ptygen_class, X
+  @Redraw:
+      LDA #$01                      ; set menustall (drawing while PPU is on)
       STA menustall
-      LDX char_index            ; then update the on-screen class name
+      LDX char_index                ; then update the on-screen class and name
       JSR PtyGen_DrawOneText
+      JMP @MainLoop
+
+  @Directions:
+      LDA joy
+      AND #$0F
+      TAY
+      EOR joy_prevdir               ; what is new
+      STY joy_prevdir
+      AND joy                       ;  and held
+      BEQ @MainLoop
+      TAX
+      AND #$03                      ; left or right: the other one of the row
+      BEQ :+
+        LDA char_index
+        EOR #$10
+        STA char_index
+    : TXA
+      AND #$0C                      ; up or down: the other row
+      BEQ @MainLoop
+        LDA char_index
+        EOR #$20
+        STA char_index
       JMP @MainLoop
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

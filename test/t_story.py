@@ -35,9 +35,11 @@ def new_game():
     S = g.sym
     g.step(300), g.press("start"), g.step(100), g.press("a"), g.step(150)       # title, New Game
     for c in range(4):                                  # Warrior, Thief, Monk, Red Mage: a name each, next
-        g.press("select"), g.step(30), g.press("start"), g.step(60)
+        g.press("select"), g.step(30), g.press(("right", "down", "left", "up")[c]), g.step(30)
+        if c == 1:
+            g.press("left"), g.step(30), g.press("right"), g.step(30)
     names = [bytes(g.r(S["ptygen"] + 16 * c + 2 + k) for k in range(4)) for c in range(4)]
-    g.press("a"), g.step(60)
+    g.press("start"), g.step(60), g.press("a"), g.step(60)
     p = Player(g, log=log)
     p.settle()
     check([g.r(CH(c)) for c in range(4)] == [0, 1, 2, 3] and [bytes(g.r(CH(c) + 2 + k) for k in range(4)) for c in range(4)] == names and len(set(names)) == 4,

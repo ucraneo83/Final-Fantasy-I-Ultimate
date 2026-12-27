@@ -274,7 +274,7 @@ def title(rom, font, put, inc):
     for y in range(48):
         for x in range(185):
             v = lo[y][x]
-            if v and not (y >= 24 and x >= 177):
+            if v and not (y >= 24 and x >= 180):     # (without the "TM" beside the Y)
                 Y, X = TOP + 32 + y, LOGO_X + x
                 over = X >= 112                     # (over the crystal white must be a colour, not a hole)
                 s.at[Y // 16][X // 16] = 0 if over else 1
@@ -568,7 +568,22 @@ def four(gba, put, inc):
                     v = t[y * 4 + x // 2] >> 4 * (x & 1) & 15
                     l = lum[v]
                     px[j * 8 + y][i * 8 + x] = 0 if not v or l < 14 else 1 if l < 75 else 2 if l < 165 else 3
-    data, at = sprites816(px, 0, 0, 24, 48, 0)
+    # the sides steeper, so that they fit in 32 lines: 7 sprites for a crystal, not 9
+    top = [next(y for y in range(48) if px[y][x]) for x in range(24)]
+    end = [next(y for y in range(47, -1, -1) if px[y][x]) for x in range(24)]
+    old, px = px, [[0] * 24 for _ in range(48)]
+    for x in range(24):
+        a, b, d = top[x], end[x], min(x, 23 - x)
+        m = round((7 - d) * .62)
+        A, Z = (max(a, 8 + m), min(b, 39 - m)) if d < 8 else (15 - 2 * (d - 4), 32 + 2 * (d - 4))
+        for y in range(A, Z + 1):
+            px[y][x] = old[a + round((y - A) * (b - a) / (Z - A))][x]
+    data, at = b"", []
+    for x, y, h in ((8, 0, 48), (0, 8, 32), (16, 8, 32)):
+        d, p = sprites816(px, x, y, 8, h, len(data) // 16, y)
+        data += d
+        at += [(b, t, x) for b, t, _ in p]
+    assert len(at) == 7
     star = (0b00010000, 0b00010000, 0b00111000, 0b11111110, 0b00111000, 0b00010000, 0b00010000, 0)
     dot = (0, 0, 0b00010000, 0b00111000, 0b00010000, 0, 0, 0)
     n = len(data) // 16
@@ -596,14 +611,19 @@ def four(gba, put, inc):
     put("film_4.bin", tiles.data("light") + nt)
     put("film_spr.bin", data.ljust(512, b"\0"))
     # the way of the four: apart, then around each other and together (x and y of each, for every frame)
+    # The NES shows eight sprites on a line, so up and down go first, left and right a little later, and they meet faster than
+    # on the GBA. In each frame the first one is in front of the others
     out = bytearray()
-    for t in range(269):                            # (faster at first than on the GBA: so close together the NES cannot show all)
-        e = 269 * (1 - (1 - t / 268) ** 3)
-        out += bytes(int(v + .5) for v in (116, 92 - .182 * e, 116 + .346 * e, 92, 116, 92 + .186 * e, 116 - .335 * e, 92))
+    for t in range(269):
+        v = 1 - (1 - min(1, t / 90)) ** 3
+        s = min(1, max(0, t - 18) / 24)
+        h = (1 - (1 - max(0, t - 18) / 250) ** 3) * s * s * (3 - 2 * s)
+        out += bytes(int(q + .5) for q in (116, 92 - 49 * v, 116, 92 + 50 * v, 116 + 93 * h, 92, 116 - 90 * h, 92))
+    inc.append("WAY_TURN = %d" % (len(out) // 8))
     for u in range(91):
         k = u / 90
-        cx, cy, r = 116 + 53 * k * k, 92 + k, 1 - k ** 1.3
-        for i in range(4):                          # (up, right, down, left at first)
+        cx, cy, r = 116 + 53 * k * k, 92 + k, 1 - k ** 2.5
+        for i in (0, 1, 3, 2):                      # (up, right, left, down at first)
             a = 2 * math.pi * (i / 4 + max(0, u - 4) / 80)
             out += bytes((max(0, min(239, int(cx + 93 * r * math.sin(a) + .5))), max(0, min(223, int(cy - 50 * r * math.cos(a) + .5)))))
     put("film_way.bin", out)
@@ -631,7 +651,7 @@ def ending_logo(gba, put, inc):
         lev[v] = d.index(min(d))
     for y in range(90):
         for x in range(232):
-            if x >= 228 and y > 60:
+            if x >= 228 and 60 < y < 80:            # (without the "R"; the bar goes on below it)
                 continue
             s.px[top + y][left + x] = lev[l[y][x]]
     c = cells(s.px, 0, top, 256, 96)
@@ -651,13 +671,15 @@ CLOCKS = list(range(25)) + [28, 30, 32, 36, 40, 42, 44, 48, 52, 54, 56, 60, 64, 
 # which instrument each voice of the NES plays, from one tick to the other: (from, to, instrument, which of its notes
 # at the same time, how much higher, sound)
 PAD, BELL, HARP, BEAT, BASS, SOFT, DRUM = range(7)
-LEAD = ((0, 632, 4, -1, 0, PAD), (632, 924, 2, -1, 0, PAD), (924, 1068, 4, -1, 0, SOFT), (1068, 1454, 0, -1, 0, BELL),
+LEAD = ((0, 629, 4, -1, 0, PAD), (629, 924, 2, -1, 0, PAD), (924, 1068, 4, -1, 0, SOFT), (1068, 1454, 0, -1, 0, BELL),
         (1454, 1652, 2, -1, 0, BELL), (1652, 1812, 0, -1, 0, BELL), (1812, 1910, 2, -1, 12, SOFT))
 SECOND = ((0, 156, 4, 0, 0, SOFT), (156, 540, 8, -1, 0, BEAT), (540, 629, 2, -1, 0, SOFT), (629, 1068, 8, -1, 0, BEAT),
           (1068, 1748, 10, -1, 0, HARP), (1748, 1910, 7, -1, 0, SOFT))
-LOW = ((0, 372, 0, 0, 12, BASS), (372, 924, 3, 0, 12, BASS), (924, 1068, 0, 0, 12, BASS), (1068, 1455, 4, 0, 12, BASS),
+LOW = ((0, 372, 0, 0, 12, BASS), (372, 924, 3, 0, 12, BASS), (924, 1068, 0, 0, 12, BASS), (1068, 1455, 10, 0, 0, BASS),
        (1455, 1740, 5, 0, 0, BASS), (1740, 1910, 5, 0, 12, BASS))     # (the triangle sounds an octave lower than its number)
 DRUMS = ((0, 1910, 11, 0, 0, DRUM),)
+BAR, BARS = 96, 1076                                # ticks of a bar; where the bars of the solo begin
+HIGH = 84                                           # (instrument 5 plays three notes of the melody too: not for the bass)
 
 
 def gba_track(rom, p):
@@ -718,6 +740,14 @@ def tune(gba, put, inc):
         for a, b, tr, which, up, sound in voice:
             chords = {}
             for t, k, d in tracks[tr][0]:
+                if t < 1068 and t % 12 == 1:        # (one tick late on the GBA, softened by its samples: on the beat here)
+                    t -= 1
+                if voice is LOW and k >= HIGH:
+                    continue
+                if voice is LOW and tr == 10:       # (no bass in the solo: the harp's first note of each bar, held)
+                    if (t - BARS) % BAR:
+                        continue
+                    d = BAR - 6
                 if a <= t < b:
                     chords.setdefault(t, []).append((k + up, d))
                 elif t < a <= t + d - 24:           # (a long note that is already sounding)

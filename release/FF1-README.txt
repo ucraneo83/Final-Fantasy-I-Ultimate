@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 19, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 0B919796   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 20, 2026-12-27
+Final Fantasy - Ultimate.nes   CRC32 92D06623   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -9,11 +9,18 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 18 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 19 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 20 (what came up while playing build 19)
+  New game     the D-pad goes to any of the four, A writes a name, B changes the class,
+               SELECT gives a name, START goes on (who has no name gets one) and asks once
+  Title        the last letter of the logo is as thick as the others
+  Film         the four crystals no longer flicker; in the music the bass keeps to the bass
+               and the drum to the beat
 
 NEW IN BUILD 19 (the GBA's title and opening film)
   Title        the crystal, the logo that ripples in, the Warrior of Light
@@ -64,7 +71,7 @@ NEW IN BUILD 5
                weak and strong points, and what it leaves
   Key items    apart from the others: SELECT in Items. Both lists are always sorted
   Forget       a spell, to learn another one: SELECT in Magic
-  Names        new game: SELECT gives a name, START goes to the next character
+  Names        new game: SELECT gives a name (START: see build 20)
   Turns        the faster ones act first, as on the GBA (it was pure chance)
 
 NEW IN BUILD 4 (the items of Dawn of Souls)
@@ -118,6 +125,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  20 2026-12-27  92D06623  party screen, crystals, film music, logo
   19 2026-12-27  0B919796  the GBA's title, opening film and its music
   18 2026-12-26  88F7B79F  how often battles start, and five monster groups: as on the GBA
   17 2026-12-26  E691D3CB  what monsters do, surprises, first strikes, running: as on the GBA

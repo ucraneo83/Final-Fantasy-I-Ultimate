@@ -1758,14 +1758,16 @@ E_Four:
       STA f_way
       BCC :+
         INC f_way+1
-  : LDA f_t                     ; nine sprites can be on a line, the NES shows eight: another one is left out in
-    CLC                         ;  every frame
-    ADC #5*4
-    CMP #FOUR_N*16
-    BCC :+
-      SBC #FOUR_N*16
-  : STA f_t
-    TAY
+  : LDA f_way                   ; colours: the order in front of each other is another one when they turn
+    CMP #<(f_ways + (WAY_TURN+1)*8)
+    LDA f_way+1
+    SBC #>(f_ways + (WAY_TURN+1)*8)
+    LDA #0
+    ROL A
+    ASL A
+    ASL A
+    STA f_p+1
+    LDY #0
     LDX #0                      ; crystal * 2
   @Crystal:
     TXA
@@ -1776,6 +1778,9 @@ E_Four:
     STA f_i
     TXA
     LSR A
+    ORA f_p+1
+    TAX
+    LDA t_four, X
     STA f_p                     ; its colours
     LDX #0
   @Sprite:
@@ -1795,10 +1800,7 @@ E_Four:
     INY
     INY
     INY
-    CPY #FOUR_N*16
-    BNE :+
-      LDY #0
-  : INX
+    INX
     INX
     INX
     CPX #FOUR_N*3
@@ -1810,6 +1812,7 @@ E_Four:
     CPX #8
     BNE @Crystal
     RTS
+t_four:     .byte 0,2,1,3, 0,1,3,2       ; up, right, down, left: which one is the first, second...
 
 E_Sparks:
     INC f_t

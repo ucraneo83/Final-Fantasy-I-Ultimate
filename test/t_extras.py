@@ -242,20 +242,46 @@ def names():
         n = lambda: [bytes(g.r(SY["ptygen"] + 16 * c + 2 + k) for k in range(4)) for c in range(4)]
         g.step(300 + 7 * t), g.press("start"), g.step(100)
         tap(g, "a", 150)
-        check(n() == [none] * 4 and g.r(SY["char_index"]) == 0, "no names before SELECT")
-        tap(g, "start", 60)
-        check(g.r(SY["char_index"]) == 0, "START does nothing without a name")
-        for c in range(4):
-            for _ in range(1 + (c + t) % 3):
+        at, cls = lambda: g.r(SY["char_index"]) >> 4, lambda: [g.r(SY["ptygen"] + 16 * c) for c in range(4)]
+        check(n() == [none] * 4 and at() == 0, "no names before SELECT")
+        for k, to in (("right", 1), ("down", 3), ("left", 2), ("up", 0), ("left", 1), ("up", 3), ("right", 2), ("down", 0)):
+            old = cls()
+            tap(g, k, 13)
+            check(at() == to and cls() == old and n() == [none] * 4, "the D-pad goes to every character and changes nothing (%s)" % k)
+        g.hold("right"), g.step(90), g.hold(""), g.step(5)
+        check(at() == 1, "held: one step only")
+        tap(g, "left", 13)
+        for c, k in ((0, "right"), (1, "down"), (3, "left"), (2, "up")):
+            check(at() == c, "at character %d" % c)
+            old = cls()
+            for i in range(1, 8 + t):
+                tap(g, "b", 11 + t)
+                check(cls() == [(v + i * (q == c)) % 6 for q, v in enumerate(old)] and at() == c, "B: the next class, of this one only")
+            for _ in range(1 + (c + t) % 3 if c != t else 0):       # (one stays without a name)
                 a = n()
                 tap(g, 13 * t + 1, "select", 40)
                 b = n()
                 check(b[c] in ok and b[c] not in a and [b[k] for k in range(4) if k != c] == [a[k] for k in range(4) if k != c], "SELECT: only this character, a new name each time")
                 g.wait(90)
-                check(n() == b and g.r(SY["char_index"]) == 16 * c, "and one press, one name")
-            tap(g, "start", 60)
+                check(n() == b and at() == c, "and one press, one name")
+            tap(g, k, 13)
+        old, was = n(), cls()
+        tap(g, "right", 13, "a", 60, "a", "right", "a", "a", "a", "a", 60)          # A: write one: "ABBB"
+        new = n()
+        check(at() == 1 and new[1] == bytes((0x8A, 0x8B, 0x8B, 0x8B)) and [new[k] for k in (0, 2, 3)] == [old[k] for k in (0, 2, 3)] and cls() == was,
+              "A: a name for this one, and the cursor stays: %s" % new[1].hex())
+        tap(g, "start", 60)
+        b = n()
+        check(at() == 1 and none not in b and len(set(b)) == 4 and (b[t] in ok or t == 1) and [b[k] for k in range(4) if k not in (1, t)] == [new[k] for k in range(4) if k not in (1, t)],
+              "START: who has no name gets one")
+        tap(g, "right", 20, "b", 60)
+        check(at() == 1 and n() == b, "B: back to the choice, nothing is lost")
+        tap(g, "b", 30, "start", 60)
+        was[1] = (was[1] + 1) % 6
+        check(cls() == was, "and the class can still be changed")
         seen |= set(b)
         tap(g, "a", 400)
+        check([g.r(CH(c)) for c in range(4)] == was, "the game starts with these classes")
         check([bytes(g.r(CH(c) + 2 + k) for k in range(4)) for c in range(4)] == b and g.r(SY["cur_file"]) == 0 and g.r24(0x601C) == 500, "the game starts with them")
         check(g.badvram[0] == 0, "names: no writes to the screen at a wrong time")
     check(len(seen) > 8, "different ones each time (%d)" % len(seen))

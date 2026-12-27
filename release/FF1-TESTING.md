@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 19 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `0B919796`
+Build 20 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `92D06623`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -53,10 +53,22 @@ screenshot and the save file (`.sav`) are enough.
 | Title and film with nobody at the pad, to the end and back to the title: every scene and text in order, no frame lost, nothing in the first and last lines | 7,400 frames |
 | Title and film: the lines of the ripple, the ribbon and the clouds start at the right place | 1,680 writes |
 | Start and A at 64 moments of the title and the film: always to the menu, and it looks as ever | 64 |
+| Title: every black dot of the logo's letters against the GBA's | 96 line halves |
+| The four crystals: what the NES cannot show of them, dot by dot (build 19: up to 756 dots missing, 161 frames) | 360 frames: whole until they meet, then under 200 dots |
+| New game: the D-pad to every character, class, name, START without names, B back, the game starts with them | 270 checks |
 | The film's music: every note against the arrangement of the GBA's song | 5,000 frames, 0 different |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Changed in build 20
+From the play notes on build 19.
+1. **New game**: the D-pad goes freely to each of the four; A writes a name, B changes the class, SELECT gives a name, START goes
+   on. Who has no name yet gets one. Then "Ready?": A starts, B goes back.
+2. **Logo on the title**: the Y had lost the right half of its stem.
+3. **The four crystals**: upper and lower one part first, left and right follow; when they meet they do it a little faster. No flicker.
+4. **Music of the film**: in the solo the bass played the GBA's soft echo of the melody as loud as the melody, a little late; now
+   it holds the first note of the harp in each bar. After it the bass no longer leaves for three high notes. The drum is on the beat.
 
 ## Changed in build 19
 **Title and opening film** of the GBA, instead of the blue page of text. After power-on: the crystal, the logo that ripples
@@ -66,8 +78,7 @@ Tower, Onrac, Cave of Earth, the prophecy, the four crystals, the logo. Start or
 Please look at:
 1. **The clouds**: three bands that move at different speeds. Is there a broken line between them?
 2. **The logo while it ripples in**: does the picture shake or tear anywhere?
-3. **The four crystals**: a slight flicker right after they appear and when they meet is normal (the NES shows eight sprites
-   on a line).
+3. **The four crystals** (see build 20).
 4. **The sound**: the film's own music, and thunder with each lightning.
 
 The game itself is that of build 18.

@@ -40,7 +40,7 @@ def new_game():
     g.step(200), g.press("start"), g.step(60)
     g.trap("EnterOverworldLoop")
     for i in range(12000):
-        g.hold("a" if i % 12 < 4 else ""), g.step()
+        g.hold({0: "a", 3: "start"}.get(i // 4 % 6, "")), g.step()     # (names of five A's; START and A: go)
         if g.hits():
             break
     g.hold(""), g.step(60)
