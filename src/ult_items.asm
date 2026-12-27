@@ -6,11 +6,12 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_Chest, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
+.export U_Chest, U_ChestGil, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
 .export U_BeastDrop, U_OpenChests
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
+.import FarJsr, U_SocMore
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
 .import AddMaxHP, AddMaxMP, u_enemyagi, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
@@ -30,15 +31,44 @@ U_Chest:
       LDA tmp
       RTS
   @Gil:
+U_ChestGil:                     ; (the same for tmp + 256 * A gil; A = $FE: 1000 * tmp)
+    CMP #$FE
+    BEQ @Thousands
     STA tmp+1
     STA u_mc+1
     LDA tmp
     STA u_mc
     LDA #0
     STA tmp+2
+    TAY                         ; the digits from the last one on
+    BEQ @Digits                 ; (always)
+  @Thousands:
+    LDA #$80
+    PHA
+    PHA
+    PHA
+    LDX tmp
+    STX u_mc
+    LDA #0
+    STA u_mc+1
+    STA tmp
+    STA tmp+1
+    STA tmp+2
+  : LDA tmp
+    CLC
+    ADC #<1000
+    STA tmp
+    LDA tmp+1
+    ADC #>1000
+    STA tmp+1
+    BCC :+
+      INC tmp+2
+  : DEX
+    BNE :--
+    LDY #3
+  @Digits:
     LDA #10
     STA u_ma
-    LDY #0                      ; the digits from the last one on
   : JSR Div16
     ORA #$80
     PHA
@@ -52,7 +82,7 @@ U_Chest:
     INX
     DEY
     BNE :-
-  : LDA @Text, Y
+  : LDA U_GilText, Y
     STA dlg_item, X
     BEQ :+
     INX
@@ -60,14 +90,17 @@ U_Chest:
     BNE :-
   : LDA #$FF
     RTS
-  @Text: .byte " gil", 0
+U_GilText: .byte " gil", 0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_OpenChests: the chests of this tileset that were opened look open.  Each chest is
 ;;  a tile of its own, so its four pictures in tsa_* are changed ($7A-$7D, tools/rip.py)
 
 U_OpenChests:
-    LDX #0
+    BIT cur_map                 ; (the floors of Soul of Chaos have a square for it)
+    BPL :+
+      RTS
+  : LDX #0
   @Tile:
     LDA tileset_prop, X
     AND #TP_SPEC_MASK
@@ -586,15 +619,27 @@ U_Drops:
     LDX u_idx
     LDA bt_ids, X
     CMP #$80
-    BCS @Next
+    BCC @Go547
+      JMP @Next
+  @Go547:
     LDY u_row
     LDA btl_enemystats+en_exp, Y    ; the ones that ran away are worth nothing
     ORA btl_enemystats+en_exp+1, Y
     ORA btl_enemystats+en_gp, Y
     ORA btl_enemystats+en_gp+1, Y
-    BEQ @Next
+    BNE :+
+    LDA btl_battletype          ; (but a boss of Soul of Chaos cannot run, and gives nothing else)
+    CMP #4
+    BEQ :+
+      JMP @Next
+  : LDX u_idx
     LDA bt_ids, X               ; defeated: for the bestiary
-    TAY
+    LDY soc_btl
+    BEQ :+
+    CMP #SOC_MONSTERS
+    BCS :+
+      ORA #$80                  ; (Soul of Chaos: 128 and on)
+  : TAY
     LSR A
     LSR A
     LSR A
@@ -606,13 +651,29 @@ U_Drops:
     ORA bestiary, X
     STA bestiary, X
     LDX u_idx
-    LDA bt_ids, X
+    LDY bt_ids, X
+    LDA soc_btl
+    BEQ @Rom
+    CPY #SOC_MONSTERS
+    BCS @Rom
+      LDA #3
+      FARJSR U_SocMore
+      BEQ @None
+      STA u_col
+      LDA #2
+      FARJSR U_SocMore
+      JMP @Roll
+  @None:
+    JMP @Next
+  @Rom:
+    TYA
     ASL A
     TAY
     LDA u_drops+1, Y
-    BEQ @Next
+    BEQ @None
     STA u_col
     LDA u_drops, Y
+  @Roll:
     STA u_itemid
     LDA #100
     LDX #0
@@ -642,7 +703,22 @@ U_Drops:
 
 ;;  U_BeastDrop: A = what monster X leaves, Y = the chance in percent (0 = nothing)
 U_BeastDrop:
-    TXA
+    CPX #$80
+    BCC :+
+      TXA                       ; Soul of Chaos
+      AND #$7F
+      TAY
+      LDA #3
+      FARJSR U_SocMore
+      PHA
+      LDA #2
+      FARJSR U_SocMore
+      STA u_itemid
+      PLA
+      TAY
+      LDA u_itemid
+      RTS
+  : TXA
     ASL A
     TAX
     LDY u_drops+1, X
@@ -817,6 +893,14 @@ U_TurnOrder:
       BPL :+
         LDA #0                  ; (nobody: last)
         BEQ @Set
+    : LDY soc_btl
+      BEQ :+
+      CMP #SOC_MONSTERS
+      BCS :+
+        TAY
+        LDA #1
+        FARJSR U_SocMore
+        JMP @Add
     : TAX
       LDA u_enemyagi, X
   @Add:
@@ -929,4 +1013,30 @@ U_Forget:
   @Last:
     LDA #0
     STA ch_spells, X
+    RTS
+
+;;  U_DlgAsk: a question is on the screen: only A (yes) and B (no) count.  After a no the dialogue that would follow does not
+.export U_DlgAsk
+U_DlgAsk:
+    LDA soc_ask
+    BEQ @Exit
+    LDA joy
+    AND #$F0
+    STA joy
+    LDA joy_b
+    BNE @No
+    LDA joy_a                   ; yes: what follows is no question any more
+    BEQ @Exit
+    LDA dlg_state
+    BNE @Exit                   ; (only the next page of it)
+      STA soc_ask
+    RTS
+  @No:
+      STA joy_a
+      LDA #0
+      STA joy_b                 ; (or the next question would have its answer already)
+      STA dlg_nextf
+      LDA #2
+      STA soc_ask
+  @Exit:
     RTS

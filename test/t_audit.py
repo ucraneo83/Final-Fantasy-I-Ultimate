@@ -183,12 +183,12 @@ def pages():
         check(g.r(BAG + D[2 * m]) == 99 or have == 98, "with %d of item %02X: %d afterwards" % (have, D[2 * m], g.r(BAG + D[2 * m])))
     # bestiary: Right from the 16th line of the page before the last goes to the end
     g = Game(level=10)
-    for k in range(16):
+    for k in range(25):
         g.w(S["bestiary"] + k, 0xFF)
     tap(g, "start", 70, "up", "up", "a", 70, "down", "down", "down", "a", 90)
-    g.w(S["bs_cur"], 111)
+    g.w(S["bs_cur"], 191)
     tap(g, "right", 60)
-    check(g.r(S["bs_cur"]) == 126, "bestiary: Right from monster 112 goes to the last one (%d)" % (g.r(S["bs_cur"]) + 1))
+    check(g.r(S["bs_cur"]) == 193, "bestiary: Right from monster 192 goes to the last one (%d)" % (g.r(S["bs_cur"]) + 1))
     tap(g, "right", 60)
     check(g.r(S["bs_cur"]) == 0 and g.badvram[0] == 0, "and from there to the first")
 

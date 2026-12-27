@@ -1,0 +1,61 @@
+# Soul of Chaos
+
+The four extra dungeons of Dawn of Souls: all 92 maps at the GBA's full size, with their people, events, bosses, monsters, chests, shops, texts
+and music. Everything is made at build time from the user's own Dawn of Souls ROM; nothing of it is in this repository.
+
+| Dungeon | Where | Opens after | Floors | Always the same |
+|---|---|---|---|---|
+| Earthgift Shrine | cave west of Cornelia (134, 141) | Lich | 5 | B5: Echidna, Cerberus, Ahriman, Two-Headed Dragon |
+| Hellfire Chasm | cave on the northern peninsula (95, 60) | Marilith | 10 | B5: Scarmiglione, Cagnazzo. B10: Barbariccia, Rubicante |
+| Lifespring Grotto | a ring in the sea, by ship (98, 162) | Kraken | 20 | B5: Gilgamesh. B10: Atomos. B20: Omega, Shinryu |
+| Whisperwind Cove | cave (204, 179) | Tiamat | 40 | B10: Typhon. B20: Orthros. B30: Phantom Train. B40: Death Gaze |
+
+The other floors come in another order in each visit (`FloorMap`: from the seed of the visit). A visit is good for one of the bosses of a floor that
+has several; the next one begins anew. A visit is kept in each save file, with a sum of its own.
+
+## Floors of any size
+- Up to 192 x 64 and 128 x 112 squares. The NES's 4 KB for a map ($7000) are a window of 64 x 64 squares that goes round;
+  blocks of 16 x 16 come in while the party walks (`U_BigStep`, in pieces that fit into one frame). `cur_map` $80 and up.
+- A block is two bits and tokens for pairs of squares; the table of pairs is one per set (`tools/soc_pack.py`, read at $6D00).
+- `soc_open`, `soc_gone`, `soc_side`, `soc_flag`: chests, people and marks of the floor.
+
+## How a floor looks
+- Where the GBA uses the walls of a dungeon of the normal game, the floor has the NES's own tiles, colours and music of that dungeon (`STYLES`).
+- Towns, castles, gardens, caves of ice and water: tiles made from the GBA's by `tools/soc_art.py` (needs numpy): 112 squares, 84 pictures, three
+  palettes for a set; the fourth belongs to the text box. Floors with the same squares share a set.
+- The outdoor floors are drawn with the NES's world map: canoe, ship and docks work as there. Thule tells of the airship under the sands; after that
+  the palm of the oasis brings it up.
+
+## People and events
+- The GBA's event scripts were read command by command and written again as small scripts of our own (`happenings()` in `tools/soc.py`; commands
+  0-32 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing.
+- The GBA has up to 32 people on a floor. Here the 15 nearest are there, the others wait where they are until the party comes near.
+- People have the NES's pictures where it has the same character, else one made from the GBA's (`tools/soc_people.py`).
+- In the forest of Earthgift Shrine 32 soldiers stand about; who speaks to one has a battle. Some of them stand in the only way.
+
+## Battles
+- The GBA's formations, for each floor and depth. In these battles monster numbers 0-66 are the new ones (128 and up), 67-127 the normal game's.
+- 50 of the 67 new monsters are recoloured ones, as on the GBA. The 17 bosses have pictures of their own, with six colours (`boss()` in
+  `tools/soc_monsters.py`); Atomos and the train share tiles that look alike, 110 at most.
+- Eleven new attacks (numbers 26-36 of the enemy attacks). HP, statistics, spells, attacks and what they leave are the GBA's.
+
+## Music
+Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined Castle and Game Over, arranged for the NES's four voices by `tools/tunes.py`;
+the player is `src/tuneplay.inc`. In the normal game, temples, inns and those battles have them where Dawn of Souls has them.
+
+## What is not like on the GBA
+- A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
+- The five gardens have fewer dancers side by side: the NES shows eight sprites in a line.
+- The barrel in Onrac: here one steps in, the GBA asks first. The walks and gestures of people in the story scenes of the normal game are the NES's.
+- Where the ship of an outdoor floor is at first was not found in the GBA's data: here at the first place of the open sea that the party comes to.
+
+## Tests
+`test/t_all.py` compares maps, people, texts, monsters, attacks, pictures and music with the user's Dawn of Souls ROM, `test/t_sources.py` every item,
+shop and chest. `test/t_soul.py` plays the first two dungeons, `test/t_deep.py` the last two (each special floor by itself, and whole visits on foot with
+every chest), `test/t_tunes.py` listens to the new music.
+
+## GBA tables
+Dungeons 0x2187F8 (12 bytes: floors with a fixed place, first of them, pool, first of the pool, places, chest contents), floors 0x217E08 (12: group,
+entrances, chest places, two lists), maps 0x21F274, tilesets 0x21DC54, objects 0x1E4F40, events from 0x2328 on 0x6A98, commands 0x213C70, encounters
+by group (code 0x5B85C), formations 0x2288B4 (20 bytes), monsters 0x223F4C, attack lists 0x22F17C by 0x22F0B8, pictures 0x222604, chests per floor
+0x218400, songs 0x29708C.

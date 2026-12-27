@@ -119,7 +119,7 @@ Dawn of Souls 0x5B534 and 0x6682C, compared step by step (`test/gba_compare.py m
 
 ## Main menu
 - Magic: SELECT forgets a spell, after a question; the ones behind it move up.
-- Config has the bestiary: 127 monsters (not Chaos: nothing can be saved after him), known
+- Config has the bestiary: 194 monsters (127 of the normal game, not Chaos: nothing can be saved after him; 67 of the extra dungeons), known
   once defeated, with picture, numbers, weak and strong points and what they leave. The
   pictures are the NES's, found in the formations at build time. Kept in each file.
 - New game: the D-pad goes to any of the four characters, A writes a name, B changes the class, SELECT gives one of the
@@ -189,11 +189,7 @@ there is none it is not saved there (the inn says so). A damaged file counts as 
   1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the time played; $6324 and
   on ($A5 = inside of a map): the place and the maps on the way back.
 
-## Items: only those of the normal game
-108 of the 177 items, weapons and armor can be found: exactly the ones that Dawn of Souls has in the shops, chests and
-monsters of its normal game (`test/t_sources.py`). The rest it keeps for its extra dungeons, which are not in this
-game; they keep their names and numbers, but nobody has them. (Excalibur comes from the smith.)
-
-## People and rooms
-While the party is in a room the people outside walk on. In the original they stand still, and one who happens to be
-at the door locks the party in.
+## The bridge is built (`U_Scene`, `scene()` in `tools/soc.py`)
+When the party leaves Castle Cornelia for the first time after the king's order it sees the men who build the bridge, as on the GBA: ten
+soldiers at the broken half, then the finished one, with the song "Build that Bridge!". It is one more floor (number 92) of the engine
+of the extra dungeons. A bit of `game_flags` that nobody uses ($33) says that it was shown. The party has the picture of the men's leader.

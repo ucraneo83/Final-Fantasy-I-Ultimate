@@ -73,7 +73,7 @@ def timing():
                 L.nes_run(g.h, 5)
             L.nes_stop(g.h, -1, -1)
         print(name, "dots %d to %d of the line" % (lo, hi))
-        check(lo >= 222 and hi <= 256, "%s: writes at dots %d to %d" % (name, lo, hi))
+        check(lo >= 205 and hi <= (242 if step == 1 else 236), "%s: writes at dots %d to %d" % (name, lo, hi))     # (Mesen is up to 15 dots later than this core: at 230 to 246 lines were torn there)
         if step == 1:                               # nothing pressed: on to the clouds, fast
             L.nes_render(g.h, 0)
         else:

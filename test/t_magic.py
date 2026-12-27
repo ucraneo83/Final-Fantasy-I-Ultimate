@@ -3,6 +3,7 @@
 party     each of the 64 spells is chosen in the menu and cast, once with dice that let it take hold and once with
           dice that do not: who is hit, what changes (and nothing else), the MP
 monsters  each entry of each monster's list of spells and specials, chosen by the monster itself (U_EnemyPlan)
+new       the same for the monsters of the extra dungeons
 confused  a confused monster attacks its own side, a silenced one casts nothing, both to the end of the round
 The amounts themselves are compared with the GBA code in test/gba_compare.py.
 """
@@ -10,12 +11,13 @@ from multiprocessing import Pool
 from common import *
 
 CH, MP = lambda c: 0x6100 + 64 * c, lambda c: 0x6320 + 64 * c
-PARTS = [a for a in ARGS if a[0] not in "-"] or ["party", "monsters", "confused"]
+PARTS = [a for a in ARGS if a[0] not in "-"] or ["party", "monsters", "new", "confused"]
 S, BK = labels()
 PRG = open(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), "rb").read()[16:]
 at = lambda name, o=0: BK[name] * 0x4000 + (S[name] & 0x3FFF) + o
 DATA = lambda n: PRG[at("lut_MagicData", 8 * n):at("lut_MagicData", 8 * n + 8)]          # accuracy, power, element, target, effect
-STAT = lambda e: PRG[at("data_EnemyStats", 20 * e):at("data_EnemyStats", 20 * e + 20)]
+NEW = [False]                                      # a battle of the extra dungeons: there 0-66 are the new monsters
+STAT = lambda e: GBA("soc_stats.bin")[20 * e:20 * e + 20] if NEW[0] and e < 67 else PRG[at("data_EnemyStats", 20 * e):at("data_EnemyStats", 20 * e + 20)]
 GBA = lambda n: open(os.path.join(ROOT, "src/gba", n), "rb").read()
 FORM = open(VANILLA, "rb").read()[16 + 0x2C400:]
 EN = lambda k, f: S["btl_enemystats"] + 20 * k + S["en_" + f]
@@ -49,7 +51,7 @@ def snap(g):
 def start(f, **k):
     """formation f, at the commands of the first character; everybody has HP to spare"""
     k.setdefault("level", 50), k.setdefault("classes", "10,3,0,2")
-    g = Game(**k)
+    g = Game(**k) if isinstance(f, int) else in_dungeon(f[0], **k)
     g.w(S["respondrate"], 7)
     for c in range(4):
         g.w16(CH(c) + 0xA, 600), g.w16(CH(c) + 0xC, 900), g.w16(MP(c), 500), g.w16(MP(c) + 2, 500)
@@ -57,11 +59,40 @@ def start(f, **k):
         g.w(S[x[0]], x[1])
     g.menu = g.trap("PrepAndGetBattleMainCommand")
     g.dice([50] * 60)
-    g.battle(f)
+    if isinstance(f, int):
+        g.battle(f)
+    else:
+        g.w(S["btlformation"], f[1]), g.w(S["tileprop"], 0x20)
     if not commands(g, 0):
-        raise RuntimeError("no commands in formation %02X" % f)
+        raise RuntimeError("no commands in formation %s" % (f,))
     g.dice(None)
     return g
+
+
+def in_dungeon(d, **k):
+    """on the first floor of extra dungeon d"""
+    import soul
+    g = soul.visit(d, seed=77, **k)
+    soul.deep(g, 1)
+    return g
+
+
+def new_places():
+    """for each entry of the lists of the new monsters: a formation with one that has it"""
+    import soul
+    jobs, done_ = [], set()
+    for d in range(4):
+        for i in range(soul.STARTS[d], soul.STARTS[d + 1]):
+            r = soul.FORMS[28 * i:28 * i + 28]
+            for e, q in zip(r[2:6], r[6:10]):
+                a = AIOF[128 + e] if e < 67 and q else 44
+                if a == 44 or a in done_:
+                    continue
+                done_.add(a)
+                L = AI[16 * a:16 * a + 16]
+                jobs += [((d, i - soul.STARTS[d]), e, "spell", k, n) for k, n in enumerate(L[2:10]) if n != 255 and L[0]]
+                jobs += [((d, i - soul.STARTS[d]), e, "special", k, n) for k, n in enumerate(L[11:15]) if n != 255 and L[1]]
+    return jobs, done_
 
 
 BEGUN = {}
@@ -320,13 +351,14 @@ def places():
 
 def monsters(job):
     f, e, what, pos, n = job
+    NEW[0] = not isinstance(f, int)
     m = DATA(n)
     name = "monster %02X, %s %d: %02X (effect %d, target %d)" % (e, what, pos, n, m[4], m[3])
     try:
         g = begin(f)
         ks = [k for k in range(9) if g.r(S["btl_enemyIDs"] + k) == e]
         if not ks:
-            return name, f"not in formation {f:02X}"
+            return name, f"not in formation {f}"
         me = ks[-1]
         for k in range(9):
             if g.r(S["btl_enemyIDs"] + k) == 255:
@@ -472,9 +504,15 @@ if __name__ == "__main__":
         run(party, [(n, h) for n in range(64) for h in (1, 0)])
     if "monsters" in PARTS:                       # (264 cases, a minute or more)
         jobs, seen = places()
-        check(seen >= {a for a in AIOF if a != 44}, "every list of the monsters is met in a formation (missing: %s)" % sorted({a for a in AIOF if a != 44} - seen))
+        check(seen >= {a for a in AIOF[:128] if a != 44}, "every list of the monsters is met in a formation (missing: %s)" % sorted({a for a in AIOF[:128] if a != 44} - seen))
         part = [a[1:].split("/") for a in ARGS if a[0] == "-" and "/" in a]       # (-1/3: the first third)
         run(monsters, jobs[int(part[0][0]) - 1::int(part[0][1])] if part else jobs)
+    if "new" in PARTS:
+        jobs, seen = new_places()
+        check(seen >= {a for a in AIOF[128:] if a != 44}, "every list of the new monsters is met in a formation (missing: %s)" % sorted({a for a in AIOF[128:] if a != 44} - seen))
+        used = {j[4] for j in jobs if j[2] == "special" and j[4] >= 92}
+        check(used == set(range(92, 103)), "all new attacks are on them: %s" % sorted(used))
+        run(monsters, jobs)
     if "confused" in PARTS:
         run(confused, [(w, 37 * k & 255) for w in ("confused", "confused, alone, 1 HP", "silenced") for k in range(8)])
     done()

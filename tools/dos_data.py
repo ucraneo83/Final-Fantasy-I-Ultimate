@@ -10,6 +10,10 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soc
+import soc_monsters
+
 NES_SHA1 = "e8f34d93576048528be4cb736f292edb431083e0"
 GBA_SHA1 = "6472695d69661490f78245e2982e1e676c080be7"
 
@@ -47,7 +51,8 @@ LOOKS = [(0x8C, 0x28), (0x80, 0x28), (0x84, 0x24), (0x8C, 0x27), (0xA4, 0x2A), (
 # NES shop -> GBA shop: weapons, armor, white and black magic, items
 SHOPS = {1: 0, 2: 5, 3: 10, 4: 17, 5: 21, 6: 29, 11: 1, 12: 6, 13: 11, 14: 18, 15: 22, 16: 30, 61: 2, 62: 7, 63: 12,
           64: 23, 65: 31, 66: 26, 21: 3, 22: 8, 23: 13, 26: 14, 24: 19, 25: 24, 31: 4, 32: 9, 33: 15, 36: 16,
-          34: 20, 35: 25, 27: 32, 37: 34, 28: 33, 29: 27, 38: 35, 39: 28, 30: 36, 40: 37}
+          34: 20, 35: 25, 27: 32, 37: 34, 28: 33, 29: 27, 38: 35, 39: 28, 30: 36, 40: 37,
+          7: 48, 17: 49, 67: 50, 71: 44, 72: 45, 73: 46, 74: 47}        # (the fair of Whisperwind Cove)
 # NES chest -> GBA chest (255 = none), found by their places on the maps
 CHESTS = [255, 6, 7, 8, 9, 10, 11, 0, 1, 2, 5, 3, 4, 12, 13, 14, 15, 16, 18, 17, 135, 136, 137, 140, 130, 129, 127,
           128, 139, 134, 142, 143, 144, 117, 118, 119, 120, 123, 121, 122, 124, 125, 126, 241, 243, 242, 30,
@@ -195,13 +200,16 @@ def main():
         st += r[0:4] + r[5:15] + b"\0\0"
     put("start.bin", st)
 
-    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks
+    # spells: 64 in the NES order (4 white + 4 black per level), 2 potions, 26 enemy attacks + the new ones
     def gba_id(n):
         if n < 64:
             return (n // 8) * 4 + n % 8 + 1 + (28 if n % 8 >= 4 else 0)
         return n - 1 if n >= 66 else None
     magic, cost = bytearray(prg[N_MAGIC:N_MAGIC + 92 * 8]), bytearray()
-    for n in range(92):
+    for n in range(92, 92 + soc_monsters.NEW_ATTACKS):      # (the rest as an old one for the same targets)
+        t = gba[G_SPELL + 16 * gba_id(n) + 1]
+        magic += next(magic[8 * k:8 * k + 8] for k in range(66, 92) if magic[8 * k + 3] == t)
+    for n in range(92 + soc_monsters.NEW_ATTACKS):
         g = gba_id(n)
         rec = magic[8 * n:8 * n + 8]
         if g is None:                    # potions: 50 HP, and the cure of poison
@@ -236,9 +244,9 @@ def main():
     put("enemyagi.bin", bytes(gba[G_ENEMY + 32 * i + 13] for i in range(128)))
 
     # what they do: chance of a spell and of a special attack, 8 spells, FF, 4 specials, FF
-    nes_id = {gba_id(k): k for k in range(92) if gba_id(k)}
-    acts, act_of = bytearray(), gba[G_ACT_OF:G_ACT_OF + 128]
-    assert all(a == (b if b != 255 else 44) for a, b in zip(act_of, en[7::20]))
+    nes_id = {gba_id(k): k for k in range(92 + soc_monsters.NEW_ATTACKS) if gba_id(k)}
+    acts, act_of = bytearray(), gba[G_ACT_OF:G_ACT_OF + 128 + soc_monsters.COUNT]
+    assert all(a == (b if b != 255 else 44) for a, b in zip(act_of[:128], en[7::20]))
     for k in range(max(act_of) + 1):
         a = gba[G_ACT + 16 * k:G_ACT + 16 * k + 16]
         assert a[10] == a[15] == 255 and (a[2] != 255 or not a[0]) and (a[11] != 255 or not a[1]), k
@@ -247,7 +255,7 @@ def main():
     put("ai.bin", acts)
     put("aiof.bin", act_of)
     # how hard it is to run from them: evade + (morale - 100) / 16
-    put("runno.bin", bytes(gba[G_ENEMY + 32 * i + 8] + (gba[G_ENEMY + 32 * i + 6] - 100 >> 4) for i in range(128)))
+    put("runno.bin", bytes(gba[G_ENEMY + 32 * i + 8] + (gba[G_ENEMY + 32 * i + 6] - 100 >> 4) for i in range(128 + soc_monsters.COUNT)))
 
     # the weapons, and the first 16 armors, are the same in both games
     for i in range(40):
@@ -342,14 +350,17 @@ def main():
 
     old = prg[0x38300:0x38480]
     tab, blob, seen = [], bytearray(), {}
-    for n in range(71):
-        a = struct.unpack_from("<H", old, 2 * n)[0] - 0x8300
+    count = 75
+    for n in range(count):
+        a = struct.unpack_from("<H", old, 2 * n)[0] - 0x8300 if n < 71 else 0
         lst = bytes(old[a:a + 5]).split(b"\0")[0]
         if n in SHOPS:
             new = stock(SHOPS[n])
             if 21 <= n <= 40:
                 assert sorted(new) == sorted(k - 0xAF for k in lst), n
-            lst = new + b"\0"
+            lst = (new + b"\0")[:5]                      # (five fill the box: no end)
+        elif n == 58:
+            lst = struct.pack("<H", 1000)                # the inns of the extra dungeons
         elif 41 <= n <= 57 and n not in (47, 48, 49, 50):
             lst = bytes(old[a:a + 2])                   # clinic and inn: the price
         else:
@@ -357,8 +368,8 @@ def main():
         if lst not in seen:
             seen[lst] = len(blob)
             blob += lst
-        tab.append(0x8300 + 142 + seen[lst])
-    blob = struct.pack("<71H", *tab) + blob
+        tab.append(0x8300 + 2 * count + seen[lst])
+    blob = struct.pack("<%dH" % count, *tab) + blob
     assert len(blob) <= 384, len(blob)
     put("shops.bin", blob.ljust(384, b"\0"))
 
@@ -404,6 +415,12 @@ def main():
                     assert pic[0][e] in (0, kind), (i, e)
                     pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
     put("pictures.bin", b"".join(pic))
+
+    # Soul of Chaos: the floors, what is in their chests, and their monsters
+    chunks = soc.build(gba, prg, put, out)
+    put("soc_items.bin", soc.things(gba, gear))
+    soc_monsters.build(gba, prg, put, element, gear, pic, *soc.encounters(gba), [d["bosses"] for d in soc.DUNGEONS], soc.FIGHTS, chunks)
+    chunks.out(put)
 
     # the names that "Auto-Name" gives, the ones of up to 4 letters
     def letters(o):

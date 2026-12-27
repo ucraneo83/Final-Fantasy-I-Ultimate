@@ -87,6 +87,21 @@ def open_chests(bank):
     return bytes(b)
 
 
+# people of Dawn of Souls that the NES does not have, with unused numbers: (map, number, x, y, flags, picture).  Four teachers, whom
+# the GBA has inside of Cornelia's inn, stand in front of it; the Chancellor is beside the king
+PEOPLE = [(0, 0x21, 23, 6, 0x40, 11), (0, 0x24, 24, 6, 0x40, 11), (0, 0x27, 25, 6, 0x40, 11), (0, 0x28, 26, 5, 0x40, 11), (24, 0x2D, 13, 5, 0xC0, 12)]
+
+
+def more_people(bank):
+    """bank 00 (what is on the maps, from $3400 on 15 x (number, x, y) for each; their pictures at $2E00)"""
+    b = bytearray(bank)
+    for m, k, x, y, f, pic in PEOPLE:
+        o = next(o for o in range(0x3400 + 48 * m, 0x3400 + 48 * m + 45, 3) if not b[o])
+        b[o:o + 3] = bytes([k, x | f, y])
+        b[0x2E00 + k] = pic
+    return bytes(b)
+
+
 def main():
     raw = open(sys.argv[1], "rb").read()
     if hashlib.sha1(raw).hexdigest() != SHA1:
@@ -95,7 +110,8 @@ def main():
     os.makedirs(sys.argv[2], exist_ok=True)
     for name, off, n in FILES:
         with open(os.path.join(sys.argv[2], name), "wb") as f:
-            f.write(open_chests(prg[off:off + n]) if name == "bank_03.dat" else prg[off:off + n])
+            f.write({"bank_00.dat": more_people, "bank_03.dat": open_chests}.get(name, bytes)(prg[off:off + n]))
 
 
-main()
+if __name__ == "__main__":
+    main()

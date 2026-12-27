@@ -11,9 +11,14 @@ scenes have their own numbers from $100. DIALOGUE says which GBA messages make
 up each NES dialogue, EXTRA adds the ones the NES game did not have.
 """
 import os
+import pickle
 import struct
 import sys
 import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soc
+import soc_monsters
 
 G_MSG = 0x211770          # u32 pointers, by message number
 G_ITEM = 0x19E818         # 12 bytes: name, name, description
@@ -53,7 +58,7 @@ PAIR = list(range(0x04, 0x7A)) + list(range(0xD4, 0xF7))     # codes free for pa
 DIALOGUE = {
     0x02: [0x120, 0x127], 0x04: [0x130, 0x131], 0x05: [0x132], 0x06: [0x129, 0x006, 0x10A],
     0x08: [0x220, 0x008, 0x221], 0x09: [0x222, 0x224], 0x0C: [0x150, 0x151], 0x0E: [0x152, 0x153, 0x154],
-    0x10: [0x012], 0x12: [0x1F0, 0x1F1, 0x1F2], 0x14: [0x1E0, 0x1E1, 0x1E4, 0x1E8],
+    0x10: [0x012], 0x12: [0x1F0, 0x1F1, 0x1F2], 0x14: [0x1E0, 0x1E4, 0x1E1, 0x1E5, 0x1E8],
     0x16: [0x1E9, 0x1EA, 0x1EB, 0x1EC, 0x1ED], 0x19: [0x214, 0x215, 0x216],
     0x1C: [0x230, 0x231, 0x232, 0x233, 0x234, 0x235], 0x1D: [0x140, 0x141], 0x1E: [0x219, 0x21A],
     0x20: [0x1D0, 0x1D1, 0x1D2], 0x23: [0x1C1, 0x1C0, 0x1C2], 0x26: [0x170, 0x171, 0x172],
@@ -74,7 +79,11 @@ EXTRA = [
     ("DANCE_CANAL", [0x118]), ("DANCE_DANCE", [0x119]),
     ("SAGE_SHIP", [0x250]), ("SAGE_CRYSTAL", [0x257]), ("SAGE_CANOE", [0x251]), ("SAGE_AIRSHIP", [0x252]),
     ("SAGE_CRESCENT", [0x256]), ("SAGE_DRAGON", [0x253]), ("SAGE_TAIL", [0x255]),
+    ("CHANCELLOR", [0x019]), ("GEAR", [0x226]), ("ASK_GEAR", [0x225]), ("MAGIC", [0x228]), ("ASK_MAGIC", [0x227]),
+    ("ITEMS", [0x22A]), ("ASK_ITEMS", [0x229]), ("MONSTERS", [0x22C]), ("ASK_MONSTERS", [0x22B]),
 ]
+# the teachers speak of commands that are a button here
+OUR_WAY = [('Selecting "Optimal" will', 'Pressing SELECT there will'), ('You can use the "Discard" command to', 'You can press SELECT there to')]
 # talk data of map objects that say something else than on the NES: (object, byte, dialogue)
 TALKDATA = [(0x74, 1, 0x9D)]
 
@@ -252,8 +261,20 @@ def dialogue(rom, put):
             entries.append([rom.nes_dialogue(n)])
         else:
             entries.append([rom.msg(m) for m in DIALOGUE.get(n, [n])])
-    for _, ms in EXTRA:
+    for name, ms in EXTRA:
         entries.append([rom.msg(m) for m in ms])
+        for a, b in OUR_WAY:                    # (what a button does here)
+            entries[-1] = [m.replace(a, b) for m in entries[-1]]
+        if name[:4] == "ASK_":
+            entries[-1][-1] += "\nA: Yes   B: No"
+    for ms, ask in pickle.load(open(os.path.join(sys.argv[3], "soc_texts.pkl"), "rb")):       # (the extra dungeons: soc.py)
+        ms = [rom.msg(m).replace("%s: %d", "\x03").replace("%2d", "\x03").replace("%d", "\x03") for m in ms]
+        if ask:
+            ms[-1] += ("\nA: Yes   B: No", "\nA: Right   B: Left")[ask - 1]
+        if len(entries) == 256 + len(EXTRA) + soc.FIRST_TEXTS:
+            entries += [[""]] * (512 - len(entries))
+        entries.append(ms)
+    assert len(entries) <= 1024
     plain = []
     for ms in entries:
         pg = pages(ms) if ms != [""] else [[""]]
@@ -262,10 +283,10 @@ def dialogue(rom, put):
     first, second = bytearray(256), bytearray(256)
     for c in PAIR:
         first[c], second[c] = table.get(c, (0xFF, 0xFF))
-    # two banks: even numbers in the first, odd ones in the second
-    for b in (0, 1):
+    # four banks: up to $1FF even numbers in the first, odd ones in the second; from $200 on the same in the others
+    for b in range(4):
         data, ptr = bytearray(), []
-        for q in seqs[b::2]:
+        for q in seqs[512 * (b >> 1):512 * (b >> 1) + 512][b & 1::2]:
             ptr.append(len(data))
             data += bytes(q) + b"\0"
         put("dlg%d.bin" % b, data)
@@ -276,6 +297,10 @@ def dialogue(rom, put):
     put("dlg_pair2.bin", second)
     inc = ["; dialogue numbers of tools/dos_text.py ($100 and up: dlg_hi = 1)"]
     inc += ["DLGX_%-13s = $%02X" % (nm, i) for i, (nm, _) in enumerate(EXTRA)]
+    inc += ["DLGX_COUNT = %d" % len(EXTRA)]
+    inc += ["DLG_COLON = $%02X" % TILE[":"]]
+    names_ = [rom.z(rom.ptr(G_MONSTER + 4 * m)) for m in (66, 67, 68, 106, 107, 153, 154, 171, 172)]      # the dragons of Bahamut
+    put("soc_kindnames.bin", b"".join(bytes(tiles(n))[:15].ljust(16, b"\0") for n in names_))
     inc += ["DLG_ARROW = $%02X" % TILE["\u25bc"], "DLG_COLS = %d" % COLS, "DLG_ROWS = %d" % ROWS]
     put("dlg.inc", ("\n".join(inc) + "\n").encode())
     put("dlg_plain.txt", ("\n\0\n".join(plain)).encode())      # for the tests
@@ -321,8 +346,8 @@ def names(rom, put):
         assert len(spell[i]) <= 8, n
     for i in range(12):
         item[0xF0 + i] = s(G_CLASS + 4 * i)
-    attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26)]
-    monster = [s(G_MONSTER + 4 * i) for i in range(128)]
+    attack = [s(G_SPELL + 8 * (64 + i)) for i in range(26 + soc_monsters.NEW_ATTACKS)]
+    monster = [s(G_MONSTER + 4 * i) for i in range(195)]
     assert (item[1], item[ITEM], item[ITEM + 15], item[WEP + 38], item[ARM + 64], spell[4], spell[63], item[0xFB]) == \
         ("Lute", "Potion", "Sleeping Bag", "Excalibur", "Protect Ring", "Fire", "Kill", "Black Wizard"), item
     data, where = bytearray(), {}
@@ -343,9 +368,9 @@ def names(rom, put):
     for i in range(0xFC, 0x100):                # "HP" and the ailments of the main menu: as they were
         o = 0x28000 + struct.unpack_from("<H", rom.p, 0x2B700 + 2 * i)[0] - 0x8000
         pi[i] = add(rom.p[o:rom.p.index(0, o)])
-    assert len(data) <= 0x3500
+    assert len(data) <= 0x1A00                  # ($9A00-$B4FF: floors of the extra dungeons, tools/soc.py)
     bank = data + b"\xff" * (0x3500 - len(data))
-    for l, size in ((pm, 256), (pa, 256), (pi, 512), (ps, 128)):
+    for l, size in ((pm[:128], 256), (pa, 256), (pi, 512), (ps, 128), (pm[128:], 134)):
         bank += struct.pack("<%dH" % len(l), *l).ljust(size, b"\xff")
     put("names.bin", bank)
     put("names_plain.txt", "\n".join(["I%02X %s" % x for x in enumerate(item)] + ["S%02X %s" % x for x in enumerate(spell)] + ["A%02X %s" % x for x in enumerate(attack)]
@@ -605,7 +630,7 @@ PLACES = [58, 98, 7, 106, 47, 71, 17, 112, 56, 6, 88, 77, 31, 1, 41, 66, 85, 85,
 
 def menus(rom, put):
     st = Strings(rom)
-    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES], 21, 1)
+    st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES] + [d["name"] for d in soc.DUNGEONS], 21, 1)
     st.add("shoptext", SHOP, 7, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
     d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops

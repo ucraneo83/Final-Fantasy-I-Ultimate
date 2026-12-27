@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 20 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `92D06623`
+Build 21 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `FB70E9AD`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -26,8 +26,11 @@ screenshot and the save file (`.sav`) are enough.
 | Inn in Cornelia as played: through the door, sleep, switch off, load outside of the town, walk; Save in the menu keeps the place | 7 checks |
 | Battle boxes: every edge, with every monster's name; nothing in the last lines | 128 monsters |
 | A save made by build 4 itself, loaded here | 0 different |
-| Where every item, weapon and armor comes from, against the GBA ROM | 177: 108 can be found, as there |
-| Saves made inside of the dungeons of builds 7 and 8 | 22 of 22 load in front of the cave |
+| Where every item, weapon and armor comes from, against the GBA ROM | 177 of 177 as there (108 without the extra dungeons) |
+| The four extra dungeons on foot from top to bottom, every riddle and chest, saving and loading on the way | 4 visits of Earthgift Shrine, 6 of Hellfire Chasm, 2 each of Lifespring Grotto and Whisperwind Cove |
+| All 17 bosses beaten; every spell and attack of the 67 new monsters in a real battle | 77 cases |
+| Maps, people, texts, monsters, pictures and music of the extra dungeons against the GBA ROM | 2701 comparisons, 0 different |
+| Late frames while walking on the 15 fullest floors | 0 |
 | In a room with somebody at the door outside: one gets out | 3 rooms |
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
 | Who acts first, against the real GBA code | 500 rounds, 0 different |
@@ -60,6 +63,27 @@ screenshot and the save file (`.sav`) are enough.
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## New in build 21: the four extra dungeons
+| Dungeon | Where | Opens after | Floors | Bosses |
+|---|---|---|---|---|
+| Earthgift Shrine | cave west of Cornelia | Lich | 5 | B5: one of Echidna, Cerberus, Ahriman, Two-Headed Dragon |
+| Hellfire Chasm | cave on the northern peninsula | Marilith | 10 | B5: Scarmiglione or Cagnazzo; B10: Barbariccia or Rubicante |
+| Lifespring Grotto | a ring in the sea in the south, by ship | Kraken | 20 | B5: Gilgamesh; B10: Atomos; B20: Omega or Shinryu |
+| Whisperwind Cove | cave in the south-east | Tiamat | 40 | B10: Typhon; B20: Orthros; B30: Phantom Train; B40: Death Gaze |
+
+Please look at:
+1. **Walking on large floors**: does the picture ever jump, or show wrong squares at an edge?
+2. **People and riddles**: Gilgamesh, the dragons and Bahamut, the ghosts, the ten dwarfs, the fairies, the robot, the beavers, the children, the
+   village and its train, the fair. Does everybody say something that makes sense, and does the way open afterwards?
+3. **The outdoor floors** of Hellfire Chasm: canoe, ship, and the airship that a palm brings up (Thule tells you).
+4. **Bosses**: picture, colours, music. Too hard or too easy? The numbers are the GBA's.
+5. **Cornelia**: the four teachers in front of the inn (A yes, B no), the Chancellor, and the men at the bridge when you leave the castle after the
+   king's order (only in a game where the bridge was not crossed yet).
+6. **The music** in temples, inns, some ruined castles, with the lute, at the crystals, and in boss battles.
+7. **Your save of build 20**: does it go on?
+
+Less than on the GBA: at most 8 places of chests on a floor (two floors have 10 there), and at most eight people side by side.
 
 ## Changed in build 20
 From the play notes on build 19.

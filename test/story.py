@@ -2,8 +2,11 @@
 the world map (on foot, by canoe, ship and airship), talking, chests, battles, the menus.
 Used by test/t_story.py."""
 import os
+import struct
 from collections import deque
 from common import *
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from maps import unrle
 from walk import DIRS, here, objects, way
 
 PAD = {"right": 1, "left": 2, "down": 4, "up": 8}
@@ -40,19 +43,9 @@ class World:
         s.tileset = [P[B(0, 0xACC0) + m] for m in range(64)]
         s.prop = [[(P[B(0, 0x8800) + 256 * t + 2 * k], P[B(0, 0x8800) + 256 * t + 2 * k + 1]) for k in range(128)] for t in range(8)]
         s.maps, s.objs = [], []
+        old = open(os.path.expanduser("~/ff1-roms/ff1.nes"), "rb").read()[16 + 0x10000:16 + 0x1C000]
         for m in range(61):
-            w = P[B(4, 0x8000) + 2 * m] | P[B(4, 0x8000) + 2 * m + 1] << 8
-            a, o = B(4 + (w >> 14), w), []
-            while len(o) < 4096:
-                c = P[a]; a += 1
-                if c == 0xFF:
-                    break
-                if c & 0x80:
-                    n = P[a]; a += 1
-                    o += [c & 0x7F] * (n or 256)
-                else:
-                    o.append(c)
-            s.maps.append(bytes((o + [0] * 4096)[:4096]))
+            s.maps.append(unrle(old, struct.unpack_from("<H", old, 2 * m)[0]))       # (packed in the game: t_maps.py compares them)
             s.objs.append([(P[B(0, 0xB400) + 48 * m + 3 * k], P[B(0, 0xB400) + 48 * m + 3 * k + 1] & 63, P[B(0, 0xB400) + 48 * m + 3 * k + 2] & 63,
                             P[B(0, 0xB400) + 48 * m + 3 * k + 1] & 0xC0)        # number, x, y, $40 = stands still ($80 = in a room)
                            for k in range(16) if P[B(0, 0xB400) + 48 * m + 3 * k]])

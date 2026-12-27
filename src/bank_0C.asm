@@ -18,6 +18,7 @@ BANK_THIS = $0C
 .import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
 .import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList, U_NewAilment, U_RoundAil, U_Surprise, U_TryRun, U_EnemyPlan
 
+.import U_SocStats
 .segment "BANK_0C"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -52,6 +53,7 @@ lut_WeaponData:
 
 lut_MagicData:
     .INCBIN "gba/magic.bin"
+    .assert * - lut_MagicData = 8 * (ATTACK_ITEMS + 14), error, "magic.bin"
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -73,6 +75,8 @@ lut_MagicBattleMessages:
   
   .BYTE $00, $00, $00, $00,  $00, $00, $16, $15,    $00, $1F, $00, $00,  $00, $00, $4D, $00     ; enemy attacks
   .BYTE $00, $00, $15, $00,  $00, $00, $00, $00,    $00, $00
+  .RES 11, 0                                                                                    ; (new ones)
+  .assert * - lut_MagicBattleMessages = ATTACK_ITEMS, error, "messages"
 
   .BYTE 1, 1, 1, 79, 79, 79, 80, 80, 0, 81, 82, 10, 2, 83       ; the items: Potion ... Speed Drink
 
@@ -5684,7 +5688,23 @@ LoadEnemyStats:
     BNE :+
       JMP @NextEnemy        ; if it doesn't, skip ahead...
       
-  : LDX #$14                ; multiply current enemy ID by #$14  ($14 bytes of data per enemy)
+  : LDY soc_btl             ; Soul of Chaos: its numbers are in another bank
+    BEQ @FromRom
+    CMP #SOC_MONSTERS
+    BCS @FromRom
+      FARJSR U_SocStats     ; the 20 bytes to u_list; A = (soc_enemy...) - 4
+      LDY #0
+      STA (btltmp+$A), Y
+      INY
+      LDA #>(soc_enemy-4)
+      STA (btltmp+$A), Y
+      LDA #<u_list
+      STA btltmp+$C
+      LDA #>u_list
+      STA btltmp+$D
+      BNE @Copy             ; (always)
+  @FromRom:
+    LDX #$14                ; multiply current enemy ID by #$14  ($14 bytes of data per enemy)
     JSR MultiplyXA          ;   add the result to data_EnemyStats to generate a pointer to the enemy
     CLC                     ;   data in ROM.
     ADC #<data_EnemyStats   ; Store that pointer in btltmp+$C,D
@@ -5697,6 +5717,7 @@ LoadEnemyStats:
     LDY #$01
     STA (btltmp+$A), Y
     
+  @Copy:
     ; Copy $C bytes of enemy stat data from ROM to RAM
     LDA #$00
     STA $6C8E           ; 6C8E is used as an index to lut_RomRamMapping, and is also the loop counter
@@ -8227,11 +8248,13 @@ DrawEnemyEffect:
     
     LDA btl_enemyeffect
     BEQ @Exit               ; exit if we don't want to erase the enemy
+    LDA soc_btl
+    BNE @Erase              ; (the bosses of Soul of Chaos have his size, but go like the others)
     LDA btl_battletype
     CMP #$04
     BEQ @Exit               ; exit if this is a Chaos fight -- we don't erase Chaos normally -- he has a fancy
                             ;  dissolve effect
-    
+  @Erase:
     LDA #$0C
     STA $6D14               ; row counter / loop counter
     
@@ -8250,6 +8273,8 @@ DrawEnemyEffect:
       LDA #$00
       JSR WriteAToPPU6Times         ; clear 12 tiles in this row
       JSR WriteAToPPU6Times
+      STA $2007                     ; (and 2 more: the bosses of Soul of Chaos are 14 wide)
+      STA $2007
       
       JSR BattleUpdatePPU           ; reset scroll, etc
       

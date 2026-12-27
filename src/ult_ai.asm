@@ -88,6 +88,7 @@ U_TryRun:
     LDY btl_enemyIDs, X
     CPY #$FF
     BEQ :+
+      JSR NewOnes
       LDA u_runno, Y
       JSR @Add
       INC u_t+4
@@ -130,6 +131,16 @@ U_TryRun:
       INC u_t+1
   : RTS
 
+NewOnes:                        ; Y = the number of a monster on the GBA (in the extra dungeons 0-66 are 128-194).  X kept
+    LDA soc_btl
+    BEQ :+
+    CPY #SOC_MONSTERS
+    BCS :+
+      TYA
+      ORA #$80
+      TAY
+  : RTS
+
 ;;  U_EnemyPlan (0x79B3C, 0x79928, 0x79A30): what monster X (0-8) does.  A = 0 attack, 1 spell or special
 ;;  attack number u_t, 2 run away
 ;;    It runs if morale - the leader's level + 0-49 is below 80; not from a battle that the party cannot
@@ -163,6 +174,7 @@ U_EnemyPlan:
   @Stay:
     LDX u_idx                   ; its actions
     LDY btl_enemyIDs, X
+    JSR NewOnes
     LDA u_aiof, Y
     LDY #0
     STY ai_ptr+1

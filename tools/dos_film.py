@@ -17,6 +17,9 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pack import pack
+
 # the NES's colours as Mesen shows them
 NES = [0x666666, 0x002A88, 0x1412A7, 0x3B00A4, 0x5C007E, 0x6E0040, 0x6C0600, 0x561D00, 0x333500, 0x0B4800, 0x005200,
        0x004F08, 0x00404D, 0, 0, 0, 0xADADAD, 0x155FD9, 0x4240FF, 0x7527FE, 0xA01ACC, 0xB71E7B, 0xB53120, 0x994E00,
@@ -780,11 +783,18 @@ def tune(gba, put, inc):
     inc.append("; music: %d bytes, %d frames" % (len(out), now))
 
 
+PICTURES = ["film_%s.bin" % k for k in ("0", "0hi", "1", "2", "3", "4", "5", "title", "crystal", "spr")]
+
+
 def main():
     nes, gba, fnt, out = [open(p, "rb").read() for p in sys.argv[1:4]] + [sys.argv[4]]
 
     def put(name, data):
         open(os.path.join(out, name), "wb").write(bytes(data))
+        if name in PICTURES:                        # (these are in the ROM packed: tiles, and the screen by itself)
+            for k, part in enumerate((data[:4096], data[4096:])):
+                if part:
+                    open(os.path.join(out, name[:-4] + ("n.z" if k else ".z")), "wb").write(pack(bytes(part)))
 
     font, inc = nes_tiles(fnt), []
     title(gba, font, put, inc)

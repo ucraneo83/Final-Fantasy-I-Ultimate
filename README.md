@@ -6,7 +6,7 @@ weapons and armor, one MP pool, level 99, dash, and the bugs of the original fix
     make ROM=<Final Fantasy (USA).nes> GBA=<Final Fantasy I & II - Dawn of Souls (USA).gba>
 
 gives `rom/Final Fantasy - Ultimate.nes` (MMC3, 512 KB, 8 KB battery RAM) and
-`rom/Final Fantasy - Ultimate.bps`, a patch for the original ROM. Needs cc65 and Python 3.
+`rom/Final Fantasy - Ultimate.bps`, a patch for the original ROM. Needs cc65 and Python 3 with numpy.
 
 Built from Disch's disassembly (github.com/Entroper/FF1Disassembly). No ROM and no data
 files of either game are in this repository: `tools/rip.py` cuts the data out of your own
@@ -15,16 +15,19 @@ NES ROM, `tools/dos_data.py` and `tools/dos_text.py` out of your own GBA ROM, at
 commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 
 - `docs/RULES.md`: what is different from the original, and where the rules come from
-- Only the normal game: the extra dungeons of Dawn of Souls are left out on purpose, and so is what can only be found
-  there. Two of them were finished (Earthgift Shrine, Hellfire Chasm): commit 7153e55, build 8.
+- `docs/SOUL_OF_CHAOS.md`: the four extra dungeons of Dawn of Souls (Earthgift Shrine, Hellfire Chasm, Lifespring Grotto, Whisperwind
+  Cove), how their floors, people, events, bosses and music come out of your own ROM, and what is different
 - `docs/TEXT.md`: the names and the script, and the screens made for them
 - `src/ult_rules.asm`, `src/ult_menus.asm`, `src/ult_items.asm` (bank $10), `src/ult_dialogue.asm` (banks $11,
   $12), `src/ult_files.asm` and `src/ult_beasts.asm` ($14: save files, bestiary): the new code; the rest is the disassembly, edited
-- `src/ult_film.asm` (banks $16-$19): the title and the opening film; `tools/dos_film.py` draws their pictures and arranges the film's
+- `tools/pack.py`: a small packer for the NES, quick to unpack; `tools/maps.py`: the original's 61 maps with it (44 KB become 26)
+- `src/ult_film.asm` (banks $16-$17): the title and the opening film; `tools/dos_film.py` draws their pictures and arranges the film's
   music for the NES out of your own ROMs at build time (`docs/FILM.md`)
+- `src/ult_soc.asm`, `src/ult_socbtl.asm`, `src/ult_socdata.asm` and `tools/soc*.py`: the extra dungeons; `src/ult_tunes.asm`, `src/tuneplay.inc` and
+  `tools/tunes.py`: the music that Dawn of Souls has and the NES has not
 - `src/ult_ai.asm` (bank $15): what the monsters do, surprises, running; `src/ult_steps.asm`: when battles start
 - `test/`: `t_steps` (how often battles start), `t_magic` (every spell and special in a real battle), `t_dash`, `t_battles` (every formation), `t_rules`, `t_random`, `t_dialogue`
-  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_film` (title and film: timing, scenes, texts), `t_names` (every name on every screen), and
+  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_all` (is everything of the extra dungeons in?), `t_soul` and `t_deep` (the dungeons played), `t_scenes` (teachers, Chancellor, the men at the bridge), `t_tunes` (the new music), `t_film` (title and film: timing, scenes, texts), `t_maps` (every map, unpacked by the game, against the original ROM), `t_names` (every name on every screen), and
   `gba_compare` (the NES routines against the real GBA ones on the same dice). They
   run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen.
 

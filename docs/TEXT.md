@@ -8,14 +8,17 @@ numbers and the short words of the interface only.
 - The GBA kept the numbers of the NES dialogue ($01-$FF). Event scenes have their own
   numbers; `DIALOGUE` in the tool says which ones make up an NES dialogue, `EXTRA` adds
   texts the NES did not have.
-- 281 texts, 393 pages of 8 x 24 letters, 20 KB in banks 11 and 12 (even and odd numbers;
-  pair codes that can hold pairs again). The code is in `src/ult_dialogue.asm`.
+- More than 800 texts of up to 8 x 24 letters a page, in two pairs of banks: numbers up to $1FF in 11 and 12, the others (of the extra
+  dungeons) in $1D and $1E; pair codes that can hold pairs again. The code is in `src/ult_dialogue.asm`.
 - An arrow at the lower right means there is another page: A turns it. Walking closes the
   box only on the last page. While a page turns, each frame draws one line and splits the
   screen on the same scanline as the others (`DLG_BURN`; checked by `test/t_dialogue.py`).
 - New, with the conditions of the GBA scripts: the King's long talk on the first visit
   (event flag of object 1), the hints of the dancer and of the sage in Cornelia, Marilith
   and Tiamat naming the Fiends already beaten, Watts and Smyth.
+- A question ends with "A: Yes  B: No": only those two count then. After a no what would follow is left out (`U_DlgAsk`).
+- The four teachers of Cornelia's inn stand in front of it (the NES has no inside); where they speak of the commands "Optimal" and "Discard"
+  they name SELECT, which does that here. The Chancellor is in the throne room.
 - Pressing A in front of nothing opens no box ("Nothing here." is not in the GBA).
 - One text has no GBA message (the spring in Gaia, $F7): the NES text stays.
 

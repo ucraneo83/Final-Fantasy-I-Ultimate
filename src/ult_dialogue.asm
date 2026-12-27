@@ -36,6 +36,8 @@
     STA text_ptr+1
     LDA #1
     STA dlg_state
+    LSR A
+    STA dlg_slot
     RTS
 
   @Line:
@@ -127,8 +129,12 @@
     STA dlg_n2
     RTS
 
-  @Item:
-    LDY #0
+  @Item:                    ; (the next one is 18 bytes on)
+    LDY dlg_slot
+    TYA
+    CLC
+    ADC #18
+    STA dlg_slot
   : LDA dlg_item, Y
     BNE :+
       JMP @Next
@@ -173,3 +179,14 @@ DlgBank_Open = DlgBank_Line + 3
 DlgBank_Second:
     .assert DlgBank_Second = DlgBank_Line, error, "the two dialogue banks must have the same layout"
     DLGCODE "gba/dlg1_lo.bin", "gba/dlg1_hi.bin", "gba/dlg1.bin"
+
+;;  numbers from $200 on (the extra dungeons)
+.segment "BANK_1D"
+DlgBank_Third:
+    .assert DlgBank_Third = DlgBank_Line, error, "the dialogue banks must have the same layout"
+    DLGCODE "gba/dlg2_lo.bin", "gba/dlg2_hi.bin", "gba/dlg2.bin"
+
+.segment "BANK_1E"
+DlgBank_Fourth:
+    .assert DlgBank_Fourth = DlgBank_Line, error, "the dialogue banks must have the same layout"
+    DLGCODE "gba/dlg3_lo.bin", "gba/dlg3_hi.bin", "gba/dlg3.bin"

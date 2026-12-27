@@ -1,0 +1,593 @@
+"""Lifespring Grotto and Whisperwind Cove, played like a player.   python3 test/t_deep.py [part ...] [-v]
+parts: m<number of the GBA's map> (the floors where something happens: Gilgamesh, the gardens, Bahamut's dragons, the ghosts, the
+dwarfs, the fairies, the robot, the beavers, the children, the village with the train, the fair...), p<number> (everybody there
+is spoken to), l0-1, l0-2, w0-1 ... w0-4, l1-1... (whole visits, ten floors each: on foot, with every chest)"""
+import random
+from soul import *
+
+L_, W_ = 2, 3
+INDEX = {f["n"]: k for k, f in enumerate(FLOORS)}
+TEXTS = open(os.path.join(ROOT, "src/gba/dlg_plain.txt"), encoding="utf-8").read().split("\n\0\n")
+
+
+def do(g, *b):
+    """a script of these bytes (from the memory)"""
+    for k, v in enumerate((*b, 0)):
+        g.w(0x6CC0 + k, v)
+    g.w16(g.sym["soc_ev"], 0x6CC0)
+
+
+def jump(n, start=0, depth=3, seed=77, **k):
+    """on map n of the GBA, as when one comes from the floor above"""
+    g = visit(L_ if n < 170 and n > 134 else W_, seed=seed, **k)
+    return go_to(g, n, start, depth)
+
+
+def go_to(g, n, start=0, depth=3):
+    S = g.sym
+    g.w(S["soc_floor"], depth), g.w16(S["soc_flag"], 0), g.w(S["soc_open"], 0)
+    for k in range(8):
+        g.w(S["soc_gone"] + k, 0)
+    do(g, 12, INDEX[n], start)
+    g.wait(260)
+    check(g.r(S["cur_map"]) == 0x80 + INDEX[n] and here(g) == tuple(FLOORS[INDEX[n]]["starts"][start]), "on map %d" % n)
+    return g
+
+
+def n_of(g):
+    return floor(g)["n"] if floor(g) else 0
+
+
+def marks(g):
+    return {k for k in range(16) if g.r16(g.sym["soc_flag"]) >> k & 1}
+
+
+def gone(g):
+    return {k for k in range(32) if bit(g, "soc_gone", k)}
+
+
+said = []                                   # the numbers of the texts that were shown
+
+
+def meet(g, i, yes=True, stop=False):
+    """goes to person i of the floor and speaks to them.  Returns who was fought; False = no way"""
+    S = g.sym
+    for _ in range(60):
+        who = [g.r(S["soc_home"] + k) for k in range(15)]
+        if i in who:
+            p = person(g, who.index(i))
+            d = travel(g, p, beside=True)
+            if not d:                               # (they walk about: again a little later)
+                g.wait(60)
+                continue
+            if person(g, who.index(i)) == ((here(g)[0] + DIRS[d][0]) % size(g)[0], (here(g)[1] + DIRS[d][1]) % size(g)[1]) and g.r(S["soc_home"] + who.index(i)) == i:
+                g.press("a"), g.wait(8)
+                if busy(g) or g.r(S["dlg_state"]):
+                    return True if stop else finish(g, yes)
+        else:
+            x, y = floor(g)["people"][i][2:4]
+            if not travel(g, lambda a, b: abs(a - x) + abs(b - y) <= 5):
+                g.wait(60)
+            g.wait(20)
+    print("no way to person %d: here %s, there %s, gone %s" % (i, here(g), {g.r(S["soc_home"] + k): person(g, k) for k in range(15)}, sorted(gone(g))))
+    return False
+
+
+def leave_by(g, p):
+    """onto the square p, where something begins"""
+    m, a = g.r(g.sym["cur_map"]), None
+    r = travel(g, tuple(p[:2]))
+    g.wait(60)
+    finish(g)
+    g.wait(160)
+    return r
+
+
+def ways_out(g, kind):
+    return [e for e in floor(g)["exits"] if e[2] == kind]
+
+
+# ---- how each floor is solved: afterwards the party is one floor deeper
+
+def gilgamesh(g):
+    k = die(g, 3)
+    F = floor(g)
+    if k == 0:
+        # the seashore mermaid tells of a sword; it lies in the caves (or he comes when one is at the way out)
+        doors = [q[1:3] for q in F["squares"]]
+        check(marks(g) == {5, 6}, "the doors behind which the way on is are shut")
+        i = next(i for i, p in enumerate(F["people"]) if p[5] == 0x50)
+    elif k == 1:
+        check(marks(g) == {4, 5, 6}, "he is locked in")
+        helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x0C + 2, 0x1A + 2))
+        check(meet(g, helper, yes=False) == [] and 1 not in marks(g), "no: the mermaid does not open")
+        check(meet(g, helper) == [] and marks(g) == {1, 5, 6}, "yes: she opens the door")
+        i = next(i for i, p in enumerate(F["people"]) if p[5] == 0x51)
+    else:
+        helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x30 + 2, 0x19 + 2))
+        check(meet(g, helper) == [] and marks(g) == {1, 6}, "the mermaid opens the door")
+        i = None
+    if i is None:
+        check(walk(g, (0x3D + 2, 0x16 + 2)), "a way to where he wants to leave")
+        g.wait(30)
+        f = finish(g)
+    else:
+        f = meet(g, i)
+    check(f == [9] and 0 in marks(g) and not {4, 5, 6} & marks(g), "Gilgamesh is beaten, the doors are open: %s %s" % (f, marks(g)))
+    return down(g)
+
+
+def gardens(g):
+    for _ in range(4):
+        if ways_out(g, 0) and any(way(g, e[:2], alone=True)[0] for e in ways_out(g, 0)):
+            return down(g)
+        e = next(e for e in ways_out(g, 3) if way(g, e[:2], alone=True)[0])
+        a = here(g)
+        leave_by(g, e)
+        check(here(g) != a, "to the next garden: %s" % (here(g),))
+    return False
+
+
+def one_of_three(g):
+    E = ways_out(g, 3)
+    k = die(g, 3)
+    for i, e in enumerate(E):
+        if i != k and way(g, e[:2])[0]:
+            d = g.r(g.sym["soc_floor"])
+            leave_by(g, e)
+            check(g.r(g.sym["soc_floor"]) == d, "stair %d leads nowhere" % (i + 1))
+    d = g.r(g.sym["soc_floor"])
+    leave_by(g, E[k])
+    return g.r(g.sym["soc_floor"]) == d + 1
+
+
+def bahamut(g):
+    S, F = g.sym, floor(g)
+    boss = len(F["people"]) - 1
+    row = lambda name, n: list(RD(name)[3 * n:3 * n + 3])
+    kinds, counts = row("soc_kindrows.bin", die(g, 10)), row("soc_countrows.bin", die(g, 11) % 10 if die(g, 11) != 10 else 0)
+    check(way(g, stairs(g)[0])[0] is None, "the door is shut")
+    check(meet(g, 0) == [] and not gone(g), "before that a dragon only talks")
+    check(meet(g, boss) == [] and marks(g) == {14}, "Bahamut names the task: %s x %s" % (kinds, counts))
+    names = [g.r(S["dlg_item"] + k) for k in range(3)]
+    left = {}
+    for k, n in zip(kinds, counts):
+        left[k] = max(left.get(k, 0), n)
+    foes = {0: 66, 1: 67, 2: 68, 3: 106, 4: 107, 5: 25, 6: 26, 7: 43, 8: 44}        # (the number in a battle)
+    half = False
+    for k, n in left.items():
+        for j in range(n):
+            f = meet(g, 3 * k + j)
+            check(f and f[0] == foes[k] and 3 * k + j in gone(g), "dragon %d is beaten: %s" % (3 * k + j, f))
+            if not half and sum(left.values()) > 1:
+                half = True
+                check(meet(g, boss) == [] and 15 not in marks(g), "there are others left")
+    check(meet(g, boss) == [] and 15 in marks(g), "Bahamut opens the door")
+    return down(g)
+
+
+def ghosts(g):
+    d = g.r(g.sym["soc_floor"])
+    for i in range(20):
+        f = meet(g, i)
+        check(f == {18: [60], 19: [113]}.get(i, []) and i in gone(g), "ghost %d has found its rest %s" % (i, f))
+        if i == 9:
+            leave_by(g, ways_out(g, 3)[0])
+            check(g.r(g.sym["soc_floor"]) == d, "too early for the stairs")
+    check(meet(g, 20) == [], "the old one thanks")
+    leave_by(g, ways_out(g, 3)[0])
+    return g.r(g.sym["soc_floor"]) == d + 1
+
+
+def dwarfs(g):
+    """a chain of trades: ask everybody until nobody has anything new"""
+    F = floor(g)
+    giant = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x2F + 2, 0x2D + 2))
+    T = [bytearray(r) for r in squares(g)]
+    T[F["people"][giant][3]][F["people"][giant][2]] = next(k for k in range(128) if g.r(g.sym["tileset_prop"] + 2 * k) & 0xDF == 1)     # (a wall)
+    check(stairs(g)[0] in flood(g, here(g)) and stairs(g)[0] not in flood(g, here(g), T), "the giant stands in the way")
+    check(meet(g, giant) == [] and giant not in gone(g), "and does not move")
+    folk = [i for i in range(len(F["people"])) if i != giant]
+    for _ in range(10):
+        a = marks(g)
+        for i in folk:
+            meet(g, i)
+        if marks(g) == a:
+            break
+    check(marks(g) >= set(range(1, 11)), "ten dwarfs have what they wanted: %s" % marks(g))
+    check(meet(g, giant) == [] and giant in gone(g), "the giant eats the star ruby and goes")
+    return down(g)
+
+
+def fairies(g):
+    S = g.sym
+    F = floor(g)
+    d = g.r(S["soc_floor"])
+    for i in range(1, len(F["people"])):
+        a = [(g.r16(S["ch_curhp"] + 64 * c), g.r16(S["ch_curmp16"] + 64 * c)) for c in range(4)], marks(g)
+        r = meet(g, i)
+        check(r == [], "fairy %d" % i)
+        if 0 in marks(g):
+            break
+    if 0 not in marks(g):
+        meet(g, 0)
+    check(0 in marks(g), "one of them has found the stairs")
+    leave_by(g, ways_out(g, 3)[0])
+    return g.r(S["soc_floor"]) == d + 1
+
+
+def robots(g):
+    F, S = floor(g), g.sym
+    d = g.r(S["soc_floor"])
+    friend = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x15, 0x12))
+    check(meet(g, friend) == [] and marks(g) == {1}, "the robot lacks two parts")
+    for i in range(len(F["people"])):
+        if {4, 5} <= marks(g) | {4 + k - 2 for k in marks(g) if k in (2, 3)}:
+            break
+        if i not in (friend, friend + 1):
+            meet(g, i)
+            if len(marks(g) & {4, 5}) == 1 and not marks(g) & {2, 3}:
+                check(meet(g, friend) == [] and marks(g) & {2, 3}, "the first part is given")
+    check(marks(g) & {4, 5} != set(), "the other part")
+    check(meet(g, friend) == [] and {0, 2, 3} <= marks(g), "it works again")
+    leave_by(g, ways_out(g, 3)[0])
+    return g.r(S["soc_floor"]) == d + 1
+
+
+def beavers(g):
+    F, S = floor(g), g.sym
+    d = g.r(S["soc_floor"])
+    man = len(F["people"]) - 1
+    n = [die(g, 20) % 10 + 1 if die(g, 20) < 20 else 1, die(g, 21) % 10 + 1]
+    check(meet(g, man) == [] and marks(g) == {14}, "the task")
+    left, right = lines_(g)[1], lines_(g)[0]
+    check(1 <= left <= 10 and 1 <= right <= 10, "%d to the right, %d to the left" % (right, left))
+    side = {}
+    todo = [(True, right), (False, left)]
+    i = 0
+    for yes, count in todo:
+        for _ in range(count):
+            check(meet(g, i, yes=yes) == [] and bit(g, "soc_side", i), "beaver %d goes %s" % (i, "right" if yes else "left"))
+            i += 1
+            if i == 1 and right + left > 1:
+                check(meet(g, man) == [] and marks(g) == {14} and not bit(g, "soc_side", 0), "too few: all come back")
+                check(meet(g, 0, yes=yes) == [], "once more")
+    check(meet(g, man) == [] and 15 in marks(g), "well done")
+    leave_by(g, ways_out(g, 3)[0])
+    return g.r(S["soc_floor"]) == d + 1
+
+
+def lines_(g):
+    """the numbers in the text that was shown last (dlg_item)"""
+    out = []
+    for k in range(3):
+        t = [g.r(g.sym["dlg_item"] + 18 * k + j) for j in range(17)]
+        t = t[:t.index(0)] if 0 in t else t
+        n = 0
+        for c in t:
+            n = n * 10 + c - 0x80 if 0x80 <= c <= 0x89 else 0
+        out.append(n)
+    return out
+
+
+def children(g):
+    S = g.sym
+    d = g.r(S["soc_floor"])
+    check(meet(g, 0) == [] and marks(g) == {1}, "a boy looks for his friend")
+    out = ways_out(g, 4)[0]
+    walk(g, out[:2]), g.wait(200)
+    check(n_of(g) == 131, "in the town")
+    k = (13, 19, 17)[die(g, 3)]
+    other_ = (13, 19, 17)[(die(g, 3) + 1) % 3]
+    check(meet(g, other_) == [] and marks(g) == {1}, "not that one")
+    check(meet(g, k) == [] and marks(g) == {1, 2}, "there he is")
+    back = [e for e in ways_out(g, 4) if maps_(e[3]) == 209]
+    check(back and travel(g, back[0][:2]), "back to the house")
+    g.wait(200)
+    check(n_of(g) == 209 and meet(g, 0) == [] and 3 in marks(g), "the boy knows of a stair")
+    leave_by(g, ways_out(g, 3)[0])
+    return g.r(S["soc_floor"]) == d + 1
+
+
+def maps_(k):
+    return FLOORS[k]["n"]
+
+
+def train(g):
+    S, F = g.sym, floor(g)
+    d = g.r(S["soc_floor"])
+    elder = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x1B, 0x28))
+    bridge = next(e for e in ways_out(g, 4) if maps_(e[3]) == 127)
+    check(bridge[:2] not in flood(g, here(g)), "no way over the bridge yet")
+    check(meet(g, elder) == [] and marks(g) == {0}, "the undead ask for help")
+    check(walk(g, bridge[:2]), "over the bridge"), g.wait(200)
+    check(n_of(g) == 127, "where the train is")
+    f = meet(g, 0)
+    check(f == [15] and 1 in marks(g), "the Phantom Train is beaten: %s" % f)
+    check(way(g, stairs(g)[0], alone=True)[0] is None, "from here there is no way on")
+    x, y = floor(g)["starts"][0]                            # (another door there asks whether one wants to leave the dungeon)
+    leave_by(g, next(e for e in floor(g)["exits"] if e[2] == 3 and abs(e[0] - x) + abs(e[1] - y) < 2))
+    check(n_of(g) == 128, "back in the village, it is alive: %d" % n_of(g))
+    check(meet(g, 0) == [], "they thank")
+    gate = max((e for e in ways_out(g, 4) if maps_(e[3]) == 127), key=lambda e: abs(e[1] - here(g)[1]))
+    check(walk(g, gate[:2]), "out by the north gate"), g.wait(200)
+    check(n_of(g) == 127, "where the way on is: %d" % n_of(g))
+    return down(g)
+
+
+def pravoka(g):
+    d = g.r(g.sym["soc_floor"])
+    for e in ways_out(g, 4):
+        if maps_(e[3]) == 125:
+            check(walk(g, e[:2]), "into the inn"), g.wait(200)
+            check(n_of(g) == 125, "in the inn")
+            return down(g)
+
+
+def giant_boss(k, foe):
+    def f(g):
+        i = 0
+        if way(g, stairs(g)[0])[0] is None if stairs(g) else False:
+            check(meet(g, i) == [foe], "beaten")
+        return down(g) if stairs(g) else True
+    return f
+
+
+SOLVE = {150: gilgamesh, 153: gardens, 161: one_of_three, 164: bahamut, 172: train, 175: pravoka, 176: ghosts, 183: dwarfs, 188: fairies, 193: robots,
+         200: beavers, 209: children}
+
+
+def special(n):
+    """floor n alone, with several dice"""
+    fixed = {150: 5, 151: 10, 152: 20, 170: 10, 171: 20, 172: 30, 173: 40}
+    for seed in (77, 1234, 4711) if n in (150, 153, 161, 209) else (77,):
+        g = jump(n, depth=fixed.get(n, 3), seed=seed)
+        if n == 150:                        # (its first script)
+            g = visit(L_, seed=seed)
+            g.w(g.sym["soc_floor"], 4)
+            check(down(g) and n_of(g) == 150, "to the fifth floor")
+        d = g.r(g.sym["soc_floor"])
+        check(SOLVE[n](g) and g.r(g.sym["soc_floor"]) == d + 1, "map %d is done: floor %d" % (n, g.r(g.sym["soc_floor"])))
+        check(not marks(g) and not gone(g) or n_of(g) == 150, "and forgotten")
+        check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+
+
+def houses():
+    """the houses: every counter, tombstone, shelf... that says or sells something; everybody inside talks"""
+    for n in (124, 125, 126, 129, 130, 132, 133, 134, 128, 172):
+        g = jump(n)
+        S, F, did = g.sym, floor(g), []
+        for x, y, *_ in F["looks"]:
+            h = g.clone()
+            if not travel(h, (x, y), beside=True):
+                continue
+            h.w24(0x601C, 5000) if hasattr(h, "w24") else None
+            h.press("a"), h.wait(30)
+            hit = bool(busy(h) or h.r(S["dlg_line"]))
+            shop = 0
+            for _ in range(40):
+                h.press("a", hold=2), h.wait(12)
+                if h.bank == 0x0E:
+                    shop = h.r(S["shop_id"])
+                    break
+                if floor(h) and not busy(h):
+                    break
+            for _ in range(14):
+                h.press("b"), h.wait(30)
+            h.wait(100)
+            check(hit and floor(h) and h.badvram[0] == 0, "map %d, %s: %s" % (n, (x, y), "shop %d" % shop if shop else "a text"))
+            did.append(shop)
+        want = {125: soc.INN, 134: soc.INN, 126: soc.CLINIC}.get(n)
+        check(want is None or want in did, "map %d: %s %s" % (n, did, want))
+
+
+def sleep():
+    """a night in the inn of a dungeon: paid, healed, saved; and one is brought back to life in the clinic"""
+    for n in (125, 134):
+        g = jump(n)
+        S = g.sym
+        for c in range(4):
+            g.w16(S["ch_curhp"] + 64 * c, 50)
+        gil, at_ = g.r24(0x601C), here(g)
+        check((travel(g, floor(g)["looks"][0][:2], beside=True) and (g.press("a"), g.wait(10)) and busy(g)), "to the innkeeper of map %d" % n)
+        for _ in range(60):
+            g.press("a", hold=2), g.wait(12)
+            if g.bank == 0x0E:
+                break
+        g.wait(120)
+        for _ in range(24):
+            if floor(g) and not busy(g) and g.bank not in (0x0E,) and g.r24(0x601C) < gil:
+                break
+            g.press("a"), g.wait(60)
+        for _ in range(6):
+            g.press("b"), g.wait(40)
+        g.wait(200)
+        check(gil - g.r24(0x601C) == 1000 and all(g.r16(S["ch_curhp"] + 64 * c) == g.r16(S["ch_maxhp"] + 64 * c) for c in range(4)), "a night for %d gil, everybody is well" % (gil - g.r24(0x601C)))
+        check(floor(g) and n_of(g) == n and g.badvram[0] == 0, "still in the inn")
+        h = Game(sav=battery(g))
+        h.wait(150)
+        check(h.r24(0x601C) == g.r24(0x601C) and h.r16(S["ch_curhp"]) == h.r16(S["ch_maxhp"]) and h.badvram[0] == 0, "switched off and loaded: %s" % ("map %d" % n_of(h) if floor(h) else "on the world at %s" % ((h.r(S["ow_scroll_x"]) + 7, h.r(S["ow_scroll_y"]) + 7),)))
+        d = [d for d in DIRS if (h.press(d, hold=12), h.wait(20))]
+        check(h.badvram[0] == 0, "and it goes on")
+    g = jump(126)
+    S = g.sym
+    g.w(S["ch_ailments"] + 64, 1), g.w16(S["ch_curhp"] + 64, 0)
+    gil = g.r24(0x601C)
+    check((travel(g, floor(g)["looks"][0][:2], beside=True) and (g.press("a"), g.wait(10)) and busy(g)), "to the clinic")
+    for _ in range(40):
+        g.press("a"), g.wait(40)
+        if g.r(S["ch_ailments"] + 64) == 0:
+            break
+    check(g.r(S["ch_ailments"] + 64) == 0 and g.r16(S["ch_curhp"] + 64) > 0, "alive again for %d gil" % (gil - g.r24(0x601C)))
+    for _ in range(12):
+        g.press("b"), g.wait(40)
+    check(floor(g) and n_of(g) == 126 and g.badvram[0] == 0, "and out of the clinic")
+
+
+def fair():
+    """the fair (map 182): 16 shops of magic, three counters, and people who only talk"""
+    g = jump(182)
+    S, F = g.sym, floor(g)
+    for i in range(32):
+        h = g.clone()
+        check(meet(h, i, stop=True) is True, "a way to %d" % i)
+        if i > 15:
+            finish(h)
+            check(floor(h) and h.badvram[0] == 0, "%d talks" % i)
+            continue
+        for _ in range(60):                             # (what is said first, then the shop)
+            h.press("a", hold=2), h.wait(12)
+            if h.bank == 0x0E or h.r(S["entering_shop"]):
+                break
+        h.wait(120)
+        check(h.r(S["shop_id"]) in soc.FAIR.values(), "%d has shop %d" % (i, h.r(S["shop_id"])))
+        for _ in range(12):
+            h.press("b"), h.wait(40)
+        h.wait(120)
+        check(floor(h) and here(h) == here(h) and not busy(h) and h.badvram[0] == 0, "and back at the fair")
+        p = here(h)
+        check(any(walk(h.clone(), q) for q in [((p[0] + a) % size(h)[0], (p[1] + b) % size(h)[1]) for a, b in DIRS.values()]), "the party goes on")
+
+
+def folk(n):
+    """everybody on map n says something, once"""
+    g = jump(n)
+    F = floor(g)
+    quiet = [i for i in range(len(F["people"])) if holds(g, F["people"][i][5]) and i not in gone(g) and meet(g, i) is False]
+    check(not quiet, "all %d people answer; not: %s" % (len(F["people"]), quiet))
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+
+
+def visit_(d, seed, first, last):
+    """floors first to last of one visit of dungeon d, one after the other: on foot, every chest, whatever a floor asks for"""
+    rnd = random.Random(seed + 100 * d)
+    g, D = visit(d, seed=rnd.randrange(1, 65536)), soc.DUNGEONS[d]
+    S = g.sym
+    if first > 1:
+        g.w(S["soc_floor"], first - 1)
+    order = []
+    ok = down(g)
+    for depth in range(first, last + 1):
+        check(ok and g.r(S["soc_floor"]) == depth, "on floor %d" % depth)
+        if not ok:
+            return
+        m = g.r(S["cur_map"])
+        order.append(M_(m))
+        n = M_(m)
+        check(D["fixed"].get(depth, n) == n, "map %d" % n)
+        places = PLACES[d][(m & 0x7F) - FIRST[d]]
+        c = [q for i, q in enumerate(floor(g)["chests"]) if g.r(S["soc_mask"]) >> i & 1]
+        check(len(c) == min(places, many(n, depth)), "map %d: %d chests" % (n, len(c)))
+        got = []
+        if n in (152, 173):                                     # (who is in the way)
+            check(meet(g, n == 152) == [{152: 139, 173: 144}[n] - 128], "the boss is beaten")
+        world = g.r(S["soc_set"]) == WORLD
+        for p in c:
+            bag, gil = [g.r(0x6020 + k) for k in range(0xC7)], g.r24(0x601C)
+            t = go(g, p, beside=True) if world else travel(g, p, beside=True)
+            if not t and n in SPECIAL_CHESTS:
+                continue
+            bag, gil = [g.r(0x6020 + k) for k in range(0xC7)], g.r24(0x601C)       # (guards may leave something)
+            check(t, "map %d: a way to the chest at %s" % (n, p))
+            tap(g, "a", 140, "a", 60)
+            new = [k for k in range(0xC7) if g.r(0x6020 + k) != bag[k]]
+            can = [thing(d, depth, k) for k in range(max(places, 1))]
+            it = new[0] if new else (g.r24(0x601C) - gil,)
+            check(it in can and len(new) < 2, "in it: %s" % (NAMES["I%02X" % it] if new else "%d gil" % it[0]))
+            got.append(it)
+        check(len(got) == len(set(got)), "different things: %s" % got)
+        if depth % 7 == 3 and c:                                # save, switch off, go on
+            a, M = (SOC(g), here(g), m), view(g)
+            g = reload(g)
+            check((SOC(g), here(g), g.r(S["cur_map"])) == a and view(g) == M and window(g), "saved and loaded: the same floor, place and chests")
+        if depth == last:
+            break
+        ok = down(g) if world else SOLVE.get(n, travel_down)(g)
+    check(len(set(order)) == len(order), "every floor another one: %s" % order)
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+
+
+def soldiers():
+    """the forest of Earthgift Shrine: 32 soldiers, each of them one of the floor's battles"""
+    import soc_monsters
+    g = go_to(visit(0, seed=77), 138)
+    who = lambda n: {GBA[soc_monsters.G_FORM + 20 * n + 4 + 4 * k] for k in range(4) if GBA[soc_monsters.G_FORM + 20 * n + 6 + 4 * k]}
+    rows, first = soc.encounters(GBA)
+    here_ = [who(n) for n in rows[0][first[soc.DUNGEONS[0]["maps"].index(138)] + g.r(g.sym["soc_floor"]) - 1]]
+    check(len(floor(g)["people"]) == 32, "32 soldiers")
+    met = []
+    while len(met) < 4:                         # always the nearest one: some stand in the only way
+        there = {person(g, k): g.r(g.sym["soc_home"] + k) for k in range(15) if g.r(g.sym["soc_home"] + k) != 0xFF}
+        i = min(there, key=lambda p: len(way(g, p, True)[0] or 999 * " "))
+        i = there[i]
+        f = meet(g, i)
+        met.append({x + 128 if x < 67 else x for x in f or ()})
+        check(met[-1] in here_ and i in gone(g), "soldier %d: %s, then he is gone" % (i, [NAMES.get("M%02X" % x) for x in met[-1]]))
+    check(len({tuple(sorted(x)) for x in met}) > 1, "not always the same battle")
+    b = reload(g)
+    check(gone(b) == gone(g), "saved and loaded: they stay away")
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+
+
+def bosses(n):
+    """the bosses of a floor: who is fought, with which music and numbers; then he is gone and the way on is open"""
+    foes = {151: [140], 152: [138, 139], 170: [141], 171: [142], 173: [144]}[n]
+    d = 2 if n < 170 else 3
+    for i, m in enumerate(foes):
+        g = go_to(visit(d, seed=77), n, depth={151: 10, 152: 20, 170: 10, 171: 20, 173: 40}[n])
+        S = g.sym
+        check(meet(g, i, stop=True) is True, "a way to %s" % NAMES["M%02X" % m])
+        for _ in range(4000):
+            g.wait(1)
+            if g.bank in (0x0B, 0x0C) and g.r(S["tune_on"]) and g.r(S["btl_enemyIDs"]) == m - 128:
+                break
+            if g.r(S["dlg_state"]) or _ % 40 == 39:
+                g.press("a")
+        tune = {k: g.r(S["t_base"] + k) for k in (0, 1)}
+        check(g.r(S["btl_enemyIDs"]) == m - 128 and g.r(S["tune_on"]) == 1, "%s is fought, with music of Dawn of Souls" % NAMES["M%02X" % m])
+        p = g.r16(0x6BD3)
+        check(bytes(g.r(p + q) for q in range(4, 20)) == RD("soc_stats.bin")[20 * (m - 128) + 4:20 * (m - 128) + 20], "with his numbers")
+        g.wait(300)
+        if "-v" in sys.argv:
+            g.shot("/tmp/boss_%d.png" % m)
+        check(finish(g) == [m - 128] and floor(g) and (i in gone(g) or not holds(g, floor(g)["people"][i][5])), "beaten, and gone")
+        check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+        if stairs(g):
+            check(down(g) and g.r(S["soc_floor"]) == {151: 11, 170: 11, 171: 21}[n], "and on")
+        else:
+            out = [e for e in floor(g)["exits"] if travel(g.clone(), e[:2])]
+            check(out, "a way out: %s" % [e[:3] for e in out])
+
+
+SPECIAL_CHESTS = {172, 153}                 # (in parts of the floor where one does not come on every visit)
+
+
+def travel_down(g):
+    """by the first stair there is a way to"""
+    for p in stairs(g):
+        if travel(g, p):
+            g.wait(200)
+            return True
+    return False
+
+
+for part in PARTS or ["m%d" % n for n in SOLVE]:
+    if part[0] == "m":
+        special(int(part[1:]))
+    elif part[0] == "b":
+        bosses(int(part[1:]))
+    elif part == "soldiers":
+        soldiers()
+    elif part[0] in "lw":                   # l0-1 = the first visit, floors 1-10; -2: 11-20...
+        a, b = part[1:].split("-")
+        visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))
+    elif part == "sleep":
+        sleep()
+    elif part == "houses":
+        houses()
+    elif part == "fair":
+        fair()
+    elif part[0] == "p":
+        folk(int(part[1:]))
+check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
+done()

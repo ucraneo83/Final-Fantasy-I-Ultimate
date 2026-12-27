@@ -26,6 +26,11 @@ def run(g, num, nxt=None):
     T = texts()
     pages = list(T[num]) + (list(T[nxt]) if nxt is not None else [])
     item = "Tent" if num == 0xF0 else ""
+    if num > 0xFF and any("\x03" in l for p in pages for l in p):      # (numbers and names that a script puts in: three places)
+        for k in range(3):
+            for j, c in enumerate(D.tiles("12") + [0]):
+                g.w(g.sym["dlg_item"] + 18 * k + j, c)
+        pages = [[l.replace("\x03", "12") for l in p] for p in pages]
     if item:
         g.w(g.sym["dlg_itemid"], 0x16)
         name = [0x9D, 0xA8, 0xB1, 0xB7]
@@ -65,7 +70,7 @@ def main():
     global bad, n
     g0 = in_town(8)
     T = texts()
-    jobs = [(i, None) for i in range(len(T))]
+    jobs = [(i, None) for i in range(len(T)) if i < 0x100 or T[i] != [[""]]]      # (the first two banks have numbers to spare)
     jobs += [(0x47, 0x100 + 8 + i) for i in range(10)]
     for num, nxt in jobs:
         g = g0.clone()

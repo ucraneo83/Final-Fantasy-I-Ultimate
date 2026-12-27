@@ -101,12 +101,14 @@ def walk():
         g = base.clone()
         g.w(S["battlecounter"], 9), g.warp(e), g.step(200)
         m = g.r(S["cur_map"])
+        if m & 0x80:                                    # (an extra dungeon: test/t_soul.py)
+            continue
         maps.add(m)
         if g.r(S["battlecounter"]) or g.r(S["battlerate"]) != rows[m + 1]:
             bad.append((e, m, g.r(S["battlecounter"]), g.r(S["battlerate"])))
     check(not bad and len(maps) > 15 and any(rows[m + 1] for m in maps), "%d maps entered from the world: the count starts, the row is right %s" % (len(maps), bad))
     # in a dungeon: there and back, up to the battle
-    e = next(e for e in range(1, 32) if (lambda g: (g.warp(e), g.step(200), rows[g.r(S["cur_map"]) + 1])[2])(base.clone()))
+    e = next(e for e in range(1, 32) if (lambda g: (g.warp(e), g.step(200), g.r(S["cur_map"]) < 61 and rows[g.r(S["cur_map"]) + 1])[2])(base.clone()))
     g0 = base.clone()
     g0.warp(e), g0.step(240)
     m, groups = g0.r(S["cur_map"]), GBA("mapgroups.bin")

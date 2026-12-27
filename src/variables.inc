@@ -899,6 +899,7 @@ dlg_n2          = $034D
 dlg_next        = $034E     ; another dialogue that follows this one...
 dlg_nextf       = $034F     ;  0 = none, 1 = number $000+, 2 = number $100+
 dlg_hi          = $0350     ; 1 = the dialogue number is $100+ (DLGX_...)
+dlg_slot        = $0351     ; which of the item names is next (0, 18, 36)
 dlg_line        = $0352     ; 25 tiles
 dlg_item        = $036C     ; 18: item name for the chest text, 0 = end
 
@@ -962,5 +963,65 @@ u_newail        = $6E73     ; 13 (to $6E7F): an ailment was inflicted on this fi
 cur_file        = $6E71     ; 1-3: the save file in use, 0 = none yet
 bestiary        = $6E80     ; 25: a bit for each monster that was defeated
 u_rnd           = $6E99     ; 2: the random numbers of the steps (ult_steps.asm)
+
+  ; Soul of Chaos.  Kept in the save (11 bytes):
+soc_seed        = $6E9B     ; 2: the order of the floors and the chests of this visit follow from it
+soc_floor       = $6E9D     ; 0 = the entrance, 1... = how deep
+soc_open        = $6E9E     ; the chests of this floor that were opened
+soc_flag        = $6E9F     ; 2: 16 marks of this floor: who was beaten, which door is open...
+soc_veh         = $6EA1     ; on a floor that is a world: 0 = on foot, 2 = canoe, 4 = ship, 8 = airship
+soc_shipx       = $6EA2     ; the ship there (places on the whole floor)
+soc_shipy       = $6EA3
+soc_airx        = $6EA4     ; the airship there ($FF = none)
+soc_airy        = $6EA5
+SOC_KEPT        = 11
+SOC_KEPT2       = 8         ; and soc_gone, soc_side
+  ; and only to work with:
+soc_set         = $6EA6     ; how the floor looks: 0 = forest, 1 = desert, 2 = a world; then the sets of the NES (gba/soc_styles.inc)
+SET_FOREST      = 0
+SET_WORLD       = 2
+soc_vnext       = $6EA7     ; soc_veh at the end of this step
+soc_dun         = $6EA8     ; the dungeon: 0 = Earthgift Shrine, 1 = Hellfire Chasm
+soc_bit         = $6EA9
+soc_here        = $6EAA
+soc_r           = $6EAB     ; 2
+soc_ev          = $6EAD     ; 2: what is happening: the script that goes on (high byte 0: nothing)
+soc_evobj       = $6EAF     ; the one it began with (number among the floor's people)
+soc_ask         = $6EB0     ; 1 = the text is a question (A yes, B no), 2 = the answer was no
+soc_people      = $6EB1     ; how many people this floor has
+soc_wait        = $6EB2     ; frames of a pause in what is happening
+soc_t           = $03AE     ; 7
+soc_btl         = $6EB3     ; 1 = a battle with the monsters of Soul of Chaos
+  ; floors of any size: the memory of the map (64 x 64) is a window of 4 x 4 blocks of 16 x 16 squares on it
+big_w           = $6EB4     ; 8: the block of the floor in each column (4) and row (4) of the window
+big_need        = $6EBC     ; 4: a bit for each row: blocks that have to be loaded, by column
+big_half        = $6EC0     ; the block that is being loaded (row * 4 + column; $FF: none)
+big_phase       = $6EC1     ; 1 = its second half is missing, 2 = its chests and people
+big_p           = $6EC2     ; 2: where the second half is
+big_last        = $6EC4
+big_buf         = $6EC5     ; 3
+big_size        = $6EC8     ; 2: blocks of the floor, across and down (0: it is all in the memory)
+big_ptr         = $6ECA     ; 2: the addresses of its blocks,
+big_bank        = $6ECC     ;  and their bank
+big_x           = $6ECD     ; 2: where the party comes in, on the whole floor
+big_y           = $6ECE
+soc_enemy       = $6DC0     ; 4 * 16: the numbers 4-19 of the (new) monsters of the formation: HP, hits, weaknesses...
+soc_pals        = $6EDF     ; 8: colours of the formation
+soc_gfx         = $6EE7     ; 4: its pictures: small, small, large, large: page + $10 second + $20 large
+soc_fx          = $6EEB     ; a place on the whole floor
+soc_fy          = $6EEC
+soc_cell        = $6EED     ; 2: a square in the memory of the map
+soc_mask        = $6EEF     ; a bit for each place of a chest that has one
+soc_home        = $6EF0     ; 15: which of the floor's people each of the 15 places of mapobj has ($FF: nobody)
+soc_gone        = $6FF0     ; 4: (behind mapobj) a bit for each of the first 32 people: gone.  With soc_side: in room 2
+soc_side        = $6FF4     ; 4: a bit for each: led into one of the rooms (1, with soc_gone 2)
+soc_walk        = $6FF8     ; the one that was looked at last
+soc_plist       = $6FF9     ; 2: where the floor's people are
+soc_who         = $6FFB
+tune_on         = $6FFC     ; 1 = the music is one of ult_tunes.asm
+big_pairs       = $6D00     ; 96 * 2: what the tokens $A0-$FF of the packed floors stand for (this page is free on a map)
+big_copy        = $6C00     ; 129: a half of a block, packed (this page is free on a map)
+SOC_MONSTERS    = 67
+soc_p           = tmp+8     ; pointer
 
 NNAMES          = 25        ; names of the GBA that fit in 4 letters

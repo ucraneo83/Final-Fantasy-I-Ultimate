@@ -18,6 +18,7 @@ same words. Start or A goes to the menu at any time; a reset goes to the menu di
 Not taken over: the Square Enix logo, "I & II", "Dawn of Souls" and the Emperor of Final Fantasy II.
 
 ## How it works (`src/ult_film.asm`)
+- The pictures are packed (`tools/pack.py`, 42 KB become 15) and are unpacked while the screen is dark, two or three pages in a frame.
 - `Script` is a list of commands with waits. The times are the GBA's, measured frame by frame.
 - Colours fade in four groups (picture, text, sprites, background) through tables with four steps to black or to white.
 - The logo ripples in line by line, the ribbon slides in from both sides, and the clouds move in three bands (1 1/2,

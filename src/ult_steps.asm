@@ -9,7 +9,9 @@
 .include "macros.inc"
 .include "Constants.inc"
 
-.export U_StepOW, U_StepSM, StepRoll
+.export U_StepOW, U_StepSM, StepRoll, U_SocPick
+
+.import WorldRow, FarJsr
 
 .segment "BANK_15"
 
@@ -193,12 +195,28 @@ U_StepOW:
   @Done:
     RTS
 
+;;  an extra dungeon: A = which of the 8 groups of the floor (U_SocBattle)
+U_SocPick:
+    LDA #64
+    LDX #0
+    JSR StepRoll
+    TAX
+    LDA st_weight, X
+    RTS
+
 ;;  U_StepSM: a step in a dungeon. battlerate = 1-6 the row of this map + 1, 0 = no battles.  C set: a
 ;;  battle against group A
 U_StepSM:
     LDA battlerate
     BEQ @None
     LDX cur_map                 ; (this floor of the ice cavern is two maps on the GBA)
+    BPL @Ordinary
+      FARJSR WorldRow
+      CMP #0
+      BNE :+
+      LDA battlerate
+      BNE :+                    ; (always)
+  @Ordinary:
     CPX #34
     BNE :+
       LDA sm_scroll_y
@@ -213,7 +231,12 @@ U_StepSM:
     SBC #1
     JSR Step
     BCC @None
-    LDX en_ptr
+    BIT cur_map
+    BPL :+
+      JSR U_SocPick
+      SEC
+      RTS
+  : LDX en_ptr
     STX u_t
     LDX en_ptr+1
     STX u_t+5

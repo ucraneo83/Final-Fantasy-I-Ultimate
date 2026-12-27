@@ -5,6 +5,7 @@
 .include "text.inc"
 
 .export PrintNumber_2Digit, PrintPrice, PrintCharStat, PrintGold
+.import U_SocMark
 .export TalkToObject, EnterLineupMenu, NewGamePartyGeneration
 .export EnterMainMenu, EnterShop, EnterTitleScreen, EnterIntroStory
 
@@ -700,6 +701,9 @@ lut_DecD3_lo:  .BYTE <100,<200,<300,<400,<500,<600,<700,<800,<900
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 TalkToObject:
+    LDA #0
+    STA soc_ask         ; Ultimate: (no question)
+    STA joy_b
     LDA mapobj_id, X    ; get the ID of the object they're talking to
     STA tmp+6           ; back the ID up for later
 
@@ -932,8 +936,8 @@ lut_MapObjTalkJumpTbl:
   .WORD Talk_Replace, Talk_Replace, Talk_fight, Talk_fight, Talk_FireFiend, Talk_fight, Talk_AirFiend, Talk_Unused     ; 18-1F
 
  ;; Coneria people (ID=20-39)
-  .WORD Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifitem, Talk_ifvis, Talk_ifvis, Talk_Invis, Talk_ifbridge    ; 20-27
-  .WORD Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifitem, Talk_ifvis, Talk_ifitem, Talk_ifevent    ; 28-2F
+  .WORD Talk_ifvis, Talk_Gear, Talk_ifvis, Talk_ifitem, Talk_Magic, Talk_ifvis, Talk_Invis, Talk_Items        ; 20-27 (Ultimate: 21,
+  .WORD Talk_Monsters, Talk_ifvis, Talk_ifvis, Talk_ifvis, Talk_ifitem, Talk_Chancellor, Talk_ifitem, Talk_ifevent    ; 28-2F  24, 27, 28, 2D)
   .WORD Talk_ifvis, Talk_ifvis, Talk_GoBridge, Talk_ifvis, Talk_Sage, Talk_Dancer, Talk_norm, Talk_ifvis        ; 30-37
   .WORD Talk_ifvis, Talk_norm                                                                                 ; 38-39
 
@@ -1613,6 +1617,30 @@ TalkHint:                   ; [1], then dialogue $100 + X on the next page
     STA dlg_nextf
 TalkNoHint:
     LDA tmp+1
+    RTS
+
+  ;; Ultimate: the four teachers in front of Cornelia's inn ask whether one wants to hear them (DlgJoy: B = no)
+Talk_Gear:
+    LDX #DLGX_GEAR
+    .byte $2C
+Talk_Magic:
+    LDX #DLGX_MAGIC
+    .byte $2C
+Talk_Items:
+    LDX #DLGX_ITEMS
+    .byte $2C
+Talk_Monsters:
+    LDX #DLGX_MONSTERS
+    INC soc_ask
+    INC dlg_hi
+    JSR TalkHint
+    INX                     ; (its question is the next dialogue)
+    TXA
+    RTS
+    .assert DLGX_ASK_GEAR = DLGX_GEAR+1 && DLGX_ASK_MAGIC = DLGX_MAGIC+1 && DLGX_ASK_ITEMS = DLGX_ITEMS+1 && DLGX_ASK_MONSTERS = DLGX_MONSTERS+1, error, "teachers"
+Talk_Chancellor:
+    INC dlg_hi
+    LDA #DLGX_CHANCELLOR
     RTS
 
   ;; The sage in Cornelia: [1] if all orbs are lit, else [2] and a hint
@@ -4136,6 +4164,21 @@ lut_ShopEntryJump:
   .WORD EnterShop_Item       ; item
   .WORD EnterShop_Caravan    ; caravan
 
+ShopTrack:                      ; Ultimate: Dawn of Souls has other music in temples and inns.  X, Y kept
+    LDA shop_type
+    CMP #4
+    BEQ @Church
+    CMP #5
+    BEQ @Inn
+    LDA #$4F
+    RTS
+  @Church:
+    LDA #$64
+    RTS
+  @Inn:
+    LDA #$65
+    RTS
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Enter Shop [$A330 :: 0x3A340]
@@ -4167,8 +4210,8 @@ EnterShop:
     LDA lut_ShopEntryJump+1, X
     STA tmp+1
 
-    LDA #$4F
-    STA music_track        ; set the music track to $4F (shop music)
+    JSR ShopTrack          ; set the music track to $4F (shop music)
+    STA music_track
 
     JMP (tmp)              ; jump to shop's entry point
 
@@ -4536,7 +4579,7 @@ EnterShop_Inn:
     LDA music_track             ; check the music track
     CMP #$81                    ; if $81 (no music currently playing)...
     BNE :+
-      LDA #$4F                  ; restart track $4F (shop music)
+      JSR ShopTrack             ; restart track $4F (shop music)
       STA music_track           ; this happens because music stops after the save jingle
 
 :   LDA joy_a                   ; check to see if either A or B have been pressed
@@ -4565,7 +4608,7 @@ EnterShop_Inn:
     LDA music_track             ; check to see if the music has silenced (will happen
     CMP #$81                    ;  after the save jingle ends)
     BNE :+
-      LDA #$4F                  ; if is has, restart track $4F (shop music)
+      JSR ShopTrack             ; if is has, restart track $4F (shop music)
       STA music_track
 :   LDA joy_a                   ; check to see if A or B have been pressed
     ORA joy_b
@@ -6007,7 +6050,10 @@ MarkPlace:
       STA sm_x
       LDA sm_scroll_y
       STA sm_y
-      LDA inroom
+      BIT cur_map               ; (Soul of Chaos: the place on the whole floor)
+      BPL :+
+        FARJSR U_SocMark
+    : LDA inroom
       STA sm_inroom
       LDA ow_tile
       STA sm_owtile
@@ -7282,7 +7328,9 @@ UseItem_Lute:
     ASL A                       ; completely pointless shift (undoes above LSR, but has no real effect)
     JSR HideMapObject           ; hide the lute plate object
     LDA #$05                    ; get relevent description text
-    JSR DrawItemDescBox_Fanfare ;  and draw it ... WITH FANFARE!
+    JSR DrawItemDescBox         ; Ultimate: with the lute's own melody
+    LDA #$69
+    STA music_track
     JMP ItemMenu_Loop           ; then return to item loop
 
   @CantUse:

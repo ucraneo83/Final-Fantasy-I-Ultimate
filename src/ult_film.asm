@@ -49,6 +49,12 @@ f_tune     = $A2                ; the film's own music plays (not the game's)
 t_p        = $A3                ; 2
 t_n        = $A5                ; volume
 t_c        = $A6                ; 2: pitch
+f_d        = $A8                ; 2: unpacking: where to
+f_m        = $AA                ; 2: what is repeated
+f_top      = $AC                ; the page to stop at in this frame, and at the end
+f_end      = $AD
+
+f_heap     = $7000              ; 4 KB (the memory of the map)
 
 F_BUFS     = $0400
 f_sx       = F_BUFS             ; 81: how far each line is off
@@ -68,7 +74,7 @@ f_pxl      = F_BUFS+$168
 f_py       = F_BUFS+$180
 f_pyl      = F_BUFS+$198
 ; cycles from the blank to the first band (set with test/t_film.py)
-T_CLOUD1   = 8930
+T_CLOUD1   = 8925
 T_RIPPLE   = 8242
 t_lo       = F_BUFS+$1C0        ; the four voices: where each is in its notes
 t_hi       = t_lo+4
@@ -182,37 +188,36 @@ S_EARTH = 4
 S_FOUR = 5
 S_LOGO = 6
 
-.macro PART adr, ppu, pages                 ; what, where in the picture memory (high byte), how much
-    .byte <.BANK(adr)
+.macro PART adr, ppu, pages, rate           ; what (packed), where in the picture memory (high byte), how much; pages in a frame
+    .byte ppu, pages, rate
     .word adr
-    .byte ppu, pages
 .endmacro
 parts:
-pt_title:   PART f_ptitle, $00, 16
-            PART f_ptitle+$1000, $20, 4
-            PART f_pcrystal, $10, 5
+pt_title:   PART f_ztitle, $00, 16, 2
+            PART f_ztitlen, $20, 4, 3
+            PART f_zcrystal, $10, 5, 3
             .byte $FE, $FF                  ; (the other name table empty)
-pt_storm:   PART f_p0, $00, 16
-            PART f_p0hi, $10, 16
-            PART f_p0+$1000, $20, 4
-            PART f_p0+$1000, $24, 4
+pt_storm:   PART f_z0, $00, 16, 2
+            PART f_z0hi, $10, 16, 2
+            PART f_z0n, $20, 4, 2
+            PART f_z0n, $24, 4, 2
             .byte $FF
-pt_desert:  PART f_p1, $00, 16
-            PART f_pspr, $10, 2
-            PART f_p1+$1000, $20, 4
+pt_desert:  PART f_z1, $00, 16, 3
+            PART f_zspr, $10, 2, 2
+            PART f_z1n, $20, 4, 2
             .byte $FF
-pt_sea:     PART f_p2, $00, 16
-            PART f_p2+$1000, $20, 4
+pt_sea:     PART f_z2, $00, 16, 3
+            PART f_z2n, $20, 4, 2
             .byte $FF
-pt_earth:   PART f_p3, $00, 16
-            PART f_p3+$1000, $20, 4
+pt_earth:   PART f_z3, $00, 16, 3
+            PART f_z3n, $20, 4, 2
             .byte $FF
-pt_four:    PART f_p4, $00, 16
-            PART f_pspr, $10, 2
-            PART f_p4+$1000, $20, 4
+pt_four:    PART f_z4, $00, 16, 3
+            PART f_zspr, $10, 2, 2
+            PART f_z4n, $20, 4, 2
             .byte $FF
-pt_logo:    PART f_p5, $00, 16
-            PART f_p5+$1000, $20, 4
+pt_logo:    PART f_z5, $00, 16, 2
+            PART f_z5n, $20, 4, 2
             .byte $FF
 
 ; ----------------------------------------------------------------------------------- what happens when
@@ -274,7 +279,7 @@ Script:
     .byte C_SCENE, S_TITLE
     .byte C_TABLE, 3, >f_black, C_LEVEL, 3, 3
     FADE 3, 0, 8                            ; black to white (nothing is shown yet)
-    WAITF 34
+    WAITF 32
 Title:
     .byte C_TABLE, 0, >f_white, C_TABLE, 1, >f_white, C_TABLE, 2, >f_white, C_TABLE, 3, >f_white
     .byte C_LEVEL, 0, 3, C_LEVEL, 1, 3, C_LEVEL, 2, 3, C_LEVEL, 3, 0
@@ -298,7 +303,7 @@ Title:
     FADE 0, 3, 18
     FADE 2, 3, 18
     FADE 3, 3, 18
-    WAITF 70
+    WAITF 66
 Film:
     .byte C_MUSIC, 1                        ; silence at first
     .byte C_SCENE, S_STORM
@@ -368,7 +373,7 @@ Film:
     TEXTOUT
     WAITF 40
     FADE 0, 3, 26
-    WAITF 84
+    WAITF 80
     .byte C_SCENE, S_STORM
     .byte C_LEVEL, 2, 0
     .byte C_FX, FX_STORM, C_SHOW, $1E
@@ -433,14 +438,14 @@ Film:
     .byte C_TABLE, 0, >f_white, C_TABLE, 2, >f_white
     FADE 0, 3, 24
     FADE 2, 3, 24
-    WAITF 100
+    WAITF 98
     .byte C_NOSPR
     .byte C_SCENE, S_LOGO
     .byte C_LEVEL, 0, 3, C_SHOW, $1E
     FADE 0, 0, 40
     WAITF 250
     FADE 0, 3, 36
-    WAITF 140
+    WAITF 138
     .byte C_MUSIC, $41
     .byte C_SCENE, S_TITLE
     .byte C_GOTO
@@ -1360,53 +1365,39 @@ DoScene:
       PLA
       TAX
       JMP @Part
-  : STA f_i                     ; bank
-    LDA parts+1, X
-    STA f_p
-    LDA parts+2, X
-    STA f_p+1
+  : STA f_q                     ; where
     LDA parts+3, X
-    STA f_q                     ; where
+    STA f_p
     LDA parts+4, X
-    STA f_q+1                   ; how much
+    STA f_p+1
+    LDA parts+1, X
+    CLC
+    ADC #>f_heap
+    STA f_end                   ; how much
+    LDA parts+2, X
+    STA f_q+1                   ; pages in a frame
+    LDA #0
+    STA f_d
+    LDA #>f_heap
+    STA f_d+1
     TXA
     CLC
     ADC #5
     PHA
-  @Pages:                       ; up to three pages in a frame
+  @Pages:
     JSR WaitForVBlank_L
-    LDA f_q
-    STA $2006
-    LDA #0
-    STA $2006
-    LDX f_q+1
-    CPX #3
-    BCC :+
-      LDX #3
-  : STX f_n
-    LDA f_i
-    CMP #<.BANK(f_p1)
-    BNE :+
-      FARJSR Pages17
-      JMP @Told
-  : CMP #<.BANK(f_p0)
-    BNE :+
-      FARJSR Pages18
-      JMP @Told
-  : FARJSR Pages19
-  @Told:
-    LDA f_q
+    LDA f_d+1
     CLC
-    ADC f_n
-    STA f_q
-    LDA f_q+1
-    SEC
-    SBC f_n
-    STA f_q+1
-    PHP
+    ADC f_q+1
+    CMP f_end
+    BCC :+
+      LDA f_end
+  : STA f_top
+    FARJSR Unpack
     JSR MusicAndPad
-    PLP
-    BNE @Pages
+    LDA f_d+1
+    CMP f_end
+    BCC @Pages
     PLA
     TAX
     JMP @Part
@@ -1865,33 +1856,117 @@ E_Sparks:
     RTS
 
 ; ----------------------------------------------------------------------------------- the pictures
-.macro PAGES lbl                ; f_n pages from f_p on into the picture memory
-lbl:
-    LDX f_n
+;;  Unpack: from f_p on (tools/pack.py) into the picture memory, until page f_top of f_heap is reached.  What is unpacked is
+;;  kept at f_heap (the memory of the map, not in use yet), as later parts repeat earlier ones
+.segment "BANK_17"
+Unpack:
+    LDA $2002
+    LDA f_d+1
+    SEC
+    SBC #>f_heap
+    CLC
+    ADC f_q
+    STA $2006
+    LDA f_d
+    STA $2006
+  @Next:
     LDY #0
+    LDA (f_p), Y
+    INC f_p
+    BNE :+
+      INC f_p+1
+  : CMP #$40
+    BCS @Again
+      TAX                       ; bytes
+    : LDA (f_p), Y
+      STA (f_d), Y
+      STA $2007
+      INY
+      DEX
+      BPL :-
+      TYA
+      BNE @Read                 ; (always)
+  @Again:
+    CMP #$80
+    BCS @Copy
+      SBC #$40-3-1              ; (C is clear) a byte, n times
+      TAX
+      LDA (f_p), Y
+    : STA (f_d), Y
+      STA $2007
+      INY
+      DEX
+      BNE :-
+      LDA #1
+  @Read:                        ; A bytes were read, Y were written
+    CLC
+    ADC f_p
+    STA f_p
+    BCC :+
+      INC f_p+1
+  : TYA
+    CLC
+    ADC f_d
+    STA f_d
+    BCC @Next
+    INC f_d+1
+    LDA f_d+1
+    CMP f_top
+    BCC @Next
+    RTS
+  @Copy:                        ; something from before
+    STA f_m
+    AND #$0F
+    ORA #>f_heap
+    STA f_m+1
+    LDA f_m
+    LSR A
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    CMP #7
+    BCS :+
+      ADC #3
+      TAX
+      LDA (f_p), Y
+      STA f_m
+      LDA #1
+      BNE @Bytes                ; (always)
   : LDA (f_p), Y
+    STA f_m
+    INY
+    LDA (f_p), Y
+    CLC
+    ADC #10
+    TAX
+    LDA #2
+  @Bytes:
+    PHA
+    LDY #0
+  : LDA (f_m), Y
+    STA (f_d), Y
     STA $2007
     INY
-    BNE :-
-    INC f_p+1
     DEX
     BNE :-
-    RTS
-.endmacro
+    PLA
+    BNE @Read                   ; (always)
 
-.segment "BANK_17"
-f_p1:       .incbin "gba/film_1.bin"
-f_p2:       .incbin "gba/film_2.bin"
-f_p3:       .incbin "gba/film_3.bin"
-    PAGES Pages17
-.segment "BANK_18"
-f_p0:       .incbin "gba/film_0.bin"
-f_p0hi:     .incbin "gba/film_0hi.bin"
-f_p4:       .incbin "gba/film_4.bin"
-f_pspr:     .incbin "gba/film_spr.bin"
-    PAGES Pages18
-.segment "BANK_19"
-f_p5:       .incbin "gba/film_5.bin"
-f_ptitle:   .incbin "gba/film_title.bin"
-f_pcrystal: .incbin "gba/film_crystal.bin"
-    PAGES Pages19
+f_z1:       .incbin "gba/film_1.z"
+f_z1n:      .incbin "gba/film_1n.z"
+f_z2:       .incbin "gba/film_2.z"
+f_z2n:      .incbin "gba/film_2n.z"
+f_z3:       .incbin "gba/film_3.z"
+f_z3n:      .incbin "gba/film_3n.z"
+f_z0:       .incbin "gba/film_0.z"
+f_z0n:      .incbin "gba/film_0n.z"
+f_z0hi:     .incbin "gba/film_0hi.z"
+f_z4:       .incbin "gba/film_4.z"
+f_z4n:      .incbin "gba/film_4n.z"
+f_zspr:     .incbin "gba/film_spr.z"
+f_z5:       .incbin "gba/film_5.z"
+f_z5n:      .incbin "gba/film_5n.z"
+f_ztitle:   .incbin "gba/film_title.z"
+f_ztitlen:  .incbin "gba/film_titlen.z"
+f_zcrystal: .incbin "gba/film_crystal.z"
