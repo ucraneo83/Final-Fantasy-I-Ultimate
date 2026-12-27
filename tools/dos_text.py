@@ -81,6 +81,7 @@ EXTRA = [
     ("SAGE_CRESCENT", [0x256]), ("SAGE_DRAGON", [0x253]), ("SAGE_TAIL", [0x255]),
     ("CHANCELLOR", [0x019]), ("GEAR", [0x226]), ("ASK_GEAR", [0x225]), ("MAGIC", [0x228]), ("ASK_MAGIC", [0x227]),
     ("ITEMS", [0x22A]), ("ASK_ITEMS", [0x229]), ("MONSTERS", [0x22C]), ("ASK_MONSTERS", [0x22B]),
+    ("ASK_BARREL", [0x173]),
 ]
 # the teachers speak of commands that are a button here
 OUR_WAY = [('Selecting "Optimal" will', 'Pressing SELECT there will'), ('You can use the "Discard" command to', 'You can press SELECT there to')]
@@ -266,7 +267,7 @@ def dialogue(rom, put):
         for a, b in OUR_WAY:                    # (what a button does here)
             entries[-1] = [m.replace(a, b) for m in entries[-1]]
         if name[:4] == "ASK_":
-            entries[-1][-1] += "\nA: Yes   B: No"
+            entries[-1][-1] += "\n\nA: Yes   B: No"
     for ms, ask in pickle.load(open(os.path.join(sys.argv[3], "soc_texts.pkl"), "rb")):       # (the extra dungeons: soc.py)
         ms = [rom.msg(m).replace("%s: %d", "\x03").replace("%2d", "\x03").replace("%d", "\x03") for m in ms]
         if ask:

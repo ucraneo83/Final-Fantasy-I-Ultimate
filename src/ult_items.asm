@@ -100,6 +100,11 @@ U_OpenChests:
     BIT cur_map                 ; (the floors of Soul of Chaos have a square for it)
     BPL :+
       RTS
+  : LDA cur_map
+    CMP #6
+    BNE :+
+      LDA #1                    ; Onrac: one asks for the barrel, and does not walk into it (ult_ride.asm)
+      STA tileset_prop+2*$48
   : LDX #0
   @Tile:
     LDA tileset_prop, X
@@ -1030,12 +1035,21 @@ U_DlgAsk:
     LDA dlg_state
     BNE @Exit                   ; (only the next page of it)
       STA soc_ask
+      LDA u_ride
+      BPL @Exit
+        LDA #1                  ; into the barrel: the way of its square
+        STA u_ride
+        LDA #TP_TELE_NORM
+        STA tileprop
+        LDA #32                 ; (TELE_BARREL)
+        STA tileprop+1
     RTS
   @No:
       STA joy_a
       LDA #0
       STA joy_b                 ; (or the next question would have its answer already)
       STA dlg_nextf
+      STA u_ride
       LDA #2
       STA soc_ask
   @Exit:

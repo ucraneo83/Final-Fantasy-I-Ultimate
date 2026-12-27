@@ -9,7 +9,7 @@ import tunes
 
 GBA_ = os.path.expanduser("~/ff1-roms/ff12dos.gba")
 NAMES_ = "mini", "boss_a", "boss_b", "last"
-B = "$B0"
+MAP_SONGS = {"church": 0x64, "inn": 0x65, "ruined": 0x66, "over": 0x67, "bridge": 0x68, "lute": 0x69, "restore": 0x6A, "depths": 0x6B}
 
 
 def fight(f):
@@ -37,10 +37,16 @@ for f, k in want.items():
 
 # ---- the notes: what the registers play, against the arrangement
 gba = open(GBA_, "rb").read()
-for k, (name, address, lead, second, bass, drums) in enumerate(tunes.SONGS[:4]):
+for k, (name, address, lead, second, bass, drums) in enumerate(tunes.SONGS):
     rows, tempo, again = tunes.song(gba, address, lead, second, bass, drums)
-    g = fight({0: 0x7F, 1: 0x73, 2: 0x74, 3: 0x7B}[k])
-    S = g.sym
+    if k < 4:
+        g = fight({0: 0x7F, 1: 0x73, 2: 0x74, 3: 0x7B}[k])
+        S = g.sym
+    else:                                               # the others on a map, by their number
+        g = Game(level=50, classes="0,0,3,4")
+        S = g.sym
+        g.warp(1), g.wait(200)
+        g.w(S["music_track"], MAP_SONGS[name])
     for _ in range(600):
         if g.r(S["tune_on"]):
             break

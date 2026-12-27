@@ -32,6 +32,7 @@ SONGS = (
     ("bridge", 0xE76F40, ((0, HORN), (2, HORN)), ((1, SECOND_),), (3, 5), {}),
     ("lute", 0xE76380, ((0, PLUCK),), ((2, PLUCK), (5, PLUCK)), (1,), {}),
     ("restore", 0xE78B68, ((3, PLUCK),), ((4, SECOND_), (1, SECOND_)), (2,), {}),
+    ("depths", 0xE7691C, ((0, PLUCK), (2, PLUCK), (7, PLUCK), (6, PLUCK)), ((7, PLUCK), (6, PLUCK), (1, PLUCK), (4, SECOND_)), (3, 1), {}),
     ("over", 0xE6F508, ((0, HORN),), ((4, SECOND_), (2, SECOND_)), (5, 7), {}),
 )
 

@@ -717,7 +717,7 @@ ALWAYS, SHINES, DARK = 0xFF, 0x40, 0xC0      # conditions; n: mark n is not set,
 SET = lambda n: 0x80 + n
 
 
-FIRST_TEXTS = 104           # so many follow the texts of the game in its two banks, the others are in the two from $200 on
+FIRST_TEXTS = 101           # so many follow the texts of the game in its two banks, the others are in the two from $200 on
 
 
 def text_number(k):
@@ -887,9 +887,9 @@ def events(g, m):
 
 LEAVE_ASK = 0x2C7           # (set below: "You can return to the surface here...")
 PALETTES = {                # colours of the people where the ones that are found do not do: two times black, a colour, a light one;
-    150: ([0x0F, 0x28, 0x36, 0x0F, 0x15, 0x36], {0x1A: 0, 0x1C: 0, 0x1D: 0, 0x1E: 0, 0x85: 1, 0x5A: 2, 0xC7: 2}),       # and the bits
+    150: ([0x0F, 0x28, 0x36, 0x0F, 0x15, 0x36], {0x1A: 0, 0x1C: 0, 0x1D: 0, 0x1E: 0, 0x85: 2, 0x5A: 2, 0xC7: 2}),       # and the bits
     164: ([0x0F, 0x16, 0x37, 0x0F, 0x13, 0x28], {0x2D: 2, 0x65: 1}),
-    131: ([0x0F, 0x16, 0x36, 0x0F, 0x12, 0x36], {0x7F: 0, 0x80: 0, 0x81: 0, 0x82: 0, 0x83: 1}),
+    131: ([0x0F, 0x16, 0x37, 0x0F, 0x12, 0x37], {0x7F: 0, 0x80: 0, 0x81: 0, 0x82: 0, 0x83: 1}),
     188: ([0x0F, 0x28, 0x30, 0x0F, 0x2C, 0x30], {0x29: 2}),
     200: ([0x0F, 0x17, 0x37, 0x0F, 0x16, 0x36], {0x86: 2, 0x18: 1}),
 }
@@ -1454,8 +1454,14 @@ def ways(f, prop):
 
 
 # where there is room for floors, sets and pictures: bank, bytes (the assembler says if it was too much)
-ROOM_IN = {0x1A: 16100, 0x1B: 16300, 0x06: 16300, 0x15: 6200, 0x05: 6000, 0x13: 6200, 0x16: 5850, 0x14: 7400, 0x1C: 7300, 0x0A: 0x1B00, 0x10: 1800,
-           0x1D: 4260, 0x1E: 3640, 0x19: 12700, 0x18: 3200, 0x11: 60, 0x12: 1700, 0x0C: 1000, 0x0F: 1300, 0x0B: 1100, 0x17: 750, 0x04: 480, 0x0E: 650}
+ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6200, 0x05: 6055, 0x13: 6290, 0x16: 5850, 0x14: 0, 0x2A: 1190, 0x1C: 7300, 0x0A: 0x1B00, 0x10: 1750,
+           0x1D: 3980, 0x1E: 3520, 0x19: 12700, 0x18: 3290, 0x12: 1700, 0x0C: 1130, 0x0F: 1130, 0x0B: 1220, 0x17: 840, 0x04: 480, 0x0E: 660}
+
+
+def rows(plane):
+    """8 rows of a picture: a bit for each (1 = a new one), and the new ones"""
+    new = [k for k in range(8) if plane[k] != (plane[k - 1] if k else 0)]
+    return bytes([sum(128 >> k for k in new)] + [plane[k] for k in new])
 
 
 class Chunks:
@@ -1478,7 +1484,7 @@ class Chunks:
             if bank == 0x0A:                                # (between the names: src/data_banks.asm)
                 names += this
             else:
-                lines += ['.segment "BANK_%02X"' % bank] + this
+                lines += ['.segment "BANK_%02X"' % (bank & 0x1F)] + this
             blob += data
         assert not missing, "%d bytes too much of %d; left: %s" % (missing, sum(len(c[1]) for c in s.all), room)
         put("soc_chunks.bin", blob)
@@ -1580,7 +1586,8 @@ def build(g, prg, put, where):
     put("soc_floors.pkl", pickle.dumps([{k: f[k] for k in ("n", "set", "starts", "exits", "chests", "objects", "squares", "looks", "more", "people", "tiles", "n")} | {"room": f["style"][6] if "style" in f else 0xFF, "floor": f["style"][4] if "style" in f else 0} for f in fl]))      # (for the tests)
     arts = {f["set"]: f["art"] for f in fl if "art" in f}
     for k, b in sorted(arts.items()):
-        chunks.add("SocArt%d" % k, b)
+        n = 11 + 5 * b[0]
+        chunks.add("SocArt%d" % k, bytes(b[:n]) + b"".join(rows(b[o:o + 8]) for o in range(n, len(b), 8)))
     inc += ["SOC_ART = %d              ; the first set with art of its own" % len(SETS)]
     for name, of in (("SocPairs", range(len(SETS) + len(arts))), ("SocArt", sorted(arts))):
         for what, sign in (("Lo", "<(%s)"), ("Hi", ">(%s)"), ("Bank", "<.BANK(%s)")):

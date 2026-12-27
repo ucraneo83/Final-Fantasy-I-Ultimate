@@ -178,3 +178,26 @@ def thing(d, depth, i):
     row = sum(DEPTH[:d]) + depth - 1
     a, b = ITEMS[20 * row + 2 * i:20 * row + 2 * i + 2]
     return a if b == 0xFF else (1000 * a,) if b == 0xFE else (a | b << 8,)
+
+
+def moves(h, slot):
+    """object number slot, a thing ($1B), a flame ($1C) or one with two pictures ($1D): does it show what it should for 100 frames?"""
+    S = h.sym
+    kind, pic, runs = h.r(S["mapobj"] + 16 * slot), h.r(S["mapobj_rawid"] + 16 * slot) >> 4, []
+    for _ in range(100):
+        h.wait(1)
+        now = frozenset((h.oam[k + 1] & 15, h.oam[k + 2] & 0xC0) for k in range(0, 256, 4) if h.oam[k] < 0xEF and h.oam[k + 1] >> 4 == pic + 1)
+        if runs and runs[-1][0] == now:
+            runs[-1][1] += 1
+        else:
+            runs.append([now, 1])
+    whole = [frozenset((4 * q + t, 0) for t in range(4)) for q in range(4)]
+    order = [whole.index(r[0]) if r[0] in whole else None for r in runs]
+    long_ = {r[1] for r in runs[1:-1]}
+    if kind == 0x1B:
+        ok = order == [0]
+    elif kind == 0x1C:
+        ok = None not in order and all((b - a) % 4 == 1 for a, b in zip(order, order[1:])) and long_ == {8} and len(runs) > 10
+    else:
+        ok = kind == 0x1D and set(order) == {2, 3} and long_ == {16}
+    return ok, order, long_

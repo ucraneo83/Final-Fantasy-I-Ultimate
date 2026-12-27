@@ -17,6 +17,7 @@
 .import LoadSingleMapObject, FarCopy
 .export U_SocTravel, U_SocBoard
 .export soc_chr
+.import lut_TilesetMusicTrack, U_Barrel, lut_2x2MapObj_Right
 .import FarJsr, U_ChestGil, U_SocPick, U_SocBattle, WaitForVBlank_L, SetSMScroll, CallMusicPlay
 .import lut_SocCaveX, lut_SocCaveY
 
@@ -1341,9 +1342,64 @@ Away:                           ; whoever has place X goes
     STA mapobj, Y
     RTS
 
+;;  Things: what moves by itself, or does not move at all: objects $1B-$1D (tools/soc_people.py).  Every 8 frames the next picture,
+;;  as on the GBA
+Things:
+    LDA framecounter
+    AND #7
+    BNE @Exit
+    LDX #14*16
+  @One:
+    LDA mapobj_id, X
+    SEC
+    SBC #$1B
+    CMP #3
+    BCS @Next
+    ASL A
+    ASL A
+    ASL A
+    STA soc_t
+    LDA framecounter
+    LSR A
+    LSR A
+    LSR A
+    AND #7
+    ORA soc_t
+    TAY
+    LDA @Pictures, Y
+    STA soc_t
+    LDA mapobj_flgs, X          ; (who stands still walks in place: DrawMapObject adds 8 in 16 of 32 frames)
+    AND #$40
+    BEQ :+
+      LDA framecounter
+      AND #$10
+      LSR A
+  : EOR #$FF
+    SEC
+    ADC soc_t
+    CLC
+    ADC #<(lut_2x2MapObj_Right-8)
+    STA mapobj_tsaptr, X
+    LDA #>(lut_2x2MapObj_Right-8)
+    ADC #0
+    STA mapobj_tsaptr+1, X
+  @Next:
+    TXA
+    SEC
+    SBC #16
+    TAX
+    BCS @One
+  @Exit:
+    RTS
+  @Pictures:                    ; (8 +) 48 the first, 32 the second, 16 and 24 the last two
+    .byte 56, 56, 56, 56, 56, 56, 56, 56        ; a thing
+    .byte 56, 40, 24, 32, 56, 40, 24, 32        ; a flame
+    .byte 24, 24, 32, 32, 24, 24, 32, 32        ; two pictures
+
 ;;  in every frame: one of the 15 may be too far away; four others may be near
 People:
     JSR Around
+    JSR Things
     LDA framecounter
     AND #$0F
     TAX
@@ -2074,6 +2130,14 @@ Begin:                          ; the script at (soc_p), Y
 
 ;;  U_SocLook: A was pressed in front of the square (tmp+4, tmp+5).  C set = something happens
 U_SocLook:
+    BIT cur_map
+    BMI :+
+      FARJSR U_Barrel
+      RTS
+  : JSR Look
+    LDA #0
+    RTS
+Look:
     LDX tmp+4
     LDY tmp+5
     JSR ToFloor
@@ -3247,6 +3311,8 @@ U_SocTileset:
 U_SocTrack:
     BIT cur_map
     BMI :+
+      LDX cur_tileset
+      LDA lut_TilesetMusicTrack, X
       LDX cur_map
       LDY lut_MapTrack, X
       BEQ @Exit
@@ -3313,26 +3379,34 @@ U_SocArt:
   : STA $2007
     DEX
     BNE :-
-  @Eight:
+  @Tile:                        ; each picture packed: for both planes a bit for each row (1 = a new one follows, 0 = as above)
     LDX soc_set
     LDA lut_SocArtBank-SOC_ART, X
-    LDX #128
+    LDX #18
     JSR FarCopy
     LDX #0
-  @Tile:
-    LDY #16
-  : LDA big_copy, X
-    STA $2007
+    LDA #2
+    STA soc_t
+  @Plane:
+    LDA big_copy, X
     INX
+    STA soc_t+1
+    LDY #8
+    LDA #0
+  @Row:
+    ASL soc_t+1
+    BCC :+
+      LDA big_copy, X
+      INX
+  : STA $2007
     DEY
-    BNE :-
-    DEC soc_r
-    BEQ @Done
-    CPX #128
-    BNE @Tile
+    BNE @Row
+    DEC soc_t
+    BNE @Plane
     TXA
     JSR Further
-    JMP @Eight
+    DEC soc_r
+    BNE @Tile
   @Done:
     SEC
     RTS

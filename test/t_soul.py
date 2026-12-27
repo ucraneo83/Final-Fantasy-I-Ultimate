@@ -76,7 +76,13 @@ def boss(d, k):
     depth, p, door, room = BOSS[d][k]
     check(deep(g, depth) and here(g), "to floor %d" % depth)
     check(walk(g, p, beside=True), "a way to the boss")
-    check(objects(g).get(p) == 0x1B and len(floor(g)["people"]) == (4, 2)[d], "it waits there")
+    check(objects(g).get(p) in (0x1C, 0x1D) and len(floor(g)["people"]) == (4, 2)[d], "it waits there")
+    h = g.clone()
+    h.wait(40)
+    ok, order, _ = moves(h, next(i for i in range(15) if h.r(S["mapobj"] + 16 * i) and person(h, i) == p))
+    check(ok, "and moves as on the GBA: %s" % order)
+    if VERBOSE:
+        h.shot("/tmp/statue_%d_%d.png" % (d, k))
     bag, own = [g.r(0x6020 + i) for i in range(0xC7)], []
     ids = [[0], [1], [2], [3]][k] if d == 0 else [[4, 5], [6], [7], [8]][k]
     talk(g)

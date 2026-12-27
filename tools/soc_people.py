@@ -7,16 +7,18 @@ from soc_monsters import RGB
 
 G_SPRITES, G_FRAMES, G_TILES, G_PALETTES = 0x21D2F4, 0x21CCE4, 0x21CEC4, 0x21D0AC
 SIZE = (((8, 8), (16, 16), (32, 32), (64, 64)), ((16, 8), (32, 8), (32, 16), (64, 32)), ((8, 16), (8, 32), (16, 32), (32, 64)))
-MAN, ORB, BAT = 0x22, 0x1B, 0x57            # numbers for the game: somebody, something, a bat (flaps its wings)
+MAN, BAT = 0x22, 0x57                       # numbers for the game: somebody, a bat (flaps its wings),
+THING, FIRE, TWO = 0x1B, 0x1C, 0x1D        # and what has the same picture all the time or moves by itself (Things in ult_soc.asm)
 # GBA sprite: (number, picture of the NES): who says the same line in both games looks like this, and the same figure in other colours
 NES = {**{k: (MAN, 7) for k in (0x0D, 0x88, 0x8E)}, **{k: (MAN, 8) for k in range(0x0E, 0x14)}, **{k: (MAN, 13) for k in (0x1A, 0x1C, 0x1D, 0x1E)},
        0x01: (MAN, 1), 0x87: (MAN, 1), 0x8C: (MAN, 1), 0x03: (MAN, 2), 0x14: (MAN, 9), 0x89: (MAN, 9), 0x17: (MAN, 10), 0x8A: (MAN, 10), 0x8D: (MAN, 10),
        0x18: (MAN, 11), 0x8B: (MAN, 11), 0x19: (MAN, 12), 0x21: (MAN, 14), 0x23: (MAN, 15), 0x25: (BAT, 17), 0x29: (MAN, 20), 0x2B: (MAN, 21), 0x2C: (MAN, 21),
        0x2D: (MAN, 22), 0x30: (MAN, 25), 0x35: (MAN, 3), 0x3F: (MAN, 0), 0x45: (MAN, 19), 0x65: (MAN, 23), 0x66: (MAN, 28)}
-OWN = (0x42, 0x43, 0x5A, 0x7C, 0x7F, 0x82, 0x81, 0x85, 0x86, 0x8F, 0x91, 0x93, 0xC7, 0x24, 0x7E, 0x67, 0x68, 0x69, 0x6A)       # made from the GBA's (the last four: statues of the Fiends)
+OWN = (0x42, 0x43, 0x5A, 0x7C, 0x7F, 0x82, 0x81, 0x85, 0x86, 0x8F, 0x91, 0x93, 0xC7, 0x7E, 0x67, 0x68, 0x69, 0x6A)       # made from the GBA's (the last four: statues of the Fiends)
 SAME = {0x7D: 0x7C, 0x80: 0x7F, 0x83: 0x81, 0x90: 0x8F, 0x92: 0x91, 0x94: 0x93}        # the same one in other colours
 BLACK, COLOUR, LIGHT = 1, 2, 3
-FACING = {0x85: (0, 1, 2, 3), 0xC7: (0, 0, 0, 0), 0x5A: (0, 0, 0, 0), 0x42: (0, 1, 0, 1), 0x43: (0, 1, 0, 1), 0x7C: (0, 2, 1, 3)}
+THINGS = {**{k: THING for k in (0x85, 0xC7, 0x5A, 0x7E)}, **{k: TWO for k in (0x42, 0x43, 0x67, 0x68, 0x69, 0x6A)}, 0x7C: FIRE}
+SHOWN = {THING: (0, 0, 0, 0), FIRE: (0, 1, 3, 4), TWO: (0, 1, 0, 1)}        # (frames of the GBA)
 NAMES = [RGB[k] for k in range(64)]
 
 
@@ -47,6 +49,29 @@ def frames(g, lz, k):
                         im[x + (w - 1 - xx if b & 0x1000 else xx), y + (h - 1 - yy if b & 0x2000 else yy)] = pal[v]
         out.append(im)
     return out
+
+
+# the children who play hide-and-seek: one looks for the kid with the black, blue or red hair, so these must differ from all others.
+# Their hair (the colours in which two of them differ) in the two palettes of the floor, [black, red, pale] and [black, blue, pale]:
+HAIR = {0x7F: LIGHT, 0x82: BLACK, 0x81: COLOUR}
+
+
+def colours(g, k):
+    a = struct.unpack_from("<I", g, G_PALETTES + 4 * (struct.unpack_from("<3I", g, G_SPRITES + 12 * k)[2] & 255))[0] & 0xFFFFFF
+    return [((c & 31) * 255 // 31, (c >> 5 & 31) * 255 // 31, (c >> 10 & 31) * 255 // 31) for c in struct.unpack_from("<16H", g, a + 8)]
+
+
+def ways(g, k):
+    """frames of sprite k: down, up, two to the left; from its animations on the GBA (they are not in the same order everywhere)"""
+    u = struct.unpack_from
+    f = u("<I", g, G_SPRITES + 12 * k)[0] & 255
+    fa = u("<I", g, G_FRAMES + 4 * f)[0] & 0xFFFFFF
+    n, at = u("<H", g, fa + 6)[0], u("<H", g, fa + 10)[0]
+    out = []
+    for i in (0, 1, 2) if n >= 4 else (0, 0, 0):            # (two numbers, how many frames, and for each: number, duration)
+        a = fa + 2 * u("<H", g, fa + 2 * at + 2 * i)[0]
+        out.append([u("<H", g, a + 6 + 4 * j)[0] for j in range(u("<H", g, a + 4)[0])])
+    return out[0][0], out[1][0], out[2][0], out[2][-1]
 
 
 def small(im):
@@ -88,15 +113,20 @@ def shades(im):
     return {**{c: BLACK for c in dark}, **{c: COLOUR for c in rest[:best[1]]}, **{c: LIGHT for c in rest[best[1]:]}}
 
 
-def picture(g, lz, k, black_hair=False):
+def picture(g, lz, k):
     """256 bytes: 4 ways to look (down, up, left standing, left walking) x 4 tiles"""
     f = frames(g, lz, k)
-    pick = FACING.get(k, (0, 2, 4, 5) if len(f) >= 6 else (0, 0, 0, 0))
+    pick = SHOWN[THINGS[k]] if k in THINGS else ways(g, k)
     allc = {}
     for i in pick:
         for p, c in small(f[i]).items():
             allc[p + (i,)] = c
     sh, out = shades(allc), b""
+    if k in HAIR:
+        mine, other = colours(g, k), colours(g, 0x83)       # (the others: line, skin, white and grey, blue clothes)
+        for i, c in enumerate(mine):
+            sh[c] = (0, BLACK, LIGHT, LIGHT, BLACK, LIGHT, LIGHT, LIGHT, COLOUR, BLACK, COLOUR, COLOUR, COLOUR, 0, 0, 0)[i] if c == other[i] else \
+                HAIR[k] if i < 15 or HAIR[k] == COLOUR else BLACK
     for i in pick:
         im = small(f[i])
         for q in range(4):
@@ -107,7 +137,7 @@ def picture(g, lz, k, black_hair=False):
 
 def looks(g, lz, k):
     """(colour, light) of the upper and of the lower half of sprite k, and how many points"""
-    im = small(frames(g, lz, k)[0])
+    im = small(frames(g, lz, k)[SHOWN[THINGS[k]][0] if k in THINGS else ways(g, k)[0]])
     sh, out = shades(im), []
     for top in (True, False):
         r = []
@@ -133,7 +163,7 @@ def floor(g, lz, sprites):
     pics, of = [], {}
     for k in sprites:
         o = SAME.get(k, k)
-        num, code = NES[k] if k in NES else (ORB if o in (0x7C, 0x5A, 0xC7, 0x85, 0x7E, 0x67, 0x68, 0x69, 0x6A) else MAN, 0x80 + OWN.index(o))
+        num, code = NES[k] if k in NES else (THINGS.get(o, MAN), 0x80 + OWN.index(o))
         if (num, code) not in pics:
             pics.append((num, code))
         of[k] = pics.index((num, code))

@@ -13,6 +13,9 @@ PAD = {"right": 1, "left": 2, "down": 4, "up": 8}
 FOOT, CANOE, SHIP, AIR = 1, 2, 4, 8
 
 
+BARREL = 6, 46, 30
+
+
 class Stuck(Exception):
     pass
 
@@ -399,7 +402,14 @@ class Player:
                 for d in DIRS:
                     if s.step(d):
                         break
-            s.walk_to((hx, hy))
+            if (hm, hx, hy) == BARREL:                  # (asked for, not walked into)
+                s.walk_to((hx, hy), beside=True)
+                s.press("a", settle=False)
+                s.g.step(110), s.g.hits()
+                s.snap("barrel")
+                s.press("a")
+            else:
+                s.walk_to((hx, hy))
             dest = s.w.norm[s.w.p(m, hx, hy)[1] & 63] if kind == 0x80 else None
             if s.on_map() and s.r("cur_map") == m and (s.r("cur_map"), *s.pos()) != dest:
                 continue

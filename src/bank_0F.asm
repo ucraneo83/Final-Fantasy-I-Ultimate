@@ -6,7 +6,7 @@
 .export GameStart_L
 
 .export DoOverworld, PlaySFX_Error, DrawImageRect, AddGPToParty, DrawComplexString
-.export ClearOAM, DrawPalette, CallMusicPlay, UpdateJoy, ItemName
+.export DrawPalette, CallMusicPlay, UpdateJoy, ItemName
 .export BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
 .export DrawBox_L, UpdateJoy_L, DrawPalette_L, CallMusicPlay_L, DrawComplexString_L
 
@@ -22,7 +22,7 @@
 
 
 .import lut_SpellPrices, U_Chest, U_OpenChests
-.import U_Tune, U_Tune2, U_DlgAsk, U_Scene
+.import U_Tune, U_Tune2, U_DlgAsk, U_Scene, U_Ride
 .import U_SocEnter, U_SocMap, U_SocArt, U_SocTrack, U_SocFinish, soc_people_chr, U_SocWorld, U_BigAll, U_BigStep, U_ToWindow, U_SocOpened, U_SocLook, U_SocRun, U_SocTileset, U_SocStyle, U_SocSpecial, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocRate, U_SocBossCHR, U_SocTravel, U_SocBoard
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
@@ -2691,12 +2691,10 @@ GetSMTileProperties:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 TalkToSMTile:
-    BIT cur_map               ; (Soul of Chaos: counters, locked doors)
-    BPL :+
-      FARJSR U_SocLook
-      LDA #0
+      FARJSR U_SocLook        ; (Soul of Chaos: counters, locked doors; the barrel in Onrac)
       BCS @Silent
-  : JSR GetSMTileProperties   ; get the properties of the tile at the given coords
+      .RES 7, $EA
+    JSR GetSMTileProperties   ; get the properties of the tile at the given coords
 
     LDA tileprop              ; get 1st property byte
     AND #TP_SPEC_MASK         ;  see if its special bits indicate it's a treasure chest
@@ -3565,14 +3563,13 @@ ReenterStandardMap:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadStandardMapAndObjects:
-    LDA #$01
-    STA mapflags          ; set the standard map flag
-
     LDA #0
     STA $2000             ; disable NMIs
     STA $2001             ; turn off PPU
 
-    JSR LoadAnyMap        ; decompress the map
+    JSR LoadAnyMap        ; decompress the map  (Ultimate: before the flag is set, so that U_Ride sees who comes from the world)
+    LDA #$01
+    STA mapflags          ; set the standard map flag
     JSR LoadMapObjects    ; load up the objects for this map (townspeople/bats/etc)
     RTS                   ; exit
 
@@ -7001,10 +6998,12 @@ MusicOrTune:                    ; music_track $60-$67: ult_tunes.asm
     JMP MusicPlay_L
 
 MapTrack:
-    LDX cur_tileset
-    LDA lut_TilesetMusicTrack, X
     FARJSR U_SocTrack
     RTS
+RideHook:
+    FARJSR U_Ride             ; in the barrel?
+    RTS
+.export lut_TilesetMusicTrack, UnpackMap, ClearOAM, lut_2x2MapObj_Right
 
 ;;  the first tile of map object X (Soul of Chaos: many can share a picture)
 ObjRow:
@@ -7075,6 +7074,7 @@ LoadAnyMap:
       RTS
 
 LoadPackedMap:
+    JSR RideHook
     LDA #<.BANK(maps_ptr)
     JSR SwapPRG_L
     LDA cur_map

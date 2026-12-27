@@ -1,5 +1,5 @@
 """What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the music of the
-lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs]"""
+lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel]"""
 import sys
 from common import *
 from soul import *
@@ -157,10 +157,82 @@ def songs():
     check(300 < n < 1500 and g.r(S["tune_on"]) == 0, "once, then the music of the map: after %d frames" % n)
 
 
+def barrel():
+    """from Onrac to the Sunken Shrine and back"""
+    g = castle(next(k for k in range(32) if P[0x2C40 + k] == 6), level=30)
+    S = g.sym
+    ONRAC, SHRINE, AT = 6, 44, (45, 30)
+    check(g.r(S["cur_map"]) == ONRAC, "in Onrac")
+    h = g.clone()
+    walk(h, person_(h, 0x10), beside=True)
+    check(person_(h, 0x10) == AT, "without the Oxyale somebody stands in front of the barrel")
+    g.w(S["item_oxyale"], 1)
+    walk(g, AT, beside=True), g.press("a"), g.wait(110), read(g), g.wait(60)
+    check(person_(g, 0x10) is None, "with it the way is free")
+    walk(g, AT), g.press("right", hold=8), g.wait(30)
+    check(g.r(S["cur_map"]) == ONRAC and here(g) == AT, "one does not walk into the barrel")
+
+    def ask(g, key):
+        g.press("a"), g.wait(110)
+        q = shown(g)
+        g.press(key)
+        return q == (X["ASK_BARREL"], 0)
+
+    def ride(g):
+        """(places of the picture, darkest colours, frames, song)"""
+        ys, song, dark, n = [], 0, [], 0
+        while g.r(S["tune_on"]) == 0 and n < 200:
+            g.wait(1)
+            n += 1
+        n = 0
+        while not (g.r(S["mapflags"]) & 1 and g.r(S["u_ride"]) == 0 and g.r(S["tune_on"]) == 0) and n < 1500:
+            g.wait(1)
+            n += 1
+            ys.append(g.r(S["rd_y"])), dark.append(g.pal[1])
+        g.wait(120)
+        return ys, n, dark
+
+    h = g.clone()
+    check(ask(h, "b"), "A in front of it: the question")
+    h.wait(200)
+    check(h.r(S["cur_map"]) == ONRAC and here(h) == AT and not h.r(S["u_ride"]), "B: nothing happens")
+    ok = walk(h, (44, 30))
+    check(here(h) == (44, 30) and h.r(S["cur_map"]) == ONRAC, "and one walks on")
+    h = g.clone()                                       # without waiting for the end
+    ask(h, "a"), h.wait(200), h.press("a")
+    n = 0
+    while h.r(S["cur_map"]) == ONRAC or not h.r(S["mapflags"]) & 1 or h.r(S["u_ride"]):
+        h.wait(1)
+        n += 1
+        if n > 900:
+            break
+    check(n < 200 and h.r(S["cur_map"]) == SHRINE, "A ends the scene early: %d frames" % n)
+    ask(g, "a")
+    ys, n, _ = ride(g)
+    down = [y for i, y in enumerate(ys) if i == 0 or ys[i - 1] != y]
+    check(0 in ys and 240 in ys and all(b - a in (0, 1) for a, b in zip(down[1:], down[2:]) if b <= 240 and a < 240), "down, one line after the other: %d places" % len(down))
+    check(650 < n < 900, "as long as its song: %d frames" % n)
+    check(g.r(S["cur_map"]) == SHRINE and here(g) == (21, 42), "in the Sunken Shrine")
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
+    T = [bytes(g.nt[k * 0x400:k * 0x400 + 0x3C0]) for k in (0, 1)]
+    check(T[0] != T[1] and g.r(S["soft2000"]) & 3 in (0, 1), "the map is drawn on its two screens again")
+    walk(g, (21, 41)), g.wait(20), walk(g, (21, 42))
+    ys, n, _ = ride(g)
+    check(240 in ys[:80] and 0 in ys[-200:], "and up again: %s ... %s" % (ys[:3], ys[-3:]))
+    check(g.r(S["cur_map"]) == ONRAC, "back in Onrac")
+    check(g.badvram[0] == 0, "no writes to the screen at a wrong time, on the way back")
+    m = g.clone()
+    go_out(m)
+    check(not m.r(S["mapflags"]) & 1, "Onrac leads to the world as ever")
+    m.w(S["u_lastmap"], SHRINE)                         # (as after the spell Exit in the Shrine)
+    m.warp(next(k for k in range(32) if P[0x2C40 + k] == 6)), m.wait(300)
+    check(m.r(S["cur_map"]) == ONRAC and m.r(S["mapflags"]) & 1 and not m.r(S["u_ride"]), "and entering it from the world is no ride")
+
+
 def n_of(g):
     return floor(g)["n"] if floor(g) else 0
 
 
-for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs"):
+for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel"):
     globals()[p]()
 done()

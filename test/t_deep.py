@@ -1,13 +1,51 @@
 """Lifespring Grotto and Whisperwind Cove, played like a player.   python3 test/t_deep.py [part ...] [-v]
 parts: m<number of the GBA's map> (the floors where something happens: Gilgamesh, the gardens, Bahamut's dragons, the ghosts, the
 dwarfs, the fairies, the robot, the beavers, the children, the village with the train, the fair...), p<number> (everybody there
-is spoken to), l0-1, l0-2, w0-1 ... w0-4, l1-1... (whole visits, ten floors each: on foot, with every chest)"""
+is spoken to), l0-1, l0-2, w0-1 ... w0-4, l1-1... (whole visits, ten floors each: on foot, with every chest), figures (what moves by itself)"""
 import random
 from soul import *
 
 L_, W_ = 2, 3
 INDEX = {f["n"]: k for k, f in enumerate(FLOORS)}
 TEXTS = open(os.path.join(ROOT, "src/gba/dlg_plain.txt"), encoding="utf-8").read().split("\n\0\n")
+
+
+def figures(shots=None):
+    """what stands still, burns or moves by itself: the pictures it shows, for 100 frames"""
+    seen = {}
+    for n in (125, 126, 134, 127, 135, 149, 129, 150, 193):
+        if n not in INDEX:
+            continue
+        F = FLOORS[INDEX[n]]
+        g = jump(n)
+        S = g.sym
+        kinds = sorted({p[1] for p in F["people"] if 0x1B <= p[1] <= 0x1D})
+        for kind in kinds:
+            i, slot = None, None
+            for i in [i for i, p in enumerate(F["people"]) if p[1] == kind]:
+                h = g.clone()
+                travel(h, F["people"][i][2:4], beside=True)
+                h.wait(40)
+                who = [h.r(S["soc_home"] + k) for k in range(15)]
+                if i in who and h.r(S["mapobj"] + 16 * who.index(i)) == kind:
+                    slot = who.index(i)
+                    break
+            if slot is None:
+                print("map %d: nobody of kind %02X near" % (n, kind))
+                continue
+            ok, order, long_ = moves(h, slot)
+            seen[kind] = seen.get(kind, 0) + 1
+            check(ok, "map %d, person %d, kind %02X: pictures %s for %s frames" % (n, i, kind, order, sorted(long_)))
+            if shots is not None:
+                h.shot("/tmp/fig_%d_%02X.png" % (n, kind))
+    for d in range(4):                                  # the statues of the Fiends
+        g = visit(d, orb=0)
+        p = next(q for q in floor(g)["people"] if q[1] == 0x1D)
+        check(travel(g, p[2:4], beside=True), "to the statue")
+        g.wait(40)
+        slot = next(i for i in range(15) if g.r(g.sym["mapobj"] + 16 * i) == 0x1D)
+        check(moves(g, slot)[0], "the statue of cave %d moves" % d)
+    check(set(seen) == {0x1B, 0x1C, 0x1D}, "all kinds were seen: %s" % seen)
 
 
 def do(g, *b):
@@ -270,6 +308,9 @@ def lines_(g):
     return out
 
 
+F_ = floor
+
+
 def children(g):
     S = g.sym
     d = g.r(S["soc_floor"])
@@ -277,6 +318,16 @@ def children(g):
     out = ways_out(g, 4)[0]
     walk(g, out[:2]), g.wait(200)
     check(n_of(g) == 131, "in the town")
+    hair = []                                           # what the boy says about it must be seen
+    for q in F_(g)["people"]:
+        t = bytes(g.chr[0x1000 + 256 * ((q[0] >> 4) + 1):][:32])
+        n = [0] * 4
+        for a in (0, 16):
+            for y in range(6):                          # (above the eyes)
+                for x in range(8):
+                    n[(t[a + y] >> x & 1) + 2 * (t[a + 8 + y] >> x & 1)] += 1
+        hair.append(("red", "blue")[q[0] & 1] if n[2] > 15 else "black" if n[1] > 3 * n[3] else "fair")
+    check([hair[i] for i in (13, 19, 17)] == ["black", "blue", "red"] and hair.count("fair") == len(hair) - 3, "one with black hair, one with blue, one with red: %s" % hair)
     k = (13, 19, 17)[die(g, 3)]
     other_ = (13, 19, 17)[(die(g, 3) + 1) % 3]
     check(meet(g, other_) == [] and marks(g) == {1}, "not that one")
@@ -587,6 +638,8 @@ for part in PARTS or ["m%d" % n for n in SOLVE]:
         houses()
     elif part == "fair":
         fair()
+    elif part == "figures":
+        figures([] if "-v" in sys.argv else None)
     elif part[0] == "p":
         folk(int(part[1:]))
 check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
