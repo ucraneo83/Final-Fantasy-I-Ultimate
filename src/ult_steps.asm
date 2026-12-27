@@ -45,7 +45,7 @@ StepRoll:
     ORA u_rnd+1
     BNE :+
       INC u_rnd                 ; (0 would stay 0)
-  : LDA u_rnd+1                 ; xorshift, 16 bits
+  : LDA u_rnd+1                 ; xorshift, 16 bits (George Marsaglia; shifts 7, 9, 8 as published by John Metcalf)
     LSR A
     LDA u_rnd
     ROR A
