@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 18 (2026-12-26), `Final Fantasy - Ultimate.nes` CRC32 `88F7B79F`
+Build 19 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `0B919796`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -50,9 +50,27 @@ screenshot and the save file (`.sav`) are enough.
 | When a battle starts and against which group, against the real GBA code on the same dice: all terrains of the world map, every dungeon floor | 9,000 steps, 0 different |
 | How often battles start with the game's own random numbers, and how often each group comes; walking on grass and in a dungeon | 6 kinds of ground, 156,000 steps |
 | Every group of monsters (kinds and numbers), against the GBA ROM | 256, 0 different |
+| Title and film with nobody at the pad, to the end and back to the title: every scene and text in order, no frame lost, nothing in the first and last lines | 7,400 frames |
+| Title and film: the lines of the ripple, the ribbon and the clouds start at the right place | 1,680 writes |
+| Start and A at 64 moments of the title and the film: always to the menu, and it looks as ever | 64 |
+| The film's music: every note against the arrangement of the GBA's song | 5,000 frames, 0 different |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## Changed in build 19
+**Title and opening film** of the GBA, instead of the blue page of text. After power-on: the crystal, the logo that ripples
+in, the Warrior of Light, and a ribbon with ULTIMATE. Press nothing for half a minute and the film starts (about a minute and a half): storm, Mirage
+Tower, Onrac, Cave of Earth, the prophecy, the four crystals, the logo. Start or A goes to the menu at any moment.
+
+Please look at:
+1. **The clouds**: three bands that move at different speeds. Is there a broken line between them?
+2. **The logo while it ripples in**: does the picture shake or tear anywhere?
+3. **The four crystals**: a slight flicker right after they appear and when they meet is normal (the NES shows eight sprites
+   on a line).
+4. **The sound**: the film's own music, and thunder with each lightning.
+
+The game itself is that of build 18.
 
 ## Changed in build 18
 **When battles start** follows the GBA. The chance grows with every step since the last battle or since you entered

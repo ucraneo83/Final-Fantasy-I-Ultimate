@@ -26,7 +26,7 @@
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
 .import U_NewGame, U_Migrate, U_FileScreen
-.import U_StepOW, U_StepSM
+.import U_StepOW, U_StepSM, U_Film
 .import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
 .import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
@@ -120,9 +120,9 @@ GameStart:
       LDA #$4D                      ; ... so initilize it to $4D.  From this point forward, it will always be initlialized.
       STA startintrocheck           ; This is how the game makes the distinction between cold boot and warm reset
       
-      LDA #BANK_INTRO               ; If we just came in from a cold boot...
-      JSR SwapPRG_L                 ; swap in the intro story bank
-      JSR EnterIntroStory           ; And do the intro story!
+      FARJSR U_Film                 ; If we just came in from a cold boot: Ultimate: the title and the film of the GBA
+      NOP                           ;  (instead of the intro story; nothing behind this may move)
+      NOP
       
       
   : LDA #BANK_TITLE                 ; Then swap in the title bank

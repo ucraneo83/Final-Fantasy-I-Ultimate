@@ -44,7 +44,7 @@ def play(seed):
         g.w(CH(c) + 0x26, R.randrange(99))
         g.w16(MP(c), 300), g.w16(MP(c) + 2, 300)
     g.w(S["respondrate"], 7)
-    g.trap("EnterOverworldLoop"), g.trap("EnterIntroStory"), g.trap("EnterTitleScreen")
+    g.trap("EnterOverworldLoop"), g.trap("U_Film"), g.trap("EnterTitleScreen")
     n0, log = pieces(g), []
     battles = menus = levels = over = 0
     for part in range(24):

@@ -10,9 +10,10 @@ all: rom/Final\ Fantasy\ -\ Ultimate.nes
 src/bin/.done: tools/rip.py $(ROM)
 	python3 -I tools/rip.py "$(ROM)" src/bin && touch $@
 
-src/gba/.done: tools/dos_data.py tools/dos_text.py $(ROM) $(GBA)
+src/gba/.done: tools/dos_data.py tools/dos_text.py tools/dos_film.py $(ROM) $(GBA)
 	python3 -I tools/dos_data.py "$(ROM)" "$(GBA)" src/gba
-	python3 -I tools/dos_text.py "$(ROM)" "$(GBA)" src/gba && touch $@
+	python3 -I tools/dos_text.py "$(ROM)" "$(GBA)" src/gba
+	python3 -I tools/dos_film.py "$(ROM)" "$(GBA)" src/gba/font.bin src/gba && touch $@
 
 $(O)/%.o: src/%.asm $(wildcard src/*.inc) src/bin/.done src/gba/.done
 	@mkdir -p $(O)

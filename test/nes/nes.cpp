@@ -121,7 +121,7 @@ struct Nes {
         if (d < 0 || d >= h) continue;
         if (++n > 8) break;
         if (q[2] & 0x80) d = h - 1 - d;
-        u16 c = ((r2000 & 8) << 9) + q[1] * 16 + d;
+        u16 c = h == 16 ? ((q[1] & 1) << 12) + (q[1] & 0xFE) * 16 + (d & 7) + (d & 8) * 2 : ((r2000 & 8) << 9) + q[1] * 16 + d;
         for (int k = 0; k < 8; k++) { int xx = q[3] + k; if (xx > 255) break;
           int bit = q[2] & 0x40 ? k : 7 - k; u8 b = ((chr[c] >> bit) & 1) | (((chr[c + 8] >> bit) & 1) << 1);
           if (!b || done[xx]) continue; done[xx] = 1;
