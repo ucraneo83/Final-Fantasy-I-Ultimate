@@ -336,7 +336,7 @@ Voice:                          ; voice X to its registers.  X kept
     BEQ @Exit
     STY t_n                     ; the period: of the lowest octave, halved for each one above
     SEC
-    SBC #6                      ; (key 33 is the first one in the table)
+    SBC #1                      ; (key 33, number 1, is the first one in the table)
     LDY #$FF
   : INY
     SEC

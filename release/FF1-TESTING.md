@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 23 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `F5B069E8`
+Build 24 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `BFDB944B`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -63,6 +63,9 @@ screenshot and the save file (`.sav`) are enough.
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## New in build 24
+- Music of the boss battles, Church, Inn, Ruined Castle and Game Over: does anything still sound wrong next to the GBA?
 
 ## New in build 23
 - Onrac, with the Oxyale: press A in front of the barrel. B stays, A gets in: the ride down with its music, and up again when you leave

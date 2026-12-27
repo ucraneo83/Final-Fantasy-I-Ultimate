@@ -1,7 +1,7 @@
 """The music of Dawn of Souls that the NES does not have: Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined
 Castle, Game Over, arranged for its two square waves, triangle and noise.  Taken from the user's own GBA ROM at build time.
 python3 tools/tunes.py <gba rom> <out>
-    tunes.bin, tunes.inc.  A row of bytes for each voice: $00-$3F a note (0 = rest, 1 = key 28...; drums: which one) as long as the
+    tunes.bin, tunes.inc.  A row of bytes for each voice: $00-$3F a note (0 = rest, 1 = key 33...; drums: which one) as long as the
     last $40+n said (n + 1 times 3 ticks), $80+n = phrase n, $C0+n = another sound, $E0 = the end of a phrase, $E1 = back to the
     start of the loop (2 bytes: how far back from there)"""
 import os
@@ -35,6 +35,34 @@ SONGS = (
     ("depths", 0xE7691C, ((0, PLUCK), (2, PLUCK), (7, PLUCK), (6, PLUCK)), ((7, PLUCK), (6, PLUCK), (1, PLUCK), (4, SECOND_)), (3, 1), {}),
     ("over", 0xE6F508, ((0, HORN),), ((4, SECOND_), (2, SECOND_)), (5, 7), {}),
 )
+
+
+# How many half tones a sample of the GBA sounds above its key (measured: the lowest tone of its harmonics when key 60 is played), None
+# = no tone at all (cymbals, bells and knocks); the ones that are not here sound at their key.  The organ and the horn are not even in C.
+SOUNDS = {0xB919CC: 18, 0x91B298: 9, 0x9776A4: 12, 0x8E9450: 12, 0x8F6928: 12, 0xC87614: -12, 0xA80D70: -12, 0x8E1D30: -12, 0xC6C844: 12,
+          0x991A30: 24, 0x99D8C4: 12, 0x98E86C: 12, 0xE35E74: -12, 0xE3CFA8: -12, 0xE3080C: -12, 0x97D6E4: -24, 0x95CAC0: -24,
+          0xA86FFC: 12, 0x979F08: 24, 0x98DA28: 24, 0x937DBC: 24, 0xA884B4: 12, 0xC67260: -24,
+          0xC860F4: None, 0xC70F50: None, 0xD9C19C: None, 0xD979F8: None, 0xD3FD64: None, 0xD4DEA8: None, 0xD45854: None,
+          0xDD6890: None, 0xDD6F38: None, 0xDD5DD4: None}
+LOW, HIGH = 33, 94                  # the keys of the numbers 1 and $3E (the triangle sounds an octave lower than its number)
+
+
+def sounding(g, voices, program, key):
+    """the key that is heard, or None"""
+    word = lambda a: struct.unpack_from("<I", g, a)[0]
+    a = voices + 12 * program
+    if g[a] == 0x40:                    # (another sample for each range of keys)
+        a = (word(a + 4) & 0xFFFFFF) + 12 * g[(word(a + 8) & 0xFFFFFF) + key]
+    elif g[a] == 0x80:                  # (drums)
+        return None
+    if g[a] & 7 in (1, 2):
+        return key
+    if g[a] & 7 == 3:                   # (the wave channel: an octave lower)
+        return key - 12
+    if g[a] & 7 == 4:
+        return None
+    up = SOUNDS.get(word(a + 4) & 0xFFFFFF, 0)
+    return None if up is None else key + up
 
 
 def track(g, p):
@@ -123,7 +151,7 @@ def tokens(line, start, end, drums=False):
         if s != sound:
             out.append(0xC0 + s)
             sound = s
-        put(k if drums else min(max(k - 27, 1), 0x3E), (stop - t) // 3)
+        put(k if drums else k - LOW + 1, (stop - t) // 3)
         now = stop
     if now < end:
         put(0, (end - now) // 3)
@@ -166,14 +194,30 @@ def phrases(rows, most=64):
     return table
 
 
+def fold(k):
+    while k > HIGH:
+        k -= 12
+    while k < LOW:
+        k += 12
+    return k
+
+
 def song(g, address, lead, second, bass, drums):
     n = g[address]
     T = [track(g, struct.unpack_from("<I", g, address + 8 + 4 * i)[0] & 0xFFFFFF) for i in range(n)]
     notes, loop, tempo = [t[0] for t in T], T[0][1], T[0][2]
     a, end = loop or (max(n[0] + n[2] for t in notes for n in t) // 24 * 24 + 24,) * 2
-    L, used = voice(notes, lead, end)
-    S, _ = voice(notes, second, end, taken=used)
-    B, _ = voice(notes, [(k, BASS_) for k in bass], end, low=True)
+    voices = struct.unpack_from("<I", g, address + 4)[0] & 0xFFFFFF
+    heard = [[[t, sounding(g, voices, p, k), d, p] for t, k, d, p in line] for line in notes]
+    heard = [[x for x in line if x[1] is not None] for line in heard]
+    L, used = voice(heard, lead, end)
+    S, _ = voice(heard, second, end, taken=used)
+    B, _ = voice(heard, [(k, BASS_) for k in bass], end, low=True)
+    # what the NES cannot play is an octave nearer: all of the two upper voices when it is more than a few notes
+    down = 12 if sum(x[1] > HIGH for x in L) * 25 > len(L) else 0
+    fit = lambda line, up: [(t, fold(k + up), d, s) for t, k, d, s in line]
+    deep = sorted(x[1] for x in B)[len(B) // 2] < 28 if B else False        # (too low for a small loudspeaker)
+    L, S, B = fit(L, -down), fit(S, -down), fit(B, 24 if deep else 12)
     D = {}
     for (i, prog, key), what in drums.items():
         for t, k, d, p in notes[i]:
@@ -189,11 +233,24 @@ def song(g, address, lead, second, bass, drums):
     return rows, tempo, a // 24 if loop else 0xFF           # ($FF: once, then the music of the map again)
 
 
+def beats(tempo):
+    """[(beat, its speed)]: where it changes within a beat (Game Over holds a moment), the beat takes as long as on the GBA"""
+    at = lambda t: [b for q, b in tempo if q <= t][-1]
+    out = []
+    for beat in sorted({t // 24 + k for t, _ in tempo for k in (0, 1)}):
+        cut = [24 * beat] + [t for t, _ in tempo if 24 * beat < t < 24 * beat + 24] + [24 * beat + 24]
+        v = 24 / sum((y - x) / at(x) for x, y in zip(cut, cut[1:]))
+        if not out or abs(out[-1][1] - v) > .01:
+            out.append((beat, v))
+    return out
+
+
 def main():
     g, out = open(sys.argv[1], "rb").read(), sys.argv[2]
     data, inc = bytearray(), ["; the tunes (tools/tunes.py)"]
     for name, address, lead, second, bass, drums in SONGS:
         rows, tempo, again = song(g, address, lead, second, bass, drums)
+        tempo = beats(tempo)
         before = sum(map(len, rows))
         table = phrases(rows)
         at, starts, ptr = len(data), [], []
@@ -210,7 +267,7 @@ def main():
         head = 8 + 2 * len(ptr) + 2 + 3 * len(tempo) + 1
         blob = b"".join(struct.pack("<H", head + x) for x in starts) + bytes([len(ptr), again]) + b"".join(struct.pack("<H", head + x) for x in ptr)
         # speed: ticks in a frame * 256, and from which beat on
-        blob += b"".join(struct.pack("<BH", t // 24, round(b / 150 * 256)) for t, b in tempo) + b"\xff"
+        blob += b"".join(struct.pack("<BH", t, round(b / 150 * 256)) for t, b in tempo) + b"\xff"
         assert len(blob) == head
         blob += body
         inc.append("TUNE_%s = %d    ; %d bytes (%d before the phrases), %d phrases" % (name.upper(), at, len(blob), before, len(table)))
