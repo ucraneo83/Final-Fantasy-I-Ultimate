@@ -1,7 +1,7 @@
 """Python side of the test core (nes.cpp). The library is compiled on first use.
 
     from nes import Nes, Game
-    g = Game("rom/ff1-ult.nes", level=20, classes="0,3,4,5")   # a save is made and continued
+    g = Game("rom/Final Fantasy - Ultimate.nes", level=20, classes="0,3,4,5")   # a save is made and continued
     g.press("start"); g.wait(60); g.shot("menu.png")
 """
 import ctypes as C
@@ -162,7 +162,7 @@ class Game(Nes):
         sys.path.insert(0, os.path.join(ROOT, "test"))
         import mksave
         s.ult = rom is None
-        rom = rom or os.path.join(ROOT, "rom/ff1-ult.nes")
+        rom = rom or os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes")
         if sav is None:
             sav = mksave.make(**{k: str(v) for k, v in save.items()})
         super().__init__(rom, sav or None)

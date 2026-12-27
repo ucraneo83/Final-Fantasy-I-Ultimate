@@ -195,7 +195,7 @@ def pages():
 
 def files():
     for fill in (0xFF, 0xA7, 0x04, 0x00):
-        g = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), bytes([fill]) * 0x2000)
+        g = Nes(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), bytes([fill]) * 0x2000)
         g.step(300), g.press("start"), g.step(100)
         tap(g, "up", "a", 90)                           # Load Game
         rows = [k for k in range(64) if g.oam[4 * k] < 0xEF]

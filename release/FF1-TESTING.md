@@ -1,6 +1,7 @@
 # FF1 Ultimate: what to test
 
-Build 18 (2026-12-26), `ff1-ult.nes` CRC32 `88F7B79F`. When something looks wrong, a
+Build 18 (2026-12-26), `Final Fantasy - Ultimate.nes` CRC32 `88F7B79F`
+(called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
 ## Checked by the test programs

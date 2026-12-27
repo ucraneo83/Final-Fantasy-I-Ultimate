@@ -23,7 +23,7 @@ def battery(g):
 
 def boot(sav):
     """to the title screen"""
-    g = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), bytes(sav))
+    g = Nes(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), bytes(sav))
     g.step(150)
     if g.r(SY["cur_file"]) == 0:
         pass
@@ -165,7 +165,7 @@ def files():
         g.shop(51), g.wait(150), tap(g, "a", 90, "a", 200)
         check(g.r(SY["cur_file"]) == n + 1, "a new game: the inn takes the empty file %d" % (n + 1))
     # nothing to load: the cursor is on New Game
-    g = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), bytes(0x2000))
+    g = Nes(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), bytes(0x2000))
     g.step(200), g.press("start"), g.step(80)
     check(g.r(SY["cursor"]) == 1, "no file: the cursor is on New Game")
 

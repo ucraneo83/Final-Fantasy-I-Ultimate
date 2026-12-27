@@ -12,7 +12,7 @@ from common import *
 CH, MP = lambda c: 0x6100 + 64 * c, lambda c: 0x6320 + 64 * c
 PARTS = [a for a in ARGS if a[0] not in "-"] or ["party", "monsters", "confused"]
 S, BK = labels()
-PRG = open(os.path.join(ROOT, "rom/ff1-ult.nes"), "rb").read()[16:]
+PRG = open(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), "rb").read()[16:]
 at = lambda name, o=0: BK[name] * 0x4000 + (S[name] & 0x3FFF) + o
 DATA = lambda n: PRG[at("lut_MagicData", 8 * n):at("lut_MagicData", 8 * n + 8)]          # accuracy, power, element, target, effect
 STAT = lambda e: PRG[at("data_EnemyStats", 20 * e):at("data_EnemyStats", 20 * e + 20)]

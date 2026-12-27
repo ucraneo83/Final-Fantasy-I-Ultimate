@@ -140,7 +140,7 @@ def played(_=0):
 
 
 if __name__ == "__main__":
-    pics = bytes(open(os.path.join(ROOT, "rom/ff1-ult.nes"), "rb").read()[16 + 3 * 0x4000:16 + 4 * 0x4000])
+    pics = bytes(open(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), "rb").read()[16 + 3 * 0x4000:16 + 4 * 0x4000])
     for s in range(1, 8):                           # colour 0 is not hidden outside of the rooms
         a = pics[s * 0x800 + 0x7A0:][:64]
         check(all(a[16 * k + r] | a[16 * k + 8 + r] == 255 for k in range(4) for r in range(8)), "set %d: no black hole in the picture" % s)

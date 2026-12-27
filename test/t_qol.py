@@ -133,7 +133,7 @@ def titles():
     look(g, "config", ("Config", 1, 10))
     S0 = g.sym
     for sav in (None, battery(g)):                      # the title screen, without and with a save
-        t = Nes(os.path.join(ROOT, "rom/ff1-ult.nes"), sav)
+        t = Nes(os.path.join(ROOT, "rom/Final Fantasy - Ultimate.nes"), sav)
         t.step(300), t.press("start"), t.step(100)
         for name, x, w, y in (("Load Game", 11, 11, 11), ("New Game", 11, 11, 16), ("Battle Speed", 8, 16, 21)):
             col = [t.nt[32 * (y + k) + x] for k in range(-1, 4)]

@@ -1,14 +1,17 @@
 FINAL FANTASY I ULTIMATE (NES)            build 18, 2026-12-26
-ff1-ult.nes   CRC32 88F7B79F   MMC3, 512 KB, battery save
+Final Fantasy - Ultimate.nes   CRC32 88F7B79F   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
   Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
   Checked in Mesen. Not yet checked on a real console.
+  NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
+  your saves, rename ff1-ult.sav to
+  Final Fantasy - Ultimate.sav in your emulator's folder for saves.
   Saves of builds 5 to 17 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
-  ff1-ult.sav and choose Load Game. It is converted (level, stats, spells and worn
+  Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
 

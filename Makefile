@@ -5,7 +5,7 @@ O := build/u
 ASM := $(sort $(wildcard src/*.asm))
 OBJ := $(ASM:src/%.asm=$(O)/%.o)
 
-all: rom/ff1-ult.nes
+all: rom/Final\ Fantasy\ -\ Ultimate.nes
 
 src/bin/.done: tools/rip.py $(ROM)
 	python3 -I tools/rip.py "$(ROM)" src/bin && touch $@
@@ -21,11 +21,11 @@ $(O)/%.o: src/%.asm $(wildcard src/*.inc) src/bin/.done src/gba/.done
 $(O)/ff1-ult.bin: $(OBJ) src/ult.cfg
 	ld65 -C src/ult.cfg -m $(O)/ff1-ult.map --dbgfile $(O)/ff1-ult.dbg -Ln $(O)/ff1-ult.lbl -o $@ $(OBJ)
 
-rom/ff1-ult.nes: $(O)/ff1-ult.bin tools/mkrom.py
+rom/Final\ Fantasy\ -\ Ultimate.nes: $(O)/ff1-ult.bin tools/mkrom.py
 	@mkdir -p rom
-	python3 -I tools/mkrom.py $< "$(ROM)" $@ rom/ff1-ult.bps
+	python3 -I tools/mkrom.py $< "$(ROM)" "$@" "rom/Final Fantasy - Ultimate.bps"
 
 clean:
-	rm -rf build rom/ff1-ult.*
+	rm -rf build rom/Final\ Fantasy\ -\ Ultimate.*
 
 .PHONY: all clean

@@ -5,7 +5,7 @@ s=$1; out=$2; shift 2
 mkdir -p "$out"; rm -f "$out"/*.png "$out"/log.txt
 # own emulator home per run, so runs do not share saves
 h=$out/home; mkdir -p "$h/Saves" "$h/Firmware"
-rom=$out/t.nes; cp "${ROMF:-$R/rom/ff1-ult.nes}" "$rom"
+rom=$out/t.nes; cp "${ROMF:-$R/rom/Final Fantasy - Ultimate.nes}" "$rom"
 [ -n "$KEEP" ] || rm -f "$h"/Saves/*
 [ $# -gt 0 ] && python3 -I "$R/test/mksave.py" "$h/Saves/t.sav" "$@"
 [ -n "$SAV" ] && cp "$SAV" "$h/Saves/t.sav"
