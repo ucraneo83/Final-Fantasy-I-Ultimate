@@ -215,7 +215,7 @@ def alone(g, water=False):
     W, H = size(g)
     there = [d for d, (a, b) in DIRS.items() if ok(((x + a) % W, (y + b) % H))][0]
     back = {"up": "down", "down": "up", "left": "right", "right": "left"}[there]
-    for step in range(700):
+    for step in range(4000):                      # (at sea 10 in 1024: 700 steps without a battle do happen)
         g.w(S["battlecounter"], 15)                 # (as after a long walk)
         g.press(back if step & 1 else there, hold=8), g.wait(12)
         if g.r(S["btlformation"]) != 0xEE:
