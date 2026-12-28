@@ -3,6 +3,7 @@ parts: m<number of the GBA's map> (the floors where something happens: Gilgamesh
 dwarfs, the fairies, the robot, the beavers, the children, the village with the train, the fair...), p<number> (everybody there
 is spoken to), l0-1, l0-2, w0-1 ... w0-4, l1-1... (whole visits, ten floors each: on foot, with every chest), figures (what moves by itself)"""
 import random
+from collections import Counter
 from soul import *
 
 L_, W_ = 2, 3
@@ -631,6 +632,30 @@ def travel_down(g):
     return False
 
 
+def outside():
+    """around a map that is smaller than its room it looks as at its edge, and one cannot walk there"""
+    import soc
+    base = {}
+    for f in FLOORS:
+        if not isinstance(f["set"], int) or f["n"] not in INDEX:
+            continue
+        m = soc.Map(GBA, f["n"])
+        T_ = f["tiles"]
+        if (m.w, m.h) == (len(T_[0]), len(T_)):
+            continue
+        w = L_ if 134 < f["n"] < 170 else W_
+        if w not in base:
+            base[w] = visit(w, seed=77)
+        g = go_to(base[w].clone(), f["n"])
+        look = lambda k: [g.r(g.sym[n] + k) for n in ("tsa_ul", "tsa_ur", "tsa_dl", "tsa_dr", "tsa_attr")]
+        edge = [(x, y) for y in range(m.h) for x in range(m.w) if x in (0, m.w - 1) or y in (0, m.h - 1)]
+        most = Counter(m.t[y][x] for x, y in edge).most_common(1)[0][0]
+        want = {tuple(look(T_[y][x])) for x, y in edge if m.t[y][x] == most}
+        out = {T_[y][x] for y in range(len(T_)) for x in range(len(T_[0])) if x >= m.w or y >= m.h}
+        check(len(out) == 1 and tuple(look(*out)) in want, "map %d: around it as at its edge: %s, %s" % (f["n"], [look(k) for k in out], sorted(want)[:3]))
+        check(all(g.r(g.sym["tileset_prop"] + 2 * k) & 1 for k in out), "and no way there")
+
+
 def main():
     for part in PARTS or ["m%d" % n for n in SOLVE]:
         if part[0] == "m":
@@ -644,6 +669,8 @@ def main():
             visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))
         elif part == "sleep":
             sleep()
+        elif part == "outside":
+            outside()
         elif part == "houses":
             houses()
         elif part == "fair":

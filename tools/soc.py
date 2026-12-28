@@ -659,6 +659,12 @@ def art(g, prg, group):
         grids.append([[(m.t[y][x], "step" if (x, y) in steps else way if walkable(m, x, y) else "wall") for x in range(m.w)] for y in range(m.h)])
         count.update(k for r in grids[-1] for k in r)
         look.update(t for r in m.t for t in r)
+    # around a small map: what there is most of at its edge, as a wall (one sees more of a map here than on the GBA)
+    around = {}
+    for f, m, _ in group:
+        edge = Counter(t for y, r in enumerate(m.t) for x, t in enumerate(r) if x in (0, m.w - 1) or y in (0, m.h - 1))
+        around[m.n] = edge.most_common(1)[0][0], "wall"
+        count[around[m.n]] += 1000
     pals, side, cells = soc_art.reduce({t: A.square(t) for t in look}, look, limit=A_TILES)
     # at most 112 different squares: the rarest become the one that looks most like them (and is the same to walk on)
     free = [k for k in range(128) if not STAIRS <= k <= STEP]
@@ -697,9 +703,7 @@ def art(g, prg, group):
     assert len(chr_) <= 128, len(chr_)
     blob = bytes([len(kinds) + 2, len(chr_)]) + b"".join(map(bytes, pals)) + squares + b"".join(chr_[1:])
     for (f, m, _), grid in zip(group, grids):
-        walls = [k for k in kinds if k[1] == "wall"]
-        edge = Counter(same[q] for y, r in enumerate(grid) for x, q in enumerate(r) if x in (0, m.w - 1) or y in (0, m.h - 1))
-        void = num[max((k for k in edge if k[1] == "wall"), key=lambda k: edge[k], default=walls[0])]
+        void = num[same[around[m.n]]]
         w, h = room(m.w, m.h)
         f["tiles"] = [[num[same[q]] for q in r] + [void] * (w - m.w) for r in grid] + [[void] * w for _ in range(h - m.h)]
         f["num"], f["same"], f["room"], f["floor"], f["art"] = num, same, 0xFF, 0, blob
