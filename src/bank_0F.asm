@@ -12,7 +12,7 @@
 
 .export FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
-.export WindowColor, CyclePalettes, DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
+.export lut_DTE1, lut_DTE2, WindowColor, CyclePalettes, DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
 .export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L

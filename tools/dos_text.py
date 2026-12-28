@@ -32,6 +32,7 @@ G_BRIDGE = (0x1D9228, 0x1D9274)
 G_INTRO = (0x1D8E60, 0x1D8E6C, 0x1D8E78, 0x1D8E84, 0x1D8E90, 0x1D8E9C, 0x1D8EA8, 0x1D8EB4)
 G_MONSTER = 0x1DDD38      # u32 pointers
 G_CLASS = 0x1DA938
+G_CLASSTEXT = 0x1E1690   # u32 pointers: what the six classes are good at (the screen of a new game)
 
 COLS, ROWS = 25, 8        # text area of the dialogue box; the last column is
 WIDTH = 24                # kept for the "more" arrow
@@ -642,6 +643,11 @@ def menus(rom, put):
                         + [G_ITEM + 12 * k for k in range(43)] + [G_WEAPON + 12 * k for k in range(64)]
                         + [G_ARMOR + 12 * k for k in range(70)] + [None]], 20, 4)
     st.add("btltext", [BATTLE[i] for i in range(1, 84)], 22, 1)
+    lines = [[l.replace("\u2212", "-").ljust(22) for l in rom.z(rom.ptr(G_CLASSTEXT + 4 * k)).split("\n")] for k in range(6)]
+    assert all(len(l) == 2 and max(map(len, l)) == 22 for l in lines), lines
+    q = [bytes(x & 255 for x in st.codes("\n".join(l))) + b"\0" for l in lines]     # (no pair codes: a bank with room)
+    put("classtext.inc", ("lut_ClassText: .word %s\n" % ", ".join("ClassText%d" % k for k in range(6))
+                          + "".join("ClassText%d: .byte %s\n" % (k, ",".join("$%02X" % c for c in x)) for k, x in enumerate(q))).encode())
     last = story(rom, st)
     intro(rom, st)
     plain = {k: l for k, l in st.sets.items()}

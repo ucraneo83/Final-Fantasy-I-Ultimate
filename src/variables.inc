@@ -1037,6 +1037,15 @@ u_clear         = $6FFF     ; CLEAR_MARK = a file with Game Clear data was chose
 CLEAR_MARK      = $5A
 tune_on         = $6FFC     ; 1 = the music is one of ult_tunes.asm
 big_pairs       = $6D00     ; 96 * 2: what the tokens $A0-$FF of the packed floors stand for (this page is free on a map)
+mn_text         = $6C00     ; the world map: 40: the letters of the title: rows of 8, 8, 12 and 12
+mn_name         = $6C30     ; 26
+mn_raw          = $6C50     ; 26: the name as it is stored
+mn_cur          = $6C70     ; the place: 0 = here, 1 = the ship, 2 = the airship, 3... = lut_MapPlaces
+mn_dir          = $6C71
+mn_x            = $6C72
+mn_y            = $6C73
+mn_t            = $6C74
+mn_map          = $6C75     ; its map
 big_copy        = $6C00     ; 129: a half of a block, packed (this page is free on a map)
 SOC_MONSTERS    = 67
 soc_p           = tmp+8     ; pointer

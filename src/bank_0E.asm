@@ -18,7 +18,7 @@
 .import FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
-.import WindowColor
+.import WindowColor, U_ClassText
 
 .import FarJsr, SpellName, LoadSpellPrice
 .import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoName, U_Forget
@@ -2975,6 +2975,7 @@ PtyGen_DrawScreen:              ; Ultimate: A = the text at the top
 PtyGen_Choose:
     LDA #$3B
     JSR PtyGen_DrawScreen           ; Draw the Party generation screen
+    JSR ClassText
     
   @MainLoop:
       JSR PtyGen_Frame              ; Do a frame and update joypad input
@@ -3012,6 +3013,8 @@ PtyGen_Choose:
       STA menustall
       LDX char_index                ; then update the on-screen class and name
       JSR PtyGen_DrawOneText
+  @Told:
+      JSR ClassText
       JMP @MainLoop
 
   @Directions:
@@ -3030,11 +3033,17 @@ PtyGen_Choose:
         STA char_index
     : TXA
       AND #$0C                      ; up or down: the other row
-      BEQ @MainLoop
+      BEQ @Told
         LDA char_index
         EOR #$20
         STA char_index
-      JMP @MainLoop
+      JMP @Told
+
+ClassText:                          ; what the class of this one is good at (the screen is on)
+    LDA #1
+    STA menustall
+    FARJSR U_ClassText
+    RTS
   
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -4517,6 +4526,9 @@ ShopAmount:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EnterShop_Caravan:
+    LDA game_flags+$3D        ; (the world map knows it from now on)
+    ORA #GMFLG_SEEN
+    STA game_flags+$3D
 EnterShop_Item:                     ; (Ultimate: the same as the other shops)
     JMP EnterShop_Equip
 

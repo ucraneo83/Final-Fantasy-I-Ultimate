@@ -416,6 +416,35 @@ def main():
                     pic[0][e], pic[1][e], pic[2][e] = kind, pal, pal
     put("pictures.bin", b"".join(pic))
 
+    # the places of the world map in the order of Dawn of Souls' list (0x81DC4C8...): map (its flag "seen"), x, y
+    ow, prop = [], prg[0:0x100]
+    for y in range(256):
+        p, row = 0x4000 + struct.unpack_from("<H", prg, 0x4000 + 2 * y)[0] - 0x8000, []
+        while prg[p] != 0xFF:
+            t, n = prg[p] & 0x7F, 1
+            if prg[p] & 0x80:
+                p += 1
+                n = prg[p] or 256
+            row += [t] * n
+            p += 1
+        ow.append(row)
+    where = {}
+    for y in range(256):
+        for x in range(len(ow[y])):
+            k = prop[2 * ow[y][x] + 1]
+            if k & 0x80:
+                where.setdefault(prg[0x2C40 + (k & 0x3F)], (x, y))
+    where[16] = where[17]                       # (the Dragon Caves: the one in the middle)
+    where[0x3D] = next((x, y) for y in range(256) for x in range(len(ow[y])) if prop[2 * ow[y][x]] & 0xC0 == 0x80)       # the caravan
+    first, caves = 0x80, [(134, 141), (95, 60), (98, 162), (204, 179)]
+    order = [9, 2, 6, 5, 0x3D, 4, 8, 0, 10, 1, 3, 7, 13, 12, 60, 14, 21, 15, 11, 18, 16, 19, 22, 20, 23]
+    rows = [(m, *where[m]) for m in order]
+    import soc
+    for d, c in zip(soc.DUNGEONS, caves):
+        rows.append((first, *c))
+        first += len(d["maps"])
+    put("mapplaces.inc", ("lut_MapPlaces:      ; map, x, y\n" + "".join("  .BYTE $%02X, %d, %d\n" % r for r in rows) + "MAP_PLACES = %d\n" % len(rows)).encode())
+
     # Soul of Chaos: the floors, what is in their chests, and their monsters
     chunks = soc.build(gba, prg, put, out)
     put("soc_items.bin", soc.things(gba, gear))

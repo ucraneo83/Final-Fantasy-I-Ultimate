@@ -127,6 +127,7 @@ MAPTILE_LOCKEDDOOR = $3B
 GMFLG_OBJVISIBLE   = %00000001    ; must be low bit (often shifted out)
 GMFLG_EVENT        = %00000010    ; must be bit 1 (shifted out)
 GMFLG_TCOPEN       = %00000100
+GMFLG_SEEN      = %00001000       ; Ultimate: by map number: the party was there (the names of the world map)
 
 
 ;;;;;;;;;;;;;;;;;;

@@ -11,7 +11,7 @@
 .include "gba/soc_dun.inc"
 
 .import GameStart_L, CyclePalettes, LoadMenuCHRPal
-.export U_NewRecords, U_NewFile, U_GameClear, U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
+.export U_PlaceName, U_NewRecords, U_NewFile, U_GameClear, U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
 
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_6Digit
@@ -1023,6 +1023,21 @@ DrawFile:
     ADC #5
     TAY
     JMP DrawStr
+
+;;  U_PlaceName: name A of lut_Places to mn_raw (letters and pair codes, 0 at the end)
+U_PlaceName:
+    ASL A
+    TAX
+    LDA lut_Places, X
+    STA tmp
+    LDA lut_Places+1, X
+    STA tmp+1
+    LDY #<-1
+  : INY
+    LDA (tmp), Y
+    STA mn_raw, Y
+    BNE :-
+    RTS
 
 TxFile:  .byte "File 1"
 TxEmpty: .byte "Empty", 0

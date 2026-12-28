@@ -50,7 +50,7 @@ def new_game():
         check([g.r16(b + 0xC), g.r16(MP(c) + 2)] == [r[0] | r[1] << 8, r[2] | r[3] << 8] and [g.r(b + 0x10 + k) for k in range(5)] == list(r[4:9]) and
               [g.r(b + 0x18), g.r(b + 0x1C)] == [r[12] | 0x80, r[13] | 0x80] and g.r16(b + 0x16) == 14, f"new game: character {c} (class {g.r(b)}) starts as in Dawn of Souls")
     check(not any(g.r(BAG + i) for i in range(0x16, 0xC7)), "new game: the bag is empty")
-    check(bytes(g.r(0x60F0 + i) for i in range(4)) == b"FF1\3", "new game: format mark")
+    check(bytes(g.r(0x60F0 + i) for i in range(4)) == b"FF1\4", "new game: format mark")
     g.press("start"), g.step(80), g.press("b"), g.step(60)
     check(alive(g), "new game: menu opens and closes")
 
@@ -144,7 +144,7 @@ def saves():
     h = Game(sav=battery(g))
     b = bytes(h.wram[:0x400])
     diff = [i for i in range(0x400) if a[i] != b[i] and i not in (0xF7, 0xF8, 0xF9, 0xFA, 0xFD, 0xFE, 0xFF)]   # (the time played, the old checksum)
-    check(b[0xF0:0xF4] == b"FF1\3" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
+    check(b[0xF0:0xF4] == b"FF1\4" and not diff, f"saved at the inn and continued: the same data (different: {diff[:8]})")
 
 def house():
     g = world(classes="0,3,4,5", level=20, items="house:2", spells="all")

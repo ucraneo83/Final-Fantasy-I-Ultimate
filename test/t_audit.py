@@ -188,7 +188,7 @@ def pages():
     tap(g, "start", 70, "up", "up", "a", 70, "down", "down", "down", "a", 90)
     g.w(S["bs_cur"], 191)
     tap(g, "right", 60)
-    check(g.r(S["bs_cur"]) == 193, "bestiary: Right from monster 192 goes to the last one (%d)" % (g.r(S["bs_cur"]) + 1))
+    check(g.r(S["bs_cur"]) == 194, "bestiary: Right from monster 193 goes to the last one (%d)" % (g.r(S["bs_cur"]) + 1))
     tap(g, "right", 60)
     check(g.r(S["bs_cur"]) == 0 and g.badvram[0] == 0, "and from there to the first")
 

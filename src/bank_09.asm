@@ -1,14 +1,16 @@
 .include "Constants.inc"
 .include "variables.inc"
+.include "macros.inc"
 
 
 .export EnterMinimap
 
 .import CallMinimapDecompress, UpdateJoy_L, CallMusicPlay_L, DrawPalette_L, WaitForVBlank_L
 
-.import FarJsr
+.import FarJsr, U_MapName, U_MapMark
 
 .segment "BANK_09"
+Bank09_Start:
 
  .INCBIN "bin/bank_09_data.bin", 0, $800
  .INCBIN "gba/font.bin"                      ; the letters, with a few more signs
@@ -51,9 +53,63 @@ chr_MinimapTitle:
 
 
 
-;; B980  ????  can't be unused... can it?   Sure isn't used by minimap
+;; $B980: 24 pictures of Japanese letters were here, which nothing used
 
- .INCBIN "bin/minimap_b980.bin"
+;;  MapTitle (Ultimate): the 40 pictures of the title become letters: their numbers are at mn_text (rows of 8, 8, 12, 12).
+;;  Four in each frame, while the picture is on the screen
+MapTitle:
+    LDX #0
+  @Frame:
+    JSR WaitForVBlank_L
+    LDA #4
+    STA tmp+4
+  @Tile:
+    LDA lut_MinimapTitleCHRDest_hi, X
+    STA $2006
+    LDA lut_MinimapTitleCHRDest_lo, X
+    STA $2006
+    LDA #$08                ; the letter: $8000 + 16 * number
+    STA tmp+3
+    LDA mn_text, X
+    ASL A
+    ROL tmp+3
+    ASL A
+    ROL tmp+3
+    ASL A
+    ROL tmp+3
+    ASL A
+    ROL tmp+3
+    STA tmp+2
+    LDY #8                  ; colour 2 for its dots, nothing around them
+    LDA #0
+  : STA $2007
+    DEY
+    BNE :-
+  : LDA (tmp+2), Y
+    STA $2007
+    INY
+    CPY #8
+    BNE :-
+    INX
+    DEC tmp+4
+    BNE @Tile
+    LDA soft2000
+    STA $2000
+    LDA #0
+    STA $2005
+    LDA #$E8
+    STA $2005
+    TXA
+    PHA
+    JSR CallMusicPlay_L
+    PLA
+    TAX
+    CPX #40
+    BNE @Frame
+    RTS
+
+.include "ult_map.inc"
+    .RES $3B00 - (* - Bank09_Start), 0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -337,7 +393,10 @@ EnterMinimap:
 
   @ExitLoop:
     JSR MinimapFrame      ; do a frame... animating sprite palettes and whatnot
-
+    JSR MapKeys           ; Ultimate: the pad goes from place to place
+    BEQ :+
+      JSR MapTitle        ;  whose name replaces the title
+  :
     LDA joy_a
     ORA joy_b
     BEQ @ExitLoop         ; and simply loop until the user presses A or B
@@ -897,9 +956,8 @@ Minimap_FillNTPal:
     RTS                   ; then exit!
 
 
-;;  unused space
-  .BYTE 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0
-  .BYTE 0,0,0,0, 0
+;;  unused space (8 bytes less: MapKeys)
+  .BYTE 0,0,0,0, 0,0,0,0, 0,0,0,0, 0
 
 
 
@@ -942,6 +1000,7 @@ Minimap_YouAreHere:
       STA oam, X
       INX
       BNE @Loop       ; $100 iterations (all of OAM)
+    STX mn_cur        ; Ultimate: no place is chosen yet
 
     LDA #$08
     STA soft2000      ; clear NT scroll (seems inapporpriate to do it here, but I guess it doesn't hurt)
@@ -974,7 +1033,7 @@ Minimap_YouAreHere:
 
   ; unused
   .BYTE 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0
-  .BYTE 0,0,0,0, 0,0,0,0, 0
+  .BYTE 0,0,0,0, 0,0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;

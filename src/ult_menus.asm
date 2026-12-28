@@ -6,7 +6,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc, U_ClassText
 
 .import FarJsr, ItemName, SpellName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
@@ -973,6 +973,23 @@ U_DrawItemPage:
     AND #$0F
     BNE @Entry
     RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_ClassText: the party of a new game: what the class of character char_index is good at, as in Dawn of Souls
+
+U_ClassText:
+    LDX char_index
+    LDA ptygen_class, X
+    ASL A
+    TAX
+    LDA lut_ClassText, X
+    STA text_ptr
+    LDA lut_ClassText+1, X
+    STA text_ptr+1
+    LDX #5
+    LDY #14
+    JMP DrawAt
+.include "gba/classtext.inc"            ; (tools/dos_text.py)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_ShopAmount: how many of sh_item (at sh_price) to buy, or to sell for half the

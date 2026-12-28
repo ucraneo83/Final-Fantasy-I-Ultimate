@@ -375,7 +375,7 @@ def save3():
         for c in range(4):
             w = [g.r(CH(c) + k) & 0x7F for k in (0x18, 0x1C, 0x1D, 0x1E, 0x1F)]
             want = [worn[c][0]] + [M[0x43 + v] - 0x80 if v else 0 for v in worn[c][1:]]
-            check(w == want and g.r24(0x601C) == 777 and bytes(g.r(0x60F0 + k) for k in range(4)) == b"FF1\3", "build 3 save: worn %s, not %s" % (w, want))
+            check(w == want and g.r24(0x601C) == 777 and bytes(g.r(0x60F0 + k) for k in range(4)) == b"FF1\4", "build 3 save: worn %s, not %s" % (w, want))
 
 
 for f in (menu, ui, battle, reserve, drops, equip, shops, save3):

@@ -97,6 +97,13 @@ U_GilText: .byte " gil", 0
 ;;  a tile of its own, so its four pictures in tsa_* are changed ($7A-$7D, tools/rip.py)
 
 U_OpenChests:
+    LDX cur_map                 ; the world map knows this place from now on (U_MapKeys)
+    CPX #17                     ; (Bahamut's cave is one of the Dragon Caves)
+    BNE :+
+      DEX
+  : LDA game_flags, X
+    ORA #GMFLG_SEEN
+    STA game_flags, X
     BIT cur_map                 ; (the floors of Soul of Chaos have a square for it)
     BPL :+
       RTS
