@@ -164,12 +164,14 @@ def barrel():
 
     def ride(g):
         """(places of the picture, darkest colours, frames, song)"""
-        ys, song, dark, n = [], 0, [], 0
-        while (g.r(S["u_ride"]) == 0 or 0x4E not in playing(g)) and n < 200:
+        ys, dark, n, song = [], [], 0, S["music_track"]
+        while g.r(song) == 0 and n < 300:                       # (it asks for its song...)
             g.wait(1)
             n += 1
+        g.wait(6)
+        check(playing(g) == {0x4C}, "with the song of the Sunken Shrine: %s" % ["%02X" % k for k in playing(g)])
         n = 0
-        while not (g.r(S["mapflags"]) & 1 and g.r(S["u_ride"]) == 0) and n < 1500:
+        while g.r(song) == 0 and n < 1500:                      # (... until the map does)
             g.wait(1)
             n += 1
             ys.append(g.r(S["rd_y"])), dark.append(g.pal[1])

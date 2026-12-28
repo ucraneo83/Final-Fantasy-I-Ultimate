@@ -600,11 +600,11 @@ def bosses(n):
         check(meet(g, i, stop=True) is True, "a way to %s" % NAMES["M%02X" % m])
         for _ in range(4000):
             g.wait(1)
-            if g.bank in (0x0B, 0x0C) and g.r(S["btl_enemyIDs"]) == m - 128:
+            if g.bank in (0x0B, 0x0C) and g.r(S["btl_enemyIDs"]) == m - 128 and playing(g) == {0x50}:
                 break
             if g.r(S["dlg_state"]) or _ % 40 == 39:
                 g.press("a")
-        check(g.r(S["btl_enemyIDs"]) == m - 128 and g.r(S["btl_followupmusic"]) == 0x50, "%s is fought, with the music of battles" % NAMES["M%02X" % m])
+        check(g.r(S["btl_enemyIDs"]) == m - 128 and playing(g) == {0x50}, "%s is fought, with the music of battles" % NAMES["M%02X" % m])
         p = g.r16(0x6BD3)
         check(bytes(g.r(p + q) for q in range(4, 20)) == RD("soc_stats.bin")[20 * (m - 128) + 4:20 * (m - 128) + 20], "with his numbers")
         g.wait(300)

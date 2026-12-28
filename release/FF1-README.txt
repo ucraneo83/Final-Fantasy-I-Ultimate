@@ -1,5 +1,5 @@
 FINAL FANTASY I ULTIMATE (NES)            build 27, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 @CRC@   MMC3, 512 KB, battery save
+Final Fantasy - Ultimate.nes   CRC32 5436BA98   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -168,7 +168,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  27 2026-12-27  @CRC@  the original NES music everywhere (the added songs are out)
+  27 2026-12-27  5436BA98  the original NES music everywhere (the added songs are out)
   26 2026-12-27  C2CA94D0  the added songs: wrong octaves, slides, leading tunes
   25 2026-12-27  E1823B09  inn, lute and Game Over: the original's own music
   24 2026-12-27  BFDB944B  the added songs: right keys and octaves

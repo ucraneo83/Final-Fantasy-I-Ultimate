@@ -7,6 +7,8 @@ from soul import *
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import soc
 
+GBA_ = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
+
 names = scores()
 check(len(names) == 24 and all(rows[0] for rows in names.values()), "24 songs in the ROM of the original")
 
@@ -26,18 +28,20 @@ for i, what in ((1, "weapons"), (11, "armor"), (21, "white magic"), (31, "black 
 
 # ---- the maps: what the original has there
 P = open(VANILLA, "rb").read()[16:]
+world = Game(level=20, classes="0,3,4,5", gold=5000)
+world.wait(200)
 SONG = (0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E)
 for e in range(32):
     m = P[0x2C40 + e]
-    h = g.clone()
+    h = world.clone()
     h.warp(e), h.wait(260)
-    if h.r(h.sym["mapflags"]) & 1:
+    if h.r(h.sym["mapflags"]) & 1 and h.r(h.sym["cur_map"]) == m:      # (two entrances without a map lead to extra dungeons)
         want = SONG[P[0x2CC0 + m]]
         check(want in playing(h), "map %d: %s, not %02X" % (m, ["%02X" % k for k in playing(h)], want) if want not in playing(h) else "map %d: %02X" % (m, want))
 
 # ---- the floors of the extra dungeons
 for k, f in enumerate(FLOORS):
-    want = soc.TRACK_OF.get(f["n"], soc.TRACK[open(GBA, "rb").read()[soc.G_WARPS + 8 * f["n"] + 4]]) if k % 6 == 0 or f["n"] in (126, 174, 176) else None
+    want = soc.TRACK_OF.get(f["n"], soc.TRACK[GBA_[soc.G_WARPS + 8 * f["n"] + 4]]) if k % 6 == 0 or f["n"] in (126, 174, 176) else None
     if want is None:
         continue
     h = visit(3 if f["n"] >= 170 or f["n"] <= 134 else 2)
