@@ -1,6 +1,6 @@
 
 .include "ult_puzzle_vars.inc"
-.import ItemName, AddGPToParty, StepRoll, U_PuzzleFrame
+.import U_GameClear, ItemName, AddGPToParty, StepRoll, U_PuzzleFrame
 .export U_PuzzleSlide, U_PuzzleShuffle, U_PuzzleRecord, U_PuzzleGive, U_PuzzleSolved, U_PuzzleCursor, U_PuzzleBeep, U_PuzzleCount
 .export EnterEndingScene, MusicPlay_L, EnterBridgeScene_L, __Nasir_CRC_High_Byte
 
@@ -1644,10 +1644,8 @@ EnterEndingScene:
 
     JSR DrawFancyTheEndGraphic  ; Do the fancy "The End" drawing effect
 
-  @FinalLoop:              ; then the game is over!
-    JSR WaitForVBlank_L    ; simply wait endlessly... FOREVER  **THERE IS NO ESCAPE**
-    JSR MusicPlay_L        ;   but keep the music playing by calling MusicPlay every frame
-    JMP @FinalLoop
+    JMP TheEnd_Wait        ; then the game is over: until a button is pressed (at the end of this bank)
+    .RES 6, $EA            ; (what follows must not move)
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2413,6 +2411,18 @@ PlayTimeAndMusic:
     JMP MusicPlay
 
 .include "ult_puzzle3.inc"
+
+TheEnd_Wait:
+    LDA #0
+    STA joy_a
+    STA joy_start
+  : JSR WaitForVBlank_L    ; keep the music playing by calling MusicPlay every frame
+    JSR MusicPlay_L
+    JSR UpdateJoy_L
+    LDA joy_a
+    ORA joy_start
+    BEQ :-
+    FARJSR U_GameClear     ; (it ends with the title)
 
 lut_SpellPrices:
   .INCBIN "gba/spellprices.bin"

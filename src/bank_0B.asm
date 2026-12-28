@@ -490,6 +490,7 @@ BattleOver_ProcessResult:
     BNE :+                  ; if we just killed Chaos....
       LDA #$FF                  ; set btl_result to $FF to create a dramatic pause after fadeout
       STA btl_result
+      FARJSR U_Drops            ; (into the bestiary: Game Clear data keeps it)
       JSR ChaosDeath            ; do the fancy dissolve effect
       JMP ExitBattle            ; then exit battle
                                 ;  (note that no GP/EXP is awarded for battle $7B)
@@ -3198,6 +3199,62 @@ GetEnemyStatPtr:
 ;;  Epilogue/Bridge scene CHR and NT  [$A800 :: 0x2E810]
 ;;
 ;;
+
+;;  ChaosPicture (Ultimate, for the bestiary): 14 x 12 tiles at column 2, row 2, and their colours.  Screen off
+.export ChaosPicture
+ChaosPicture:
+    LDA $2002
+    LDY #0
+    STY tmp                     ; row
+  @Row:
+    LDA tmp
+    CLC
+    ADC #2
+    TAX
+    LSR A
+    LSR A
+    LSR A
+    ORA #$20
+    STA $2006
+    TXA
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ORA #2
+    STA $2006
+    LDX #14
+  : LDA data_ChaosTSA, Y
+    STA $2007
+    INY
+    DEX
+    BNE :-
+    INC tmp
+    LDA tmp
+    CMP #12
+    BNE @Row
+    LDX #$C0                    ; (Y = 168: the palettes, 4 x 4)
+  @Palettes:
+    LDA #$23
+    STA $2006
+    STX $2006
+  : LDA data_ChaosTSA, Y
+    CPX #$C0
+    BNE :+
+      ORA #$0F                  ; (the frame of the box)
+  : STA $2007
+    INY
+    TYA
+    AND #3
+    BNE :--
+    TXA
+    CLC
+    ADC #8
+    TAX
+    CPX #$E0
+    BNE @Palettes
+    RTS
 
 .align $100                 ; (only the high byte of these addresses is used)
 data_EpilogueCHR:

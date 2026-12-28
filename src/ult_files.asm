@@ -10,7 +10,8 @@
 .include "text.inc"
 .include "gba/soc_dun.inc"
 
-.export U_NewRecords, U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
+.import GameStart_L, CyclePalettes, LoadMenuCHRPal
+.export U_NewRecords, U_NewFile, U_GameClear, U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
 
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_6Digit
@@ -373,6 +374,7 @@ Read:
 
 U_Migrate:
     LDX #0
+    STX u_clear
     JSR Valid
     BCS @Exit
     LDA $67FE-$300              ; (sram_assert_55, sram_assert_AA)
@@ -433,6 +435,66 @@ U_NewRecords:
   @Records:
     .faraddr 1800, 3600, 7200   ; frames: 0:30, 1:00, 2:00
 
+;;  U_NewFile: a new game has no file yet.  With Game Clear data it keeps the bestiary (0x4E794), else that is empty
+U_NewFile:
+    LDY #0
+    STY cur_file
+    LDX #soc_airy-bestiary      ; (soc_seed... are behind it)
+  : TYA
+    STA bestiary, X
+    DEX
+    BMI @Done
+    CPX #24
+    BNE :-
+    LDA u_clear
+    CMP #CLEAR_MARK
+    BNE :-
+  @Done:
+    STY u_clear
+    RTS
+
+;;  U_GameClear: after THE END, as in Dawn of Souls: the game is saved as "Game Clear" data, if one wants
+U_GameClear:
+    LDA #$04
+    FARJSR CyclePalettes        ; the picture goes
+    LDA #$08
+    STA soft2000
+    STA NTsoft2000
+    FARJSR LoadMenuCHRPal
+    LDA cfg_flags
+    ORA #$80
+    STA cfg_flags
+    LDA #0
+    STA sm_mark
+  @Ask:
+    LDA #2
+    JSR U_FileScreen
+    BCS @No
+    LDX cur_file
+    DEX
+    JSR Write
+    LDA #$56                    ; (the jingle of a save)
+    STA music_track
+    JSR U_FileSaved
+  : JSR Frame
+    LDA joy_a
+    ORA joy_b
+    ORA joy_start
+    BEQ :-
+  @Title:
+    JMP GameStart_L
+  @No:
+    LDX #<TxNoClear
+    LDY #>TxNoClear
+    JSR Head
+  : JSR Frame
+    LDA joy_a
+    BNE @Title
+    LDA joy_b
+    BEQ :-
+    JSR NoButtons
+    JMP @Ask
+
 ;;  U_AnyFile: C set if there is a file to load
 U_AnyFile:
     LDX #2
@@ -467,8 +529,8 @@ U_SaveCurrent:
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;  U_FileScreen: choose a file, to load it (A = 0) or to save (A = 1: cur_file is set, the
-;;  caller saves).  C set = B was pressed
+;;  U_FileScreen: choose a file, to load it (A = 0) or to save (A = 1, or 2 for Game Clear data: cur_file
+;;  is set, the caller saves).  C set = B was pressed, or Game Clear data was loaded (u_clear)
 
 U_FileScreen:
     STA fs_mode
@@ -490,20 +552,28 @@ U_FileScreen:
     INX
     CPX #3
     BNE :-
+    JSR ModeHead
     LDA fs_mode
+    CMP #2
     BNE :+
-      LDX #<TxLoad
-      LDY #>TxLoad
-      JMP :++
-  : LDX #<TxSave
-    LDY #>TxSave
-  : JSR Head
-    FARJSR TurnMenuScreenOn_ClearOAM
+      LDX #<TxInfo              ; what it is good for
+      LDY #>TxInfo
+      JSR Head
+  : FARJSR TurnMenuScreenOn_ClearOAM
     LDA #1
     STA menustall
     LDA #$0F
     STA joy_prevdir
     JSR NoButtons
+    LDA fs_mode
+    CMP #2
+    BNE @Loop
+    : JSR Frame
+      LDA joy_a
+      ORA joy_start
+      BEQ :-
+      JSR NoButtons
+      JSR ModeHead
   @Loop:
     JSR Frame
     LDA joy_b
@@ -554,18 +624,33 @@ U_FileScreen:
       LDX fs_file
       JSR Read
       CLC
-      RTS
+      BIT cfg_flags
+      BPL :+
+        LDA #CLEAR_MARK
+        STA u_clear
+        SEC
+    : RTS
 
   @Save:
     FARJSR PlaySFX_MenuSel
     LDX fs_file
     LDA fs_ok, X
     BEQ @Go                     ; empty
+    TAY
+    LDA fs_mode                 ; (Game Clear data takes the place of a game: that is asked for each file)
+    CMP #2
+    BEQ @Sure
     INX
     CPX cur_file
     BEQ @Go                     ; the file in use
+  @Sure:
       LDX #<TxOver
-      LDY #>TxOver
+      LDA #>TxOver
+      CPY #2
+      BNE :+
+        LDX #<TxOverClear
+        LDA #>TxOverClear
+    : TAY
       JSR Head
     : JSR Frame
       LDA joy_a
@@ -573,9 +658,7 @@ U_FileScreen:
       LDA joy_b
       BEQ :-
         JSR NoButtons
-        LDX #<TxSave
-        LDY #>TxSave
-        JSR Head
+        JSR ModeHead
         JMP @Loop
     @Yes:
       JSR NoButtons
@@ -619,6 +702,16 @@ Frame:                          ; a frame with the cursor at file fs_file
     JSR DrawCursor
     FARJSR MenuFrame
     RTS
+
+ModeHead:                       ; the question that belongs to fs_mode
+    LDX fs_mode
+    LDY @Hi, X
+    LDA @Lo, X
+    TAX
+    BNE Head                    ; (always: no text is at xx00)
+  @Lo: .byte <TxLoad, <TxSave, <TxClear
+  @Hi: .byte >TxLoad, >TxSave, >TxClear
+.assert <TxLoad <> 0 && <TxSave <> 0 && <TxClear <> 0, error, "ModeHead"
 
 Head:                           ; the text XY in the upper box
     STX fs_x
@@ -718,7 +811,15 @@ DrawFile:
     DEY
     DEX
     BPL :-
-    LDY #$F9                    ; minutes, hours
+    LDY #cfg_flags-unsram       ; Game Clear data?
+    LDA (file), Y
+    AND #$80
+    STA fs_info+26
+    BEQ :+
+      LDX fs_x
+      LDA #2
+      STA fs_ok, X
+  : LDY #$F9                    ; minutes, hours
     LDA (file), Y
     STA fs_info+23
     INY
@@ -841,7 +942,13 @@ DrawFile:
     STA text_ptr
     LDA lut_Places+1, X
     STA text_ptr+1
-    LDX #3
+    LDA fs_info+26
+    BEQ :+
+      LDA #<TxIsClear
+      STA text_ptr
+      LDA #>TxIsClear
+      STA text_ptr+1
+  : LDX #3
     LDY fs_y
     INY
     INY
@@ -923,6 +1030,11 @@ TxLoad:  .byte "Load which file?", 5, "A: load   B: back", 0
 TxSave:  .byte "Save to which file?", 5, "A: save   B: back", 0
 TxOver:  .byte "Something is in this file.", 5, "A: replace it   B: no", 0
 TxDone:  .byte "Game saved.", 0
+TxInfo:  .byte "Game Clear data starts a", 5, "new game, bestiary intact.", 0
+TxClear: .byte "Save Game Clear data?", 5, "A: save   B: no", 0
+TxOverClear: .byte "This is Game Clear data.", 5, "A: replace it   B: no", 0
+TxNoClear: .byte "Not saved. Return to title?", 5, "A: yes   B: no", 0
+TxIsClear: .byte "Game Clear", 0
 
 lut_Places:
   .include "gba/places.inc"             ; (tools/dos_text.py)

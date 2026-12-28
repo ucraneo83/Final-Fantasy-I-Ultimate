@@ -10,12 +10,13 @@
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error, MonsterName, ItemName, LoadMonsterCHR
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_5Digit
 .import U_SocBeast, U_SocBossCHR, U_SocBossShow
-.import LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
+.import ChaosPicture, LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
 
 BANK_THIS = $14
-BEASTS    = 194                 ; all but Chaos (127): the game ends with him
+BEASTS    = 195
+CHAOS     = 127
 
-bs_cur      = $0344             ; 0-193: the entry
+bs_cur      = $0344             ; 0-194: the entry
 bs_pic      = $034D             ; picture: page + $10 second + $20 large, or $40 a Fiend, or $80 a boss of Soul of Chaos
 bs_x        = $0345
 bs_y        = $0346
@@ -112,10 +113,7 @@ Known:
 
 ;;  X = the monster of entry X
 Id:
-    CPX #127
-    BCC :+
-      INX
-  : RTS
+    RTS                         ; (all of them, in this order; builds before 29 left out Chaos)
 
 lut_Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
 
@@ -332,7 +330,13 @@ Look:
       LDA lut_Pic+$80, X
       LDY lut_Pic+$100, X
       FARJSR BeastInfo
-      JMP :+
+      LDA bs_cur
+      CMP #CHAOS
+      BNE :+
+        LDA bs_pic              ; (his picture is as large as those of the new bosses)
+        ORA #$80
+        STA bs_pic
+        BNE :+
   @New:
       TXA
       AND #$7F
@@ -366,8 +370,14 @@ Look:
   @Boss:                        ; 14 x 12 tiles: a larger box, and the name in two lines
       BOXAT 1, 1, 16, 14
       BOXAT 17, 1, 14, 14
-      FARJSR U_SocBossCHR
+      LDA bs_cur
+      CMP #CHAOS
+      BNE :+
+        FARJSR ChaosPicture
+        JMP :++
+    : FARJSR U_SocBossCHR
       FARJSR U_SocBossShow
+    :
       LDX #14                   ; (no blanks at the end: this box is smaller)
     : LDA u_name, X
       CMP #$FF
@@ -713,7 +723,7 @@ SetPPU:                         ; column X, row Y
 lut_Pic: .incbin "gba/pictures.bin"     ; 3 planes of 128: page and kind of picture, two palettes
 
 TxTitle:    .byte "Bestiary", 5, "Defeated", 0
-TxOf:       .byte " of 194", 0
+TxOf:       .byte " of 195", 0
 TxHelp:     .byte "A: look   B: back", 5, "Left and right: 16 lines", 0
 TxTop:      .byte "HP", 1, "EXP", 1, "Gil", 0
 TxLow:      .byte "Attack        Accuracy", 5, "Defense       Evasion", 5, "Hits          Magic d.", 1

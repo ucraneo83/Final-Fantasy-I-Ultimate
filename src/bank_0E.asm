@@ -3719,6 +3719,12 @@ EnterIntroStory:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 EnterTitleScreen:
+    LDA u_clear                   ; Game Clear data was chosen: at once to the new game
+    CMP #CLEAR_MARK
+    BNE :+
+      SEC
+      RTS
+  :
     JSR TitleScreen_Copyright     ; Do prepwork, and draw the copyright text
 
    ;; The rest of the title screen consists of 3 boxes, each containing a single

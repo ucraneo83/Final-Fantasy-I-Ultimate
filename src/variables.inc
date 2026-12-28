@@ -904,7 +904,7 @@ dlg_line        = $0352     ; 25 tiles
 dlg_item        = $036C     ; 18: item name for the chest text, 0 = end
 
   ; kept in the save
-cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the battle cursor remembers
+cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the battle cursor remembers, bit 7 = Game Clear data
 cfg_speed       = unsram + $F5      ; battle speed + 1, 0 = never set
 play_time       = unsram + $F7      ; frames, seconds, minutes, hours
 pz_best         = unsram + $E7      ; 9: the 15 Puzzle: the three best times, in frames
@@ -1024,6 +1024,8 @@ soc_plist       = $6FF9     ; 2: where the floor's people are
 soc_who         = $6FFB
 u_ride          = $6FFD     ; the barrel in Onrac: $80 = the question is on the screen, 1 = the party gets in
 u_lastmap       = $6FFE     ; the map that was loaded before
+u_clear         = $6FFF     ; CLEAR_MARK = a file with Game Clear data was chosen: a new game that keeps the bestiary
+CLEAR_MARK      = $5A
 tune_on         = $6FFC     ; 1 = the music is one of ult_tunes.asm
 big_pairs       = $6D00     ; 96 * 2: what the tokens $A0-$FF of the packed floors stand for (this page is free on a map)
 big_copy        = $6C00     ; 129: a half of a block, packed (this page is free on a map)

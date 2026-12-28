@@ -12,7 +12,7 @@
 
 .export FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
-.export DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
+.export CyclePalettes, DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
 .export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
@@ -27,7 +27,7 @@
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
-.import U_NewGame, U_Migrate, U_FileScreen, U_Puzzle
+.import U_NewGame, U_Migrate, U_FileScreen, U_Puzzle, U_NewFile
 .import U_StepOW, U_StepSM, U_Film
 .import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
@@ -146,12 +146,8 @@ GameStart:
     JSR SwapPRG_L
     JSR NewGamePartyGeneration      ; create a new party
     FARJSR U_NewGame                ;   and set their starting stats
-    LDX #soc_airy-bestiary          ; (the bestiary, and soc_seed... behind it)
-    LDA #0
-    STA cur_file
-  : STA bestiary, X
-    DEX
-    BPL :-
+    FARJSR U_NewFile                ; no file yet, and an empty bestiary
+    .RES 7, $EA                     ; (nothing behind this may move)
 
     ; New Game and Continue meet here -- actually start up the game
   @Begin:
