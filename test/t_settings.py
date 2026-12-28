@@ -1,4 +1,5 @@
 """Config: the colour of the windows and the memory of the cursors, as in Dawn of Souls.   python3 test/t_settings.py [-v]"""
+import unicodedata
 from common import *
 
 SHOTS = os.environ.get("SHOTS")
@@ -100,6 +101,28 @@ for v in (26, 255):                                 # (never written)
     h.w(S["cfg_color"], v)
     press(h, "start", 90)
     check(pal(h, 14) == 1, "%d there: blue" % v)
+
+# ---- the party of a new game: what each class is good at, in the words of the user's Dawn of Souls ROM
+GBA = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
+want = []
+for k in range(6):
+    p = int.from_bytes(GBA[0x1E1690 + 4 * k:0x1E1694 + 4 * k], "little") & 0xFFFFFF
+    want.append(unicodedata.normalize("NFKC", GBA[p:GBA.find(b"\0", p)].decode("cp932")).replace("\u2212", "-").split("\n"))
+h = Game(sav=False)
+h.step(300), press(h, "start", 100, "a", 150)
+told = lambda: [text(h, 14, 5, 27).rstrip(), text(h, 15, 5, 27).rstrip()]
+got = []
+for k in range(6):
+    got.append(told())
+    press(h, "b", 20)
+check(got == want and told() == want[0], "each class: %s" % [a for a in got if a not in want])
+shot(h, "party")
+other = []
+for k in ("right", "down", "left", "up"):
+    press(h, k, 10)
+    other.append(told())
+check(other == [want[k] for k in (1, 3, 2, 0)], "and for each of the four")
+check(h.badvram[0] == 0, "no writes to the screen at a wrong time")
 
 # ---- the cursors
 MAIN = lambda g: g.r(S["cursor"])

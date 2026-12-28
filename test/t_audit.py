@@ -58,7 +58,7 @@ IB = lambda g, name, c=0: g.r(S["btl_chstats"] + 0x12 * c + S["btlch_" + name])
 def dice():
     R = S["btl_rngstate"]
     for what, keys in (("Items", ("a", 60)), ("Magic", ("down", "a", 10, "right", "a", 70)), ("Equip", ("down", "down", "a", 10, "a", 100, "a", 60)),
-                       ("Status", ("down", "down", "down", "a", 10, "a", 70)), ("Config and bestiary", ("up", "up", "a", 70, "down", "down", "down", "a", 90, "a", 80))):
+                       ("Status", ("down", "down", "down", "a", 10, "a", 70)), ("Config and bestiary", ("up", "up", "a", 70, "down", "down", "down", "down", "a", 90, "a", 80))):
         g = Game(level=20, classes="0,3,4,5", spells="all", items="heal:5", weapons="0:1*,0:2", armor="0:1*")
         for k in range(16):
             g.w(S["bestiary"] + k, 0xFF)
@@ -185,7 +185,7 @@ def pages():
     g = Game(level=10)
     for k in range(25):
         g.w(S["bestiary"] + k, 0xFF)
-    tap(g, "start", 70, "up", "up", "a", 70, "down", "down", "down", "a", 90)
+    tap(g, "start", 70, "up", "up", "a", 70, "down", "down", "down", "down", "a", 90)
     g.w(S["bs_cur"], 191)
     tap(g, "right", 60)
     check(g.r(S["bs_cur"]) == 194, "bestiary: Right from monster 193 goes to the last one (%d)" % (g.r(S["bs_cur"]) + 1))

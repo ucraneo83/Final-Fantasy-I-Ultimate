@@ -311,6 +311,18 @@ for k in ("start", 90, "up", "a", 90, "a", 80, "a", 60, "b", 150):
     h.step(k) if isinstance(k, int) else (h.press(k), h.step(12))
 q = Game(sav=battery(h))
 check((best(q), count(q)) == want, "saved, switched off, loaded: %s %s" % (best(q), count(q)))
+# ---- a game of builds 4 to 28 (format 3) has none of it: the battle's monsters were noted where the times are now
+h = Game(classes="0,3,4,5", level=20, gold=1000)
+h.w(S["save_mark"] + 3, 3)
+for k in range(9):
+    h.w(S["pz_best"] + k, 0x20 + k)
+for k in ("start", 90, "up", "a", 90, "a", 80, "a", 60, "b", 150):
+    h.step(k) if isinstance(k, int) else (h.press(k), h.step(12))
+q2 = Game(sav=battery(h))
+check(best(q2) == [1800, 3600, 7200] and count(q2) == (0, 0) and q2.r(S["cfg_color"]) == 0 and q2.r(S["save_mark"] + 3) == 4 and q2.r24(0x601C) == 1000,
+      "a game of build 28 gets the first records: %s" % best(q2))
+q2 = Game(sav=battery(q2))
+check(best(q2) == [1800, 3600, 7200], "and loaded once more")
 for x in (g, h, q):
     check(x.badvram[0] == 0, "no writes to the screen at a wrong time: %s" % (x.badvram,))
 done()

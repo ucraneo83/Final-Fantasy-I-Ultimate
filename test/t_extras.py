@@ -294,21 +294,20 @@ def beasts():
     check(got == ids and ids, "bestiary: the defeated ones: %s" % got)
     # every page and every monster can be drawn
     beast = open(os.path.join(ROOT, "src/gba/soc_beast.bin"), "rb").read()
-    shown = [m for m in range(128) if m != 127] + [128 + k for k in range(len(beast) // 4) if beast[4 * k] != 0xFF]    # (the others cannot be met yet)
-    for m in shown + [127]:
+    shown = list(range(128)) + [128 + k for k in range(len(beast) // 4) if beast[4 * k] != 0xFF]    # (the others cannot be met yet)
+    for m in shown:
         g.w(SY["bestiary"] + m // 8, g.r(SY["bestiary"] + m // 8) | 1 << m % 8)
     tap(g, "start", 60, "down", "down", "down", "down", "down", "a", 60, "up", "a", 90, "a", 60)
     seen, frame = set(), []
-    for _ in range(194):
+    for _ in range(195):
         m = g.r(SY["bs_cur"])
-        m += m > 126
         if m not in shown:
             g.press("right"), g.wait(24)
             continue
         seen.add(m)
         s = screen(g)
         name = NAMES["M%02X" % m]
-        words = [name] if m < 127 else name.split(" ")          # (long ones in two lines)
+        words = [name] if m < 128 else name.split(" ")          # (long ones in two lines)
         right = [s[y][30] for y in range(2, 14)] + [s[y][30] for y in range(16, 28)]
         if len(set(right)) != 1 or not all(any(bytes(D.tiles(w)) in bytes(l) for l in s[3:8]) for w in words):
             frame.append(name)
@@ -396,9 +395,9 @@ def stale():
           "the last piece sold: the box is gone and nobody shows a mark (%d tiles left, %d marks)" % (len([b for b in area if b not in (0, 0xFF)]), marks))
     # Config: back from the bestiary the cursor is on Bestiary
     g = Game(level=10)
-    tap(g, "start", 60, "up", "up", "a", 70, "down", "down", "down", "a", 90, "b", 90)
+    tap(g, "start", 60, "up", "up", "a", 70, "down", "down", "down", "down", "a", 90, "b", 90)
     f = g.r(S["cfg_flags"])
-    check(g.r(S["u_cur"]) == 3, "config: the cursor is on Bestiary again")
+    check(g.r(S["cf_cur"]) == 4, "config: the cursor is on Bestiary again")
     tap(g, "a", 90, "b", 90)
     check(g.r(S["cfg_flags"]) == f and g.badvram[0] == 0, "config: A there opens the bestiary and changes nothing")
 
