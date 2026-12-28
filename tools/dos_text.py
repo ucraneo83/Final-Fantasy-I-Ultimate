@@ -374,6 +374,7 @@ def names(rom, put):
     for l, size in ((pm[:128], 256), (pa, 256), (pi, 512), (ps, 128), (pm[128:], 134)):
         bank += struct.pack("<%dH" % len(l), *l).ljust(size, b"\xff")
     put("names.bin", bank)
+    put("names_end.inc", b"NAMES_END = $%04X\n" % len(data))
     put("names_plain.txt", "\n".join(["I%02X %s" % x for x in enumerate(item)] + ["S%02X %s" % x for x in enumerate(spell)] + ["A%02X %s" % x for x in enumerate(attack)]
                                      + ["M%02X %s" % x for x in enumerate(monster)]).encode())
     print("names: %d bytes" % len(data))

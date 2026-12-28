@@ -1,5 +1,8 @@
 
-.export EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
+.include "ult_puzzle_vars.inc"
+.import ItemName, AddGPToParty, StepRoll, U_PuzzleFrame
+.export U_PuzzleSlide, U_PuzzleShuffle, U_PuzzleRecord, U_PuzzleGive, U_PuzzleSolved, U_PuzzleCursor, U_PuzzleBeep, U_PuzzleCount
+.export EnterEndingScene, MusicPlay_L, EnterBridgeScene_L, __Nasir_CRC_High_Byte
 
 .import DrawComplexString_L, DrawBox_L, UpdateJoy_L, DrawPalette_L
 .import WaitForVBlank_L, lut_RNG
@@ -55,89 +58,52 @@ lut_ScoreData:
 
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MiniGame -- Shuffle Puzzle  [$9DA0 :: 0x35DB0]
-;;
-;;    This takes the puzzle and randomly shuffles the pieces a bunch of
-;;  times so that the puzzle is a bit different every time you do the minigame.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+.export MiniGame_LoadCHR
+;;  the pieces of the puzzle to the pictures of the sprites (the screen is off).  They have 1 bit per dot: the piece
+;;  without a number is the high bitplane of all of them.
+MiniGame_LoadCHR:
+    LDX #$0F
+  : LDA lut_BridgeBGPal, X      ; the evening
+    STA cur_pal, X
+    DEX
+    BPL :-
+    LDA #>lut_MinigameCHR
+    STA tmp+1
+    STA tmp+3
+    LDA $2002
+    LDA #$10
+    STA $2006
+    LDA #$00
+    STA $2006
+    STA tmp
+  @Tile:
+      LDY #0
+    : LDA (tmp), Y
+      STA $2007
+      INY
+      CPY #8
+      BCC :-
+      LDA tmp
+      AND #$1F
+      STA tmp+2
+      LDY #0
+    : LDA (tmp+2), Y
+      STA $2007
+      INY
+      CPY #8
+      BCC :-
+      LDA tmp
+      CLC
+      ADC #8
+      STA tmp
+      BNE @Tile
+      INC tmp+1
+      LDA tmp+1
+      CMP #>(lut_MinigameCHR + $200)
+      BCC @Tile
+    RTS
 
-MiniGame_ShufflePuzzle:
-    LDX #$7F+1               ; X is our main loop counter, and will count
-                             ;  the number of random moves we are to perform ($7F random moves)
-
-  @MainLoop:
-    DEX                 ; decrement main loop counter
-    BNE :+              ; and once it's zero...
-      RTS               ; ... exit
-
-:   INC framecounter    ; otherwise, increment the frame counter
-    LDY framecounter    ; and use it as a seed to get a random number from the RNG lut
-    LDA lut_RNG, Y
-
-    AND #$03               ; mask out the low bits so we have a random number between 0-3.
-    TAY                    ;  this is the direction from which we're going to slide a piece into the empty slot
-    LDA @lut_Direction, Y  ; use that direction to get the offset needed for the direction
-    STA tmp                ; store that offset in tmp
-
-      ; now we need to find the empty slot...
-    LDY #$10
-  @FindEmptyLoop:
-      DEY
-      LDA puzzle, Y        ; simply step through all 16 entries in the puzzle until we find the empty slot (0)
-      BNE @FindEmptyLoop   ; and keep looping until we find it
-
-    STY tmp+1            ; store empty slot index in tmp+1
-
-    TYA                 ; put empty slot index in A, and add to it the
-    CLC                 ;  directional offset (in tmp).  A is now the index
-    ADC tmp             ;  of the tile we want to move into the empty slot
-
-    BMI @MainLoop       ; ensure that index is valid (between 0-F).  If < 0
-    CMP #$10            ;  or if >= $10, we're trying to move a tile that doesn't
-    BCS @MainLoop       ;  exist (we crossed the top or bottom of the puzzle).  So don't do
-                        ;  anything, and just exit
-
-    LDY tmp             ; put the movement offset in Y to hold it for future checks
-    STA tmp             ; put the index of the tile we want to move in tmp
-                        ;  tmp and tmp+1 are now the indeces in the puzzle we want to swap to complete the movement
-
-    CPY #1              ; check the movement offset to see if we were sliding left (from right)
-    BNE @CheckRight     ; if not... skip ahead
-
-      AND #$03          ; otherwise, we're trying to move left.  Check the low 2 bits of the index of the tile
-      BEQ @MainLoop     ;  we're moving to see what column we're in.  If the column=0, we can't move it left!  So jump back to loop
-      BNE @LegalMove    ;  otherwise (column nonzero), moving left is legal  (always branches)
-
-  @CheckRight:
-    CPY #<-1             ; see if we're trying to slide right (from the left)
-    BNE @LegalMove      ;  if not, move is legal, so jump ahead to do it
-
-      AND #$03          ; otherwise check the column
-      CMP #$03          ;  if the column=3 (right-side) we can't move any more right
-      BEQ @MainLoop     ;  ... so continue loop
-
-  @LegalMove:           ; if we get here, the move is legal!  Perform it!
-    LDY tmp
-    LDA puzzle, Y       ; copy the tile from the slot we're moving...
-    LDY tmp+1
-    STA puzzle, Y       ;  ... to the empty slot
-
-    LDY tmp
-    LDA #0
-    STA puzzle, Y       ; then make the slot we moved empty
-
-    JMP @MainLoop       ; and continue looping
-
-  @lut_Direction:
-    .BYTE 1, <-1, 4, <-4
-
-
-
- ; unused
-  .BYTE 3,3,3,3,3,3,3
+    .RES $1E00 - (* - lut_ScoreData), $FF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -698,106 +664,8 @@ lut_TheEndPixelMasks        = lut_TheEndPixelPosition_X   + $50 ; $A771
   .BYTE $1F, $3F, $7F, $7F, $7C, $78, $78
 
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MiniGame - Slide Vertically  [$A780 :: 0x36790]
-;;
-;;     Slides the puzzle pieces vertically in the puzzle -- updating the puzzle and
-;;  animating the onscreen sprites so they appear to gradually slide into their new position.
-;;  Only works for vertical movement -- for horizontal movement, MiniGame_HorzSlide is called
-;;  instead.
-;;
-;;  IN:  tmp   = position of cursor
-;;       tmp+1 = position of empty slot
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MiniGame_VertSlide:
-    LDA tmp           ; compare cursor to empty slot's position
-    CMP tmp+1         ;  if cursor < empty slot
-    BCC @Down         ;  ... then we will be sliding downward
-                      ;  otherwise we're slide upward
-
-  @Up:
-    SBC tmp+1         ; subtract the empty slot's position from cursor position
-    LSR A             ;  and right shift by 2 (gets the row difference)
-    LSR A
-    STA tmp+2         ; tmp+2 is now the number of rows we need to move upward (1-3)
-
-    ; slide the puzzle pieces into their new slots
-
-    LDX tmp+1         ; put the empty slot in X
-  @Up_SlideLoop:
-      LDA puzzle+4, X   ; get the piece from 1 row below, and move it into the empty slot
-      STA puzzle, X     ; puzzle+4+X is now the new empty slot
-      INX               ; increment X by 4 (1 row)
-      INX
-      INX
-      INX
-      CPX tmp           ; and repeat until we get to the cursor's slot
-      BCC @Up_SlideLoop
-    LDA #0
-    STA puzzle, X       ; then replace the cursor's slot with 0 (make it the empty slot)
-
-    LDA #3
-    STA mg_slidedir     ; set the slide direction to 3 (sliding upwards)
-
-    LDA tmp                  ; A = cursor
-    LDX tmp+2                ; X = number of tiles that require sliding
-  @Up_SpriteLoop:
-      STA mg_slidespr-1, X   ; fill the slide sprite buffer with the slots which we need
-      SEC                    ;  to slide.  -1 here because X is actually +1 than it should be for indexing
-      SBC #4                 ; subtract 4 to record the next row upward
-      DEX                    ; and loop until all rows have been recorded
-      BNE @Up_SpriteLoop
-
-    JMP MiniGame_AnimateSlide   ; then do the animation, and exit
-
-
-  @Down:                ; sliding down is the same as sliding up
-    LDA tmp+1           ; get empty slot position
-    SEC
-    SBC tmp             ; subtract cursor position
-    LSR A               ; and divide by 4
-    LSR A               ;  this results in the number of rows we need to move downward (1-3)
-    STA tmp+2           ; store this in tmp+2
-
-    LDX tmp+1           ; put empty slot in X
-  @Down_SlideLoop:
-      LDA puzzle-4, X     ; get the puzzle piece from 1 row above this row
-      STA puzzle, X       ;  and copy it to this row
-      DEX                 ; then decrement X by 4 (move 1 row up)
-      DEX                 ;   this moves all the tiles in this column down 1 row
-      DEX
-      DEX
-      CPX tmp             ; repeat until we get to the cursor's slot
-      BNE @Down_SlideLoop
-    LDA #0
-    STA puzzle, X         ; then replace the cursor's slot with 0 (make it the empty slot)
-
-    LDA #2
-    STA mg_slidedir       ; set slide direction to 2 (downwards)
-
-    LDA tmp               ; A = cursor
-    LDX tmp+2             ; X = number of tiles that require sliding
-  @Down_SpriteLoop:
-      STA mg_slidespr-1, X   ; fill slide sprite buffer with slots that need to be moved
-      CLC                    ;   so that MiniGame_AnimateSlide will move them
-      ADC #4                 ; add 4 to move to the next row down
-      DEX
-      BNE @Down_SpriteLoop   ; and loop until all rows have been recorded
-
-    JMP MiniGame_AnimateSlide   ; then animate them and exit
-
-; Unused space (almost looks like it might be attributes)
-
-  .BYTE $00, $00, $00, $1E
-  .BYTE $1E, $3E, $FE, $FE
-  .BYTE $FC, $F8, $00, $00
-  .BYTE $00, $00, $00, $00
-  .BYTE $00, $00, $00, $00
-  .BYTE $00, $00, $00, $00
-  .BYTE $00, $00, $00
+.include "ult_puzzle4.inc"
+    .RES $2800 - (* - lut_ScoreData), $FF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -834,362 +702,9 @@ lut_StoryText:
   .BYTE $A9, $70, $8D, $00
   .BYTE $40, $8D
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Enter MiniGame  [$AE10 :: 0x36E20]
-;;
-;;  OUT:   C = set if minigame was completed successfully (puzzle solved)
-;;             clear if not
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+.include "ult_puzzle2.inc"
 
-EnterMiniGame:
-    LDA #0
-    STA menustall         ; disable stalling
-    STA $2001             ; turn off PPU
-    STA $4015             ; and APU
-
-    LDA #$08              ; clear NT scroll
-    STA soft2000
-
-    LDA #BANK_THIS        ; set cur bank for music playback
-    STA cur_bank
-
-    LDA #$05              ; draw a smaller box ($08,$05   $0A,$0A)
-    STA box_y             ;  inside the main box which is normally used for text
-    LDA #$08              ;  this smaller box will hold the puzzle
-    STA box_x
-    LDA #$0A
-    STA box_wd
-    STA box_ht
-    JSR DrawBox_L
-
-    ;; here we start loading CHR for the minigame.  There are 16 sliding puzzle pieces in CHR
-    ;;  one is blank (no number), and the others are numbered 1-15.  Each sliding puzzle piece
-    ;;  is 2x2 tiles, and is stored 1bpp (not the normal 2bpp).  This means there are 16*2*2*8
-    ;;  ($200) bytes of CHR for the puzzle pieces.  Because it's 1bpp, we can't use the normal
-    ;;  CHR loader.  This routine has to load it manually.
-    ;;
-    ;; To expand these graphics to 2bpp, the first sliding puzzle graphic (the one that isn't
-    ;;  numbered) is used as the HIGH bitplane for every graphic.  And the numbered graphics
-    ;;  are used as the low bitplane for every graphic.
-    ;;
-    ;; (tmp) will be the pointer for the low bitplane.  It will progressively draw all the
-    ;;    tiles
-    ;; (tmp+2) will be the pointer for the high bitplane.  It will only draw the first four tiles
-    ;;    (the 2x2 tiles that make up the unnumbered graphic).
-
-    LDA #>lut_MinigameCHR
-    STA tmp+1               ; load up high byte of source pointers
-    STA tmp+3
-
-    LDA $2002            ; reset PPU toggle
-
-    LDA #$10             ; set PPU addr to $1000 (start of sprite pattern tables)
-    STA $2006
-    LDA #$00
-    STA $2006
-
-    STA tmp              ; set the low byte of the low bitplane pointer
-
-  @CHRLoadLoop:
-     LDY #0              ; Y will be our inner loop counter and index.  Zero it
-     @LoBitplaneLoop:
-       LDA (tmp), Y
-       STA $2007              ; draw low bitplane data
-       INY
-       CPY #8                 ; loop until 8 bytes drawn (entire low bitplane)
-       BCC @LoBitplaneLoop
-
-     LDA tmp                ; get low byte of lo bitplane pointer
-     AND #$1F               ; mask low bits
-     STA tmp+2              ; and write as low byte of high bitplane pointer
-                            ;  This keeps the high bitplane looking at the first 2x2 graphic, but
-                            ;   moves it between the UL, UR, DL, and DR tiles
-
-     LDY #0                   ; do allt he same stuff, but draw the high bitplane
-     @HiBitplaneLoop:
-       LDA (tmp+2), Y
-       STA $2007
-       INY
-       CPY #8
-       BCC @HiBitplaneLoop    ; loop until 8 bytes drawn
-
-     LDA tmp                ; add 8 to low byte of lo bitplane pointer
-     CLC
-     ADC #8
-     STA tmp
-     BNE @CHRLoadLoop       ; if it didn't wrap... keep looping
-
-     INC tmp+1              ; otherwise if it did wrap... inc the high byte of the pointer
-
-     LDA tmp+1                        ; then check the pointer to see if we've drawn all the tiles yet
-     CMP #>(lut_MinigameCHR + $200)   ;  we need to draw $400 bytes ($200 bytes of low-bitplane data)
-     BCC @CHRLoadLoop                 ; Loop until we've drawn that much
-
-   ;
-   ;  now we load up the starting positions for all the puzzle pieces
-   ;
-
-    LDX #$0F
-  @LoadPuzzleLoop:
-      LDA lut_PuzzleStart, X   ; simply copy the positions from this LUT
-      STA puzzle, X            ;  into our puzzle
-      DEX
-      BPL @LoadPuzzleLoop      ; and loop until all $10 bytes copied
-
-    JSR MiniGame_ShufflePuzzle ; shuffle the puzzle pieces around to randomize it
-
-
-
-    LDA #$42
-    STA music_track            ; start music track number $42 (bridge scene music)
-
-   ;
-   ; load the desired palette
-   ;
-
-    LDX #$0F
-  @LoadPalLoop:
-    LDA lut_BridgeBGPal, X ; copy $10 colors (full BG palette)
-    STA cur_pal, X         ;  from the Bridge scene palette LUT
-    DEX                    ; seems wasteful to do this here -- there's a routine
-    BPL @LoadPalLoop       ;   you can JSR to that does this (Bridge_LoadPalette)
-
-    LDA #$30               ; and a few sprite palettes as well
-    STA cur_pal+$13        ; the white for the backs of the puzzle pieces
-    LDA #$15               ;  and the red for the numbers on the puzzle pieces
-    STA cur_pal+$12
-
-   ; 
-   ; puzzle is now generated.  Here we do some final prepwork and turn the PPU
-   ;   on... and begin the main loop
-   ;
-
-    JSR ClearOAM_BankD       ; clear OAM
-    JSR WaitForVBlank_L      ; then once in VBlank...
-    LDA #>oam
-    STA $4014                ; do sprite DMA
-    JSR DrawPalette_L        ; and load up the palette
-
-    LDA soft2000             ; the load up soft2000 (resets NT scroll)
-    STA $2000
-    LDA #$1E
-    STA $2001                ; turn on the PPU
-    LDA #0                   ; and set the scroll to zero
-    STA $2005
-    STA $2005
-
-    STA joy_a                ; lastly, zero out joypad data so we start with a clean slate
-    STA joy_b
-    STA joy_prevdir
-    STA joy
-    STA cursor               ; and start the cursor (selected slot) at zero.
-
-    LDA puzzle               ; but check slot zero to make sure it's not the empty slot
-    BNE MiniGameLoop
-      INC cursor             ; if it is... start the cursor on slot 1 instead
-                      ; no JMP or RTS -- code flows into MiniGameLoop
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Mini Game Loop  [$AECF :: 0x36EDF]
-;;
-;;     The main loop driving the mini game!  Probably doesn't need to be
-;;  seperated from EnterMiniGame -- but oh well.
-;;
-;;  OUT:  C = set if puzzle solved
-;;            clear if puzzle not solved
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MiniGameLoop:
-    INC framecounter              ; increment the frame counter to keep animations working
-    JSR WaitForVBlank_L           ; wait for vblank
-    LDA #>oam
-    STA $4014                     ; do sprite DMA
-    JSR MusicPlay_L               ; keep music playing
-    JSR DrawAllPuzzlePieces       ; draw all the puzzle pieces
-    JSR MiniGame_ProcessInput     ; and refresh and process input!
-
-    LDA joy_b
-    BNE @B_Pressed                ; check to see if A or B have been pressed
-    LDA joy_a
-    BNE @A_Pressed
-
-    JSR MiniGame_CheckVictory     ; then check to see if the puzzle has been solved
-    BCC MiniGameLoop              ; if not... keep looping until it is
-    RTS                           ; if it's solved, exit (C set here to indicate success)
-
-  @B_Pressed:
-    CLC                ; if B pressed, CLC to indicate the puzzle went unsolved
-    RTS                ; and exit
-
-  @A_Pressed:
-    LDA #0             ; Zero X (for upcoming loop)
-    TAX
-
-    STA joy_a          ; clear A button catcher
-    STA framecounter   ; clear framecounter.  This will ensure that the puzzle piece selected by the cursor
-                       ;   will be visible for the next sprite drawing.
-
-    LDA #$80
-    STA mg_slidespr    ; erase the slide sprite buffer by filling it with a negative value
-    STA mg_slidespr+1
-    STA mg_slidespr+2
-
-    LDA cursor         ; copy the current cursor to tmp
-    STA tmp            ;  seems pointless.... why not just use cursor directly?
-
-  @FindEmptyLoop:       ; search the puzzle for the empty slot
-    LDA puzzle, X
-    BEQ @ExitEmptyLoop  ; once we find it, exit the loop with slot index in X
-    INX
-    BNE @FindEmptyLoop  ; otherwise keep looping until it's found (always branches)
-
-  @ExitEmptyLoop:
-    TXA
-    STA tmp+1          ; write empty slot index to tmp+1 (why not STX?).  Now...
-                       ;  tmp   = cursor
-                       ;  tmp+1 = empty slot
-
-    LDA tmp            ; get the cursor
-    AND #$03           ; mask to get the column it's in
-    STA tmp+2          ; store the column temporarily
-    LDA tmp+1          ; then get the empty slot's column
-    AND #$03
-    CMP tmp+2          ; and compare to cursor's column
-    BEQ @Vertical      ; if they match, we need to slide the puzzle vertically
-
-    LDA tmp            ; otherwise do the same thing over again
-    AND #$0C           ;  except get the row instead of the column, this time
-    STA tmp+2
-    LDA tmp+1          ; compare it to empty slot's row
-    AND #$0C
-    CMP tmp+2
-    BEQ @Horizontal    ; if they match, slide horizontally
-
-                       ; otherwise... movement where the cursor currently is
-                       ; is illegal.  Play an ugly error sound effect
-    LDA #%00111100     ; 12.5% duty (harsh), volume=C
-    STA $4004
-    LDA #%10001100     ; sweep upwards in pitch (period=0, shift=4)
-    STA $4005
-    LDA #$70
-    STA $4006          ; F value = $070
-    LDA #$00
-    STA $4007
-
-    LDA #$14
-    STA sq2_sfx        ; mark sq2 as being sound effect for $14 frames
-
-    JMP MiniGameLoop   ; then jump back to minigame loop
-
-  @Vertical:                   ; if moving vertically...
-    JSR DrawAllPuzzlePieces    ;   redraw all the puzzle pieces so that they're all visible
-    JMP MiniGame_VertSlide     ;   (cursor's piece might be hidden, here -- this ensures it's visible).
-                               ; Then perform a vertical slide
-
-  @Horizontal:                 ; same thing if moving horizontally, but do the horizontal
-    JSR DrawAllPuzzlePieces    ;  slide instead.
-    JMP MiniGame_HorzSlide
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Mini Game -- Directional LUTs  [$AF53 :: 0x36F63]
-;;
-;;    Each of these luts is the X and Y offset to slide each sprite
-;;  every frame given the desired direction.  Directions are range 0-3 where
-;;  0=right, 1=left, 2=down, 3=up
-
-lut_MGDirection_Y:   .BYTE  0, 0, 1,<-1
-lut_MGDirection_X:   .BYTE  1,<-1, 0, 0
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Mini Game -- Check for Victory  [$AF5B :: 0x36F6B]
-;;
-;;    Checks to see if the minigame puzzle has been solved.
-;;  If it has, it animates the palette of the puzzle pieces and waits
-;;  for the user to press a button before exiting.
-;;
-;;  OUT:  C = set if puzzle has been solved
-;;            clear if not solved yet
-;;
-;;    The puzzle actually has two solutions.. one where the empty slot is at the start of the
-;;  puzzle (before the 1) and one where it's at the end of the puzzle (after the 15).  To check
-;;  for either of these solutions, the game does not look for a specific value in each slot -- rather
-;;  it looks at values relative to their previous slot.  It starts looking at slot index 1 (rather
-;;  than slot index 0) and ensures that slot1 = 1+slot0.  Then it make sure slot2 = 1+slot1, and so on.
-;;  It does NOT check the last slot, since if the last slot is the empty slot (0) it would fail -- but
-;;  if every slot up to the last slot is correct... then the last slot must also be correct as well,
-;;  so there's no reason to check it.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MiniGame_CheckVictory:
-    LDX #1              ; X is our loop counter / index
-    LDA puzzle          ; A is the required value for success
-  @CheckLoop:
-      CLC
-      ADC #1            ; increment success value by 1
-      CMP puzzle, X     ;  see if this puzzle piece is +1 the piece before it
-      BNE @Fail         ; if not, puzzle isn't solved
-      INX               ; otherwise move onto next piece
-      CPX #$0F          ; until all but last piece checked
-      BCC @CheckLoop
-
-  ; Code reaches here is puzzle has been solved.  Don't exit right away -- instead start cycling the
-  ;  palette, and wait for the user to press a button
-
-    LDA #$54
-    STA music_track       ; play music track $54  (special item fanfare)
-
-    LDA #$12
-    STA cursor            ; set the cursor so some value off the puzzle so it doesn't mess with the drawing
-
-    JSR DrawAllPuzzlePieces   ; then redraw all puzzle pieces
-
-    LDA #0
-    STA joy_a             ; clear A and B button catchers
-    STA joy_b
-
-  ; now loop -- cycling the palette and waiting for the user to press a button
-  ; you may notice that while the cursor is moved in this loop (via MiniGame_ProcessInput), the sprites
-  ; are never redrawn.  DMA occurs, but the oam buffer is never changed.
-
-  @Loop:
-    JSR WaitForVBlank_L     ; Wait for VBlank
-    LDA #>oam
-    STA $4014               ; do sprite DMA
-    JSR DrawPalette_L       ; update the palette
-    JSR MusicPlay_L         ; call the music play routine (Probably shouldn't be done until after scroll set -- but doesn't matter)
-
-    LDA #0                  ; THEN set scroll.  Note that if the music routine takes too long, this could theoretically
-    STA $2005               ; cause the screen to bork... however DrawPalette resets the scroll to zero anyway due to
-    STA $2005               ;  it doing double writes of 0 to $2006.  If DrawPalette didn't do that, however, this could
-                            ;  be a serious problem
-
-    INC framecounter        ; increment the frame counter
-
-    LDA framecounter        ; use the frame counter to cycle the palette
-    ASL A                   ;  double it
-    AND #$30                ;  and mask out these bits for the color.  This cycles between $00 (dark grey),
-    STA cur_pal+$13         ;  $10 (md grey), $20, and $30 (both white).  Changing colors once every 8 frames.
-
-    JSR MiniGame_ProcessInput  ; process input (to update joy_a and joy_b)
-
-    LDA joy_a
-    ORA joy_b
-    BEQ @Loop               ; and keep looping until either A or B pressed
-
-    SEC             ; once they have been pressed... SEC to indicate puzzle solved
-    RTS             ; and exit
-
-  @Fail:
-    CLC             ; CLC to indicate puzzle not solved
-    RTS
+    .RES $2FAB - (* - lut_ScoreData), $FF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -1215,71 +730,7 @@ ClearOAM_BankD:
 
     RTS
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Initial Puzzle Position  [$AFB8 :: 0x36FC8]
-;;
-;;    LUT contains the initial position for the puzzle pieces in the minigame.
-;;  These pieces are further scrambled after loading
-
-lut_PuzzleStart:
-  .BYTE $F, $4, $C, $8, $1, $6, $D, $9, $0, $5, $B, $3, $7, $E, $2, $A
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Mini Game -- Process Input [$AFC8 :: 0x36FD8]
-;;
-;;     Updates joy data and moves around the cursor for the minigame
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MiniGame_ProcessInput:
-    JSR UpdateJoy_L      ; update joypad info
-
-    LDA joy              ; get joy data
-    AND #$0F             ; isolate directonal buttons
-    CMP joy_prevdir      ; see if they match previously down buttons
-    BEQ @Exit            ; if they do match... no change -- just exit
-
-    STA joy_prevdir      ; otherwise, record the change
-    CMP #0               ; and see if buttons are being pressed (as opposed to released)
-    BEQ @Exit            ; if nothing being pressed -- just exit
-
-    CMP #$04             ; see if they're pressing up or down.  If they are, jump ahead to 'vertical'
-    BCS @Vertical
-
-    LDX #1            ; X = our change.  Make a change of 1 if moving right
-    CMP #$01          ; compare the buttons pressed to see if they are pressing Right
-    BEQ @Move         ; if they are... move
-
-    LDX #<-1           ; otherwise, they're moving left... so make a change of -1 instead
-    BNE @Move         ; (always branches)
-
-  @Vertical:
-    LDX #4            ; moving down = change of 4
-    CMP #$04          ; see if they pressed Down
-    BEQ @Move         ; if they did... move
-
-    LDX #<-4           ; otherwise, they're moving Up.  So change = -4
-
-  @Move:
-    TXA               ; put change in A
-    CLC
-    ADC cursor        ; and add to it our cursor
-    AND #$0F          ; then mask to keep them inside the puzzle boundaries
-    STA cursor        ; and record that as our new cursor
-
-    TAY
-    LDA puzzle, Y     ; check the slot to see if it's empty
-    BEQ @Move         ; if it is empty, move again in the same direction until we hit a non-empty slot
-
-  @Exit:
-    RTS               ; then exit
-
-; unused (that $60 might be an unused RTS -- but who cares)
-  .BYTE $60,$00
-
+    .RES $3000 - (* - lut_ScoreData), $FF
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -2898,93 +2349,6 @@ lut_StorySecondaryAttrib:
  ; unused
   .BYTE 0
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MiniGame - Slide Horizontally  [$BAA0 :: 0x37AB0]
-;;
-;;     Slides the puzzle pieces horizontally in the puzzle -- updating the puzzle and
-;;  animating the onscreen sprites so they appear to gradually slide into their new position.
-;;
-;;     This routine is pretty much identical to MiniGame_VertSlide.  See that routine for details
-;;  and more in-depth comments (repeating all the comments here would've been silly -- for the most
-;;  part the routines are the same)
-;;
-;;  IN:  tmp   = position of cursor
-;;       tmp+1 = position of empty slot
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-MiniGame_HorzSlide:
-    LDA tmp          ; if cursor < empty slot
-    CMP tmp+1
-    BCC @Left        ; then sliding left.  Otherwise... sliding right.
-
-  @Right:
-    SBC tmp+1        ; cursor - empty slot
-    STA tmp+2        ; = number of columns that need to be moved right
-
-    LDX tmp+1            ; start at empty slot
-  @Right_SlideLoop:
-      LDA puzzle+1, X    ; move each puzzle piece right 1 slot
-      STA puzzle, X
-      INX
-      CPX tmp            ; until we get to the cursor
-      BCC @Right_SlideLoop
-    LDA #0
-    STA puzzle, X        ; make the cursor the empty slot
-
-    LDA #1
-    STA mg_slidedir      ; set slide direction to 1 (right)
-
-    LDA tmp
-    LDX tmp+2
-  @Right_SpriteLoop:
-      STA mg_slidespr-1, X    ; fill the slidespr list with the slots that need to be animated
-      SEC
-      SBC #1
-      DEX
-      BNE @Right_SpriteLoop
-
-    JMP MiniGame_AnimateSlide   ; then animate them -- and exit
-
-
-  @Left:
-    LDA tmp+1      ; empty slot - cursor
-    SEC
-    SBC tmp
-    STA tmp+2      ; = number of columns that need to be moved left
-
-    LDX tmp+1
-  @Left_SlideLoop:
-      LDA puzzle-1, X     ; move all the necessary puzzle pieces left
-      STA puzzle, X
-      DEX
-      CPX tmp
-      BNE @Left_SlideLoop
-    LDA #0
-    STA puzzle, X         ; replace cursor's slot the empty slot
-
-    STA mg_slidedir       ; set direction to zero (left)
-
-    LDA tmp
-    LDX tmp+2
-  @Left_SpriteLoop:
-      STA mg_slidespr-1, X    ; fill the slidespr list with the slots that need to be animated
-      CLC
-      ADC #1
-      DEX
-      BNE @Left_SpriteLoop
-
-    JMP MiniGame_AnimateSlide  ; then animate them, and exit
-
-
-
-
- ;; unknown / unused
-
-  .BYTE $09,$03,$02,$05,$0F,$3C,$F3
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Credits Text   [$BB00 :: 0x37B10]
@@ -3003,231 +2367,6 @@ lut_CreditsText:
   .INCBIN "bin/0D_BB8E_unknown.bin", 0, $72
   .assert * = lut_ItemPrices, error, "the prices have moved"
   .INCBIN "gba/prices.bin"                  ; prices of Dawn of Souls
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw All Puzzle Pieces  [$BE00 :: 0x37E10]
-;;
-;;     Draws all puzzle pieces for the minigame to OAM.  Does
-;;  not handle the animation that occurs when a puzzle piece is being moved.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-DrawAllPuzzlePieces:
-    JSR ClearOAM_BankD     ; clear OAM
-
-    LDA #$48         ; set sprite coords to $48, $2F
-    STA spr_x        ;  this is where we start drawing the puzzle pieces
-    LDA #$2F
-    STA spr_y
-
-    LDA #0           ; A will be the overall loop counter and puzzle piece to draw.  Start at zero.
-
-  @Loop:
-    PHA                 ; push loop counter to stack to back it up
-
-    JSR DrawPuzzlePiece ; draw this puzzle piece
-
-    LDA spr_x           ; add $10 to the X coord (next puzzle piece)
-    CLC
-    ADC #$10
-    STA spr_x
-
-    CMP #($40 + $48) ; once we do 4 puzzle pieces in this row...
-    BCC @Continue
-      LDA #$48       ;  ... reset the X coord to first column
-      STA spr_x
-      LDA spr_y      ;  ... and add $10 to Y coord to move to next row
-      CLC
-      ADC #$10
-      STA spr_y
-
-  @Continue:
-    PLA              ; pull the loop counter from the stack
-    CLC
-    ADC #1           ; increment it by 1
-    CMP #$10         ; and keep looping until we do all $10 tiles
-    BCC @Loop
-
-    RTS              ; then exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  Draw Puzzle Piece  [$BE30 :: 0x37E40]
-;;
-;;    Draws the puzzle piece that is currently in the given slot
-;;
-;;  IN:  A = slot ID containing puzzle piece to draw
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-DrawPuzzlePiece:
-    STA tmp+9        ; put slot index to draw in tmp+9 (will use later)
-    TAX
-    LDA puzzle, X    ; get the puzzle piece currently at this slot
-    BNE @Draw        ;  if it's nonzero (slot isn't empty), draw it.  But don't draw an empty slot
-
-
-  @Done:
-    LDA sprindex     ; after done drawing (or if drawing was skipped due to slot being empty)
-    CLC              ;  increment the sprindex by 4 sprites (4 bytes per sprite)
-    ADC #4*4
-    STA sprindex
-    RTS              ; then exit
-
-
-  @Draw:
-    ASL A                 ; multiply puzzle piece by 4 to get the desired graphic for this piece
-    ASL A
-    STA tmp+8             ; store that tile ID in tmp+8 (will use later)
-
-    LDX sprindex          ; put sprite index in X for indexing
-
-    LDA spr_y             ; get the desired Y coord
-    STA oam_y, X          ; set the top two sprites to use it
-    STA oam_y+(1*4), X
-    CLC
-    ADC #8
-    STA oam_y+(2*4), X    ; but add 8 to it for the bottom two sprites
-    STA oam_y+(3*4), X
-
-    LDA spr_x             ; then get X coord
-    STA oam_x, X          ; left sprites get it unaltered
-    STA oam_x+(2*4), X
-    CLC
-    ADC #8
-    STA oam_x+(1*4), X    ; but 8 is added for the right side sprites
-    STA oam_x+(3*4), X
-
-    LDA tmp+8             ; get desired tile graphic (previously written to tmp+8)
-    STA oam_t, X          ; set each of the 4 sprites' graphics
-    CLC
-    ADC #1
-    STA oam_t+(1*4), X    ; but increment the tile ID by 1 each time
-    CLC
-    ADC #1
-    STA oam_t+(2*4), X
-    CLC
-    ADC #1
-    STA oam_t+(3*4), X
-
-    LDA #0                ; sprite attributes = 0  (palettes 0, no flipping, foreground priority)
-
-    LDY cursor            ; get the cursor
-    CPY tmp+9             ;  and see if it matches our selected slot (previously written to tmp+9)
-
-    BNE @DrawAttrib       ; if it does match...
-
-      LDA framecounter    ; ... use bit 1 of the framecounter to hide the sprite.  Using bit 1 toggles
-      AND #$02            ;   sprite visibility every other frame (2 frames visible, 2 frames invisible)
-      ASL A               ; shift bit 1 into bit 5 (sprite priority bit).  This gives the sprite background
-      ASL A               ; priority, hiding it behind the background when this bit is set (effectively
-      ASL A               ; making the sprite invisible)
-      ASL A
-
-  @DrawAttrib:
-    STA oam_a, X          ; copy the desired attribute byte to each sprite
-    STA oam_a+(1*4), X
-    STA oam_a+(2*4), X
-    STA oam_a+(3*4), X
-
-    JMP @Done             ; and JMP to the exit
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  MiniGame - Animate Slide [$BE9E :: 0x37EAE]
-;;
-;;    This routine performs the animation when sliding puzzle pieces around
-;;  in the minigame.  Each tile being moved is slid 1 pixel in the direction they're being
-;;  moved each frame.  It takes 16 frames for the tiles to slide into their new position.
-;;
-;;    This routine also updates the cursor so that it is set to the slot that was
-;;  previously empty
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-MiniGame_AnimateSlide:
-    LDA tmp+1              ; the old empty slot becomes the new cursor
-    STA cursor             ;  since the old cursor will become the new empty slot -- and
-                           ;  we never want the empty slot and cursor to be on the same tile
-
-    LDA #0                 ; A will be a makeshift loop counter.  We will loop 16 times, moving
-                           ;  the puzzle pieces 1 pixel each iteration.
-  @AnimateLoop:
-    PHA                    ; back up loop counter
-    JSR WaitForVBlank_L    ; wait for VBlank
-    LDA #>oam              ; do sprite DMA
-    STA $4014
-    JSR MusicPlay_L        ; and play the music
-
-    LDA mg_slidespr        ; then slide the sprites of each tile being moved 1 pixel
-    JSR @SlideTile         ;   in the desired direction
-    LDA mg_slidespr+1
-    JSR @SlideTile
-    LDA mg_slidespr+2
-    JSR @SlideTile
-
-    PLA                    ; get loop counter (previously pushed)
-    CLC
-    ADC #1                 ; increment it by 1
-    CMP #$10               ; and keep looping until we reach $10 ($10 iterations)
-    BCC @AnimateLoop
-
-    JMP MiniGameLoop       ; once finished -- return to the minigame loop
-
-  ;;
-  ;;  This local subroutine moves the tile in the given slot (in A) 1 pixel in the desired direction
-  ;;    If the desired slot ID is negative ($80), it indicates that there is no slot to be moved.  Since
-  ;;    it is possible to move 3 tiles at a time in the puzzle... 3 slots must be checked for every time,
-  ;;    but less than 3 will need to be moved when the player only moves 1 or 2 tiles on the puzzle.
-  ;;
-
-
-  @SlideTile:
-    BPL :+              ; if the selected sprite is a negative number, it indicates that
-      RTS               ;  there is no sprite we need to move here.  So just exit
-
-:   ASL A               ; otherwise, multiply the slot ID by 16 (4 bytes per sprite * 4 sprites
-    ASL A               ;  per tile)
-    ASL A
-    ASL A
-    TAX                 ;  and put in X for indexing OAM
-
-    LDY mg_slidedir            ; get the direction we're going to move in Y
-    LDA lut_MGDirection_Y, Y   ;  use that to get the Y and X offsets
-    STA tmp                    ; 'tmp' will be added to sprite's Y coord
-    LDA lut_MGDirection_X, Y
-    STA tmp+1                  ; 'tmp+1' will be added to sprite's X coord
-
-    LDY #4              ; Y is our loop counter (4 iterations -- one for each sprite making up this tile)
-  @SlideLoop:
-    LDA oam_y, X        ; add 'tmp' to sprite's Y coord
-    CLC
-    ADC tmp
-    STA oam_y, X
-
-    LDA oam_x, X        ; and tmp+1 to sprite's X coord
-    CLC
-    ADC tmp+1
-    STA oam_x, X
-
-    TXA                 ; add 4 to our sprite index (look at next sprite)
-    CLC
-    ADC #4
-    TAX
-
-    DEY                 ; decrement our loop counter
-    BNE @SlideLoop      ; and repeat until it expires (4 iterations)
-
-    RTS                 ; then exit
-
-
- ;; unused
- .BYTE 0,0,0,0,0
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -3272,6 +2411,8 @@ PlayTimeAndMusic:
             INC play_time+3
   @Play:
     JMP MusicPlay
+
+.include "ult_puzzle3.inc"
 
 lut_SpellPrices:
   .INCBIN "gba/spellprices.bin"

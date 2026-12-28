@@ -9,6 +9,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
+.import U_NewRecords
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
 .export U_NewAilment, U_RoundAil, EffInt, EffAgi
 .export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
@@ -44,7 +45,7 @@ u_start:    .incbin "gba/start.bin"
 u_mpcost:   .incbin "gba/mpcost.bin"
 u_enemyint: .incbin "gba/enemyint.bin"
 u_magic:    .incbin "gba/magic.bin", 0, $200        ; the 64 spells
-u_mark:     .byte $46,$46,$31,3                     ; "FF1", format 3
+u_mark:     .byte $46,$46,$31,4                     ; "FF1", format 4
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  Dice and arithmetic
@@ -825,6 +826,7 @@ SetMark:
     STA save_mark, X
     DEX
     BPL :-
+    FARJSR U_NewRecords
     RTS
 
 ClearBag:
@@ -872,6 +874,8 @@ U_Convert:
     CMP u_mark+2
     BNE @NES
     LDA save_mark+3
+    CMP #3                      ; (builds 4 to 28: nothing of the puzzle yet)
+    BEQ SetMark
     CMP #2
     BNE @NES
       JSR @Numbers

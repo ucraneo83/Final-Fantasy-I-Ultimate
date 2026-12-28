@@ -12,7 +12,7 @@
 
 .export FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
-.export DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
+.export DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
 .export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
@@ -27,11 +27,11 @@
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
 .import EnterMinimap
-.import U_NewGame, U_Migrate, U_FileScreen
+.import U_NewGame, U_Migrate, U_FileScreen, U_Puzzle
 .import U_StepOW, U_StepSM, U_Film
 .import PrepBattleVarsAndEnterBattle_L, lut_BattleRates, lut_BattleFormations, data_BattleMessages
 .import lut_BattlePalettes
-.import EnterEndingScene, MusicPlay_L, EnterMiniGame, EnterBridgeScene_L, __Nasir_CRC_High_Byte
+.import EnterEndingScene, MusicPlay_L, EnterBridgeScene_L, __Nasir_CRC_High_Byte
 .import PrintNumber_2Digit, PrintPrice, PrintCharStat, PrintGold
 .import TalkToObject, EnterLineupMenu, NewGamePartyGeneration
 .import EnterMainMenu, EnterShop, EnterTitleScreen, EnterIntroStory
@@ -575,6 +575,7 @@ ProcessOWInput:
 
       LDA #0         ; if A pressed...
       STA joy_a      ; clear A button catcher
+      STA joy_b      ; (Dawn of Souls: hold A, press B 23 times)
 
       LDA vehicle      ; check the current vehicle
       CMP #$08
@@ -585,31 +586,22 @@ ProcessOWInput:
 
   @ANotPressed:
     LDA joy_b
-    CMP #55            ; check to see if they pressed B 55 times
-    BNE @Exit          ; if not... exit.  Otherwise....
-
-    INC joy_b          ; inc joy_b so that this branch doesn't get taken every frame
-    LDA vehicle        ; get the current vehicle
-    CMP #$04           ; see if it's the ship
-    BNE @Exit          ; if not... exit
-
-    LDA joy            ; get current joy data
-    AND #$C0           ; check to make sure both A and B are currently down
-    CMP #$C0
-    BNE @Exit          ; if not... exit
-
-    LDA #0                  ; otherwise... they activated the minigame!
+    CMP #23
+    BNE @Exit
+    INC joy_b          ; (so that this branch is not taken in every frame)
+    LDA vehicle
+    CMP #$04           ; on the ship
+    BNE @Exit
+    LDA joy            ; A still held
+    BPL @Exit
+    LDA #0
     JSR CyclePalettes       ; cycle palette with code 0 (overworld, cycle out)
-    JSR LoadBridgeSceneGFX  ; load the NT and most of the CHR for the minigame
-    LDA #BANK_MINIGAME
-    JSR SwapPRG_L        ; swap to bank containing minigame
-    JSR EnterMiniGame    ; and do it!
-    BCC :+               ; if they compelted the minigame successfully...
-      JSR MinigameReward ;  ... give them their reward
-
-:   LDA #$04             ; cycle palettes out from the minigame screen
+    JSR LoadBridgeSceneGFX  ; load the NT and most of the CHR for the puzzle
+    FARJSR U_Puzzle
+    LDA #$04             ; cycle palettes out from its screen
     JSR CyclePalettes    ; code=4 (zero scroll, cycle out)
     JMP EnterOW_PalCyc   ; then re-enter overworld
+    .RES 9, $EA             ; (what follows must not move)
   @Exit:
     RTS
 

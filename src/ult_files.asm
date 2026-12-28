@@ -10,7 +10,7 @@
 .include "text.inc"
 .include "gba/soc_dun.inc"
 
-.export U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
+.export U_NewRecords, U_Migrate, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent
 
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_6Digit
@@ -415,6 +415,23 @@ U_Migrate:
     STA FILE_AREA + 2 * FILE_SIZE
   @Exit:
     RTS
+
+;;  U_NewRecords: what a new game has besides (and a file of the builds before 29): the records of the 15 Puzzle as in a
+;;  new game of Dawn of Souls (0x4E74E), never won or played, the windows as ever
+U_NewRecords:
+    LDX #8
+  : LDA @Records, X
+    STA pz_best, X
+    DEX
+    BPL :-
+    LDA #0
+    LDX #cfg_color-pz_won
+  : STA pz_won, X
+    DEX
+    BPL :-
+    RTS
+  @Records:
+    .faraddr 1800, 3600, 7200   ; frames: 0:30, 1:00, 2:00
 
 ;;  U_AnyFile: C set if there is a file to load
 U_AnyFile:

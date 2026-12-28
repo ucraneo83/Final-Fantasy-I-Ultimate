@@ -1,5 +1,9 @@
 ; The original banks that hold only data (graphics, maps, text), cut from the ROM
 
+.include "variables.inc"
+.include "macros.inc"
+.include "Constants.inc"
+
 .segment "BANK_00"
     .INCBIN "bin/bank_00.dat"
 .segment "BANK_02"
@@ -18,7 +22,11 @@ maps_ptr:
 .segment "BANK_08"
     .INCBIN "bin/bank_08.dat"
 .segment "BANK_0A"
-    .INCBIN "gba/names.bin", 0, $1A00       ; names of Dawn of Souls (tools/dos_text.py)
+    .include "gba/names_end.inc"
+names_start:
+    .INCBIN "gba/names.bin", 0, NAMES_END   ; names of Dawn of Souls (tools/dos_text.py)
+    .include "ult_puzzle.inc"               ; (between them)
+    .RES $1A00 - (* - names_start), $FF
     .include "gba/soc_names.inc"            ; (what fits between them and their pointers: tools/soc.py)
     .assert * = $B500, error, "the pointers of the names"
     .INCBIN "gba/names.bin", $3500

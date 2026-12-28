@@ -907,6 +907,10 @@ dlg_item        = $036C     ; 18: item name for the chest text, 0 = end
 cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the battle cursor remembers
 cfg_speed       = unsram + $F5      ; battle speed + 1, 0 = never set
 play_time       = unsram + $F7      ; frames, seconds, minutes, hours
+pz_best         = unsram + $E7      ; 9: the 15 Puzzle: the three best times, in frames
+pz_won          = unsram + $17      ; 2: how often it was solved,
+pz_played       = unsram + $19      ; 2:  and played
+cfg_color       = unsram + $1B      ; the colour of the windows: a number of the NES, 0 = as ever
 
   ; where the party was, when the game was saved in the menu inside of a map: only
   ;  in the save, not while playing (bytes of the magic data that nothing uses)
@@ -939,7 +943,7 @@ sh_char         = $034C
 ch_bonus        = ch_stats + $30        ; str, agi, int, vit that the gear adds (signed)
 ch_orighp       = ch_stats + $34        ; max HP and MP before the tonics of this battle,
 ch_origmp       = ch_stats + $36        ;  0 = no tonic. MP: bit 7 of the high byte says so (0 MP is a real maximum)
-bt_ids          = unsram + $E7          ; 9: the monsters the battle started with
+bt_ids          = $0101         ; 9: the monsters the battle started with (below the stack)
 
   ; shop: what the characters could do with the item at the cursor
 sh_look         = $034D     ; 4: LOOK_...

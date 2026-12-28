@@ -9,7 +9,7 @@
 .include "macros.inc"
 .include "Constants.inc"
 
-.export U_StepOW, U_StepSM, StepRoll, U_SocPick
+.export U_StepOW, U_StepSM, StepRoll, U_SocPick, StepRoll
 
 .import WorldRow, FarJsr
 
