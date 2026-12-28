@@ -1,5 +1,5 @@
 """What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the music of the
-lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel|trials]"""
+lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel|trials|sage]"""
 import sys
 from common import *
 from soul import *
@@ -232,7 +232,7 @@ def barrel():
 
 
 def trials():
-    """the Citadel of Trials: the throne works when the old man has given his permission; the sage of Crescent Lake knows of it"""
+    """the Citadel of Trials: the throne works when the old man has given his permission; the sage knows of it"""
     OLD, CITADEL = 0x84, 11
     for crown in (1, 0):
         g = Game(classes="0,3,4,5", level=20)
@@ -258,7 +258,11 @@ def trials():
             check(inside == bool(k and crown), "crown %d, permission %d: %s" % (crown, k, "through" if inside else "not"))
             check(inside or said == (X["PERMISSION"], 0), "and it says why: %s" % (said,))
             check(q.badvram[0] == 0, "no writes to the screen at a wrong time")
-    # the sage
+
+
+def sage():
+    """his hint about the old man of the Citadel"""
+    OLD = 0x84
     for old, tail, want in ((1, 0, "SAGE_DRAGON"), (0, 0, "SAGE_TRIALS"), (0, 1, "SAGE_TAIL")):
         g = castle(1)
         S = g.sym
@@ -276,6 +280,6 @@ def n_of(g):
     return floor(g)["n"] if floor(g) else 0
 
 
-for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel", "trials"):
+for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel", "trials", "sage"):
     globals()[p]()
 done()
