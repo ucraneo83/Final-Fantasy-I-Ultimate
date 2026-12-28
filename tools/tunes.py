@@ -16,32 +16,46 @@ BAR = 96
 LEAD_, SECOND_, BASS_, HORN, PLUCK, ORGAN = range(6)        # sounds
 KICK, SNARE, HAT, CRASH, TOM, ROLL = range(1, 7)
 # the song; for the melody and the second voice the instruments in the order in which they are taken: in each bar the first one that
-# plays (which of its notes at the same time, sound); bass; drums: (instrument, program or None, key or None): which drum
+# plays (instrument or several that share a line, sound, from bar, to bar, 1 = the lowest of its notes instead of the highest);
+# bass: (instrument, from bar, to bar); drums: (instrument, program or None, key or None): which drum
 SONGS = (                           # (Inn, Game Over and The Lute are the original's shop music, $52 and Prelude, note for note)
-    ("mini", 0xE715D4, ((3, HORN), (2, HORN)), ((0, SECOND_), (9, SECOND_)), (6,), {(8, None, 36): SNARE, (8, None, 37): CRASH, (7, None, None): 0}),
+    ("mini", 0xE715D4, ((0, HORN),), ((4, PLUCK, 20, 27), (3, SECOND_), (2, SECOND_)), (6,), {(8, None, 36): SNARE, (8, None, 37): CRASH, (7, None, None): 0}),
     ("boss_a", 0xE723F8, ((2, LEAD_), (5, HORN), (3, LEAD_), (6, HORN)), ((5, HORN), (3, SECOND_), (6, SECOND_), (4, SECOND_)), (9, 10),
      {(0, 124, None): SNARE, (0, 125, None): ROLL, (1, 121, None): CRASH, (1, 122, None): CRASH}),
-    ("boss_b", 0xE73B54, ((5, LEAD_), (4, HORN), (8, HORN), (7, HORN)), ((4, HORN), (6, SECOND_), (8, SECOND_), (3, SECOND_)), (2, 7, 11),
+    ("boss_b", 0xE73B54, ((10, PLUCK, 30, 35), (8, HORN, 17, 19), (5, LEAD_), (4, HORN), (8, HORN)),
+     ((7, PLUCK, 30, 35), (4, HORN), (6, SECOND_), (8, SECOND_), (3, SECOND_)), (2, (7, 20, 22), (8, 30, 35)),
      {(1, 124, None): SNARE, (1, 125, None): ROLL, (0, 121, None): CRASH, (0, 122, None): CRASH, (3, 41, None): TOM}),
-    ("last", 0xE7522C, ((5, LEAD_), (3, LEAD_), (4, LEAD_), (2, HORN), (8, PLUCK)), ((4, SECOND_), (8, PLUCK), (10, SECOND_), (11, SECOND_), (9, PLUCK)), (1, 9),
+    ("last", 0xE7522C, ((6, LEAD_), (2, HORN), (5, LEAD_), (3, LEAD_), (4, LEAD_), (8, PLUCK)),
+     ((2, HORN), (4, SECOND_), (3, SECOND_), (8, PLUCK), (10, SECOND_), (11, SECOND_), (9, PLUCK)), (9, 1),
      {(0, None, 36): KICK, (0, None, 37): SNARE, (0, None, 38): HAT, (0, None, 39): CRASH, (0, None, 40): CRASH, (0, None, 41): CRASH, (0, None, 42): TOM,
       (0, None, 43): TOM, (0, None, 44): TOM, (0, None, 45): TOM, (0, None, 46): HAT}),
-    ("church", 0xE6FCCC, ((0, ORGAN), (1, ORGAN)), ((4, ORGAN), (5, ORGAN)), (2, 3), {}),
+    ("church", 0xE6FCCC, ((0, ORGAN), (1, ORGAN)), ((4, ORGAN),), (2, 3), {}),
     ("ruined", 0xE78258, ((2, HORN), (4, PLUCK)), ((9, PLUCK),), (1, 8), {}),
     ("bridge", 0xE76F40, ((0, HORN), (2, HORN)), ((1, SECOND_),), (3, 5), {}),
-    ("restore", 0xE78B68, ((3, PLUCK),), ((4, SECOND_), (1, SECOND_)), (2,), {}),
-    ("depths", 0xE7691C, ((0, PLUCK), (2, PLUCK), (7, PLUCK), (6, PLUCK)), ((7, PLUCK), (6, PLUCK), (1, PLUCK), (4, SECOND_)), (3, 1), {}),
+    ("restore", 0xE78B68, ((3, PLUCK),), ((1, SECOND_),), (2,), {}),
+    ("depths", 0xE7691C, (((0, 1, 2), PLUCK),), (((0, 1, 2), PLUCK, 0, 99, 1),), (3,), {}),
 )
 
 
-# How many half tones a sample of the GBA sounds above its key (measured: the lowest tone of its harmonics when key 60 is played), None
-# = no tone at all (cymbals, bells and knocks); the ones that are not here sound at their key.  The organ and the horn are not even in C.
-SOUNDS = {0xB919CC: 18, 0x91B298: 9, 0x9776A4: 12, 0x8E9450: 12, 0x8F6928: 12, 0xC87614: -12, 0xA80D70: -12, 0x8E1D30: -12, 0xC6C844: 12,
-          0x991A30: 24, 0x99D8C4: 12, 0x98E86C: 12, 0xE35E74: -12, 0xE3CFA8: -12, 0xE3080C: -12, 0x97D6E4: -24, 0x95CAC0: -24,
-          0xA86FFC: 12, 0x979F08: 24, 0x98DA28: 24, 0x937DBC: 24, 0xA884B4: 12, 0xC67260: -24,
-          0xC860F4: None, 0xC70F50: None, 0xD9C19C: None, 0xD979F8: None, 0xD3FD64: None, 0xD4DEA8: None, 0xD45854: None,
+# How many half tones a sample of the GBA sounds above its key (measured: how often its wave comes back when key 60 is played), None
+# = no tone at all (cymbals and knocks); the ones that are not here sound at their key.  The organ and the horn are not even in C.
+SOUNDS = {0xB919CC: 18, 0x91B298: 9, 0x9776A4: 12, 0x8E9450: 12, 0x986B98: 12, 0xC87614: -12, 0xA80D70: -12, 0x8E1D30: -12, 0xC6C844: 12,
+          0xE028CC: -12, 0xE0E61C: -12, 0xE1B634: -12, 0xE2843C: -12, 0xE3080C: -12, 0xE35E74: -12, 0xE3CFA8: -12, 0xE41544: -12, 0xE44DF4: -12,
+          0x97D6E4: -24, 0x95CAC0: -24, 0xA86FFC: 12, 0x979F08: 24, 0x98DA28: 24, 0x937DBC: 24, 0xC67260: -24, 0x918104: -15,
+          0xD979F8: -11, 0xD9C19C: -11, 0xDA04B8: -13, 0xDA4B8C: -13, 0xDAB848: -15,        # (bells of several tones: the highest strong one)
+          0xC70F50: None, 0xD3FD64: None, 0xD4DEA8: None, 0xD45854: None,
           0xDD6890: None, 0xDD6F38: None, 0xDD5DD4: None}
+DEEP = {0xC860F4}                   # a drum that is tuned: it can be the bass, but no melody
 LOW, HIGH = 33, 94                  # the keys of the numbers 1 and $3E (the triangle sounds an octave lower than its number)
+
+
+def sample(g, voices, program, key):
+    """where the sample is that is played for this key"""
+    word = lambda a: struct.unpack_from("<I", g, a)[0]
+    a = voices + 12 * program
+    if g[a] == 0x40:
+        a = (word(a + 4) & 0xFFFFFF) + 12 * g[(word(a + 8) & 0xFFFFFF) + key]
+    return word(a + 4) & 0xFFFFFF if g[a] & 7 == 0 else None
 
 
 def sounding(g, voices, program, key):
@@ -64,7 +78,7 @@ def sounding(g, voices, program, key):
 
 def track(g, p):
     """an instrument: notes [tick, key, length, program], the loop (from, to), [(tick, beats per minute)]"""
-    t, notes, tempo, back, run, key, tied, at, prog = 0, [], [], [], 0, 60, {}, {}, 0
+    t, notes, tempo, back, run, key, tied, at, prog, bends, wide = 0, [], [], [], 0, 60, {}, {}, 0, [(0, 0)], 2
     while True:
         at.setdefault(p, t)
         c = g[p]
@@ -76,9 +90,9 @@ def track(g, p):
         if c <= 0xB0:
             t += CLOCKS[c - 0x80]
         elif c == 0xB1:
-            return notes, None, tempo
+            return bent(notes, bends), None, tempo
         elif c == 0xB2:
-            return notes, (at[struct.unpack_from("<I", g, p)[0] & 0xFFFFFF], t), tempo
+            return bent(notes, bends), (at[struct.unpack_from("<I", g, p)[0] & 0xFFFFFF], t), tempo
         elif c == 0xB3:
             back.append(p + 4)
             p = struct.unpack_from("<I", g, p)[0] & 0xFFFFFF
@@ -104,25 +118,59 @@ def track(g, p):
                 tempo.append((t, g[p] * 2))
             elif c == 0xBD:
                 prog = g[p]
+            elif c == 0xC1:
+                wide = g[p]
+            elif c == 0xC0:
+                bends.append((t, round((g[p] - 64) * wide / 64)))
             p += 1
 
 
+def bent(notes, bends):
+    """a note that slides becomes one note for each half tone on its way (what is shorter than 6 ticks belongs to the next)"""
+    out = []
+    for t, k, d, p in notes:
+        cut = [(t, [b for q, b in bends if q <= t][-1])] + [(q, b) for q, b in bends if t < q < t + d]
+        cut = [c for c, n in zip(cut, cut[1:] + [(t + d, 0)]) if n[0] - c[0] >= 6 or n[0] == t + d]
+        cut = [c for i, c in enumerate(cut) if not i or c[1] != cut[i - 1][1]] or [(t, 0)]
+        cut[0] = t, cut[0][1]
+        out += [[q, k + b, n - q, p] for (q, b), n in zip(cut, [c[0] for c in cut[1:]] + [t + d])]
+    return out
+
+
 def voice(tracks, order, end, low=False, taken=None):
-    """one line of notes [(tick, key, length, sound)] out of the instruments, bar by bar"""
+    """one line of notes [(tick, key, length, sound)] out of the instruments, bar by bar; and who plays in each bar"""
     out, used = [], []
+    order = [(o + (0, 999, low)[len(o) - 2:]) for o in order]
+    notes = {o[0]: sorted(n for i in (o[0] if isinstance(o[0], tuple) else (o[0],)) for n in tracks[i]) for o in order}
+    long = None                                                 # (who, until when): a note that lasts into the next bar
     for bar in range((end + BAR - 1) // BAR):
         a, b = bar * BAR, min(end, (bar + 1) * BAR)
-        pick = next((o for o in order if (not taken or taken[bar] != o[0]) and any(a <= n[0] < b for n in tracks[o[0]])), None)
-        used.append(pick and pick[0])
-        if pick:
+        can = [(o, [n for n in notes[o[0]] if a <= n[0] < b]) for o in order if o[2] <= bar < o[3] and not (taken and o[0] in taken[bar] and not o[4])]
+        can = [c for c in can if c[1]]
+        held = long and long[1] >= a + 24 and not (can and order.index(can[0][0]) <= order.index(long[0]))
+        if held:                                                # (the ones behind it in the order wait for its end)
+            can = [(o, [n for n in line if n[0] >= long[1] - 3]) for o, line in can]
+            can = [c for c in can if c[1]]
+        play = [(can[0][0], can[0][1], a)] if can else []
+        if can and bar and can[0][0][0] not in used[-1]:        # (it begins within the bar: up to there another one)
+            first = can[0][1][0][0]
+            more = next((c for c in can[1:] if c[0][0] in used[-1] and c[1][0][0] < first - 12), None)
+            if more:
+                play.append((more[0], [n for n in more[1] if n[0] < first - 3], a))
+        used.append({o[0] for o, _, _ in play} | ({long[0][0]} if held else set()))
+        if play:
+            o, line, _ = play[0]
+            long = o, max(n[0] + n[2] for n in line)
+        for o, line, _ in play:
             chords = {}
-            for t, k, d, _ in tracks[pick[0]]:
-                if a <= t < b:
-                    chords.setdefault(round(t / 3) * 3, []).append((k, d))
+            for t, k, d, _ in line:
+                chords.setdefault(round(t / 3) * 3, []).append((k, d))
             for t, c in sorted(chords.items()):
-                k, d = min(c) if low else max(c)
-                out.append((t, k, d, pick[1]))
-    return out, used
+                if o[4] and not low and len(c) < 2:             # (the lower one of two: not when there is only one)
+                    continue
+                k, d = min(c) if o[4] else max(c)
+                out.append((t, k, d, o[1], o[0]))
+    return sorted(out, key=lambda n: n[0]), used
 
 
 def tokens(line, start, end, drums=False):
@@ -140,7 +188,7 @@ def tokens(line, start, end, drums=False):
             n -= m
             what = what if not what else 0x3F          # ($3F: the same goes on)
     line = [x for x in line if start <= x[0] < end]
-    for i, (t, k, d, s) in enumerate(line):
+    for i, (t, k, d, s, *_) in enumerate(line):
         nxt = line[i + 1][0] if i + 1 < len(line) else end
         if t > now:
             put(0, (t - now) // 3)
@@ -191,12 +239,22 @@ def phrases(rows, most=64):
     return table
 
 
-def fold(k):
-    while k > HIGH:
-        k -= 12
-    while k < LOW:
-        k += 12
-    return k
+def fit(line, up, bars=False):
+    """all of it so many half tones higher.  What the NES cannot play then is an octave nearer: the whole phrase, not only that note
+    (bars: only the bar, for what accompanies)"""
+    out, run = [], []
+    for i, n in enumerate(line):
+        run.append((n[0], n[1] + up, *n[2:]))
+        if i + 1 == len(line) or line[i + 1][4] != n[4] or line[i + 1][0] - n[0] - n[2] >= BAR // 2 or bars and line[i + 1][0] // BAR != n[0] // BAR:
+            move = 0
+            while max(x[1] for x in run) + move > HIGH:
+                move -= 12
+            while min(x[1] for x in run) + move < LOW:
+                move += 12
+            assert max(x[1] for x in run) + move <= HIGH, run
+            out += [(x[0], x[1] + move, *x[2:]) for x in run]
+            run = []
+    return out
 
 
 def song(g, address, lead, second, bass, drums):
@@ -205,16 +263,15 @@ def song(g, address, lead, second, bass, drums):
     notes, loop, tempo = [t[0] for t in T], T[0][1], T[0][2]
     a, end = loop or (max(n[0] + n[2] for t in notes for n in t) // 24 * 24 + 24,) * 2
     voices = struct.unpack_from("<I", g, address + 4)[0] & 0xFFFFFF
-    heard = [[[t, sounding(g, voices, p, k), d, p] for t, k, d, p in line] for line in notes]
-    heard = [[x for x in line if x[1] is not None] for line in heard]
-    L, used = voice(heard, lead, end)
-    S, _ = voice(heard, second, end, taken=used)
-    B, _ = voice(heard, [(k, BASS_) for k in bass], end, low=True)
-    # what the NES cannot play is an octave nearer: all of the two upper voices when it is more than a few notes
+    hear = lambda line, no: [x for x in ([t, sounding(g, voices, p, k), d, p] for t, k, d, p in line if sample(g, voices, p, k) not in no) if x[1] is not None]
+    heard, high = [hear(line, ()) for line in notes], [hear(line, DEEP) for line in notes]
+    L, used = voice(high, lead, end)
+    S, _ = voice(high, second, end, taken=used)
+    B, _ = voice(heard, [(k, BASS_) if isinstance(k, int) else (k[0], BASS_, k[1], k[2]) for k in bass], end, low=True)
+    # both of the upper voices an octave lower when more than a few notes are too high
     down = 12 if sum(x[1] > HIGH for x in L) * 25 > len(L) else 0
-    fit = lambda line, up: [(t, fold(k + up), d, s) for t, k, d, s in line]
     deep = sorted(x[1] for x in B)[len(B) // 2] < 28 if B else False        # (too low for a small loudspeaker)
-    L, S, B = fit(L, -down), fit(S, -down), fit(B, 24 if deep else 12)
+    L, S, B = fit(L, -down), fit(S, -down, True), fit(B, 24 if deep else 12)
     D = {}
     for (i, prog, key), what in drums.items():
         for t, k, d, p in notes[i]:

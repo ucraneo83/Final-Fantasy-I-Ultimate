@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 25, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 E1823B09   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 26, 2026-12-27
+Final Fantasy - Ultimate.nes   CRC32 C2CA94D0   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -9,11 +9,17 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 24 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 25 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 26
+  Music        the added songs checked again note by note. Harp runs no longer jump an octave
+               (The Crystals, Boss Battle B, Into the Depths); the bells of the Ruined Castle are
+               at their right pitch; slides go up or down as on the GBA; in Mini Boss Battle,
+               Boss Battle B and Last Boss the leading tune is heard in every bar
 
 NEW IN BUILD 25
   Music        the inn, the lute and "Game Over" (on some dungeon floors) play the original
@@ -156,6 +162,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  26 2026-12-27  C2CA94D0  the added songs: wrong octaves, slides, leading tunes
   25 2026-12-27  E1823B09  inn, lute and Game Over: the original's own music
   24 2026-12-27  BFDB944B  the added songs: right keys and octaves
   23 2026-12-27  F5B069E8  barrel ride, figures and boss colors as on the GBA, hide-and-seek

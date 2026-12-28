@@ -54,7 +54,9 @@ the player is `src/tuneplay.inc`. In the normal game, temples, inns and those ba
 ## Music
 `tools/tunes.py`. The GBA's samples do not all sound at the key that is written: some are an octave or two away, the organ 18 half tones,
 the horn 9 (`SOUNDS`, measured from the samples). The arrangement takes the notes that are heard. Compared with the GBA's song played from its
-own samples, the harmony (12 half tones, 4 times a second) agrees in all of them. Inn, Game Over and The Lute are not arranged: the NES has
+own samples, the harmony (12 half tones, 4 times a second) agrees in all of them. `test/notes.py` measures the samples once more by itself and
+finds every note of the finished tunes on the GBA, with no octave leap of its own. A slide becomes one note for each half tone. In each bar the
+melody is the instrument that leads there (`SONGS`). Inn, Game Over and The Lute are not arranged: the NES has
 them itself, note for note (the music of its shops, `$52` and the Prelude).
 
 ## What is not like on the GBA

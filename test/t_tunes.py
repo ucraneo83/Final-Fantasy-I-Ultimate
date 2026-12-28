@@ -5,6 +5,7 @@ import sys
 from soul import *
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import notes
 import tunes
 
 GBA_ = os.path.expanduser("~/ff1-roms/ff12dos.gba")
@@ -35,8 +36,12 @@ for f, k in want.items():
     g.wait(120)
     check(which(g) == k and (k is None) == (g.r(g.sym["tune_on"]) == 0), "battle %02X: %s" % (f, NAMES_[k] if k is not None else "the old music"))
 
-# ---- the notes: what the registers play, against the arrangement
+# ---- the arrangement against the GBA itself (test/notes.py)
 gba = open(GBA_, "rb").read()
+for name, (n, wrong, leaps) in notes.every(gba, os.path.join(ROOT, "src/gba")).items():
+    check(n > 30 and not wrong and not leaps, "%s: %d notes sound on the GBA too; wrong: %s, octave leaps: %s" % (name, n, wrong[:4], leaps[:4]))
+
+# ---- the notes: what the registers play, against the arrangement
 for k, (name, address, lead, second, bass, drums) in enumerate(tunes.SONGS):
     rows, tempo, again = tunes.song(gba, address, lead, second, bass, drums)
     if k < 4:

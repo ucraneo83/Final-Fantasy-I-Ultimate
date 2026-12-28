@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 25 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `E1823B09`
+Build 26 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `C2CA94D0`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -60,9 +60,14 @@ screenshot and the save file (`.sav`) are enough.
 | The four crystals: what the NES cannot show of them, dot by dot (build 19: up to 756 dots missing, 161 frames) | 360 frames: whole until they meet, then under 200 dots |
 | New game: the D-pad to every character, class, name, START without names, B back, the game starts with them | 270 checks |
 | The film's music: every note against the arrangement of the GBA's song | 5,000 frames, 0 different |
+| The nine added songs: every note against the pitch the GBA's own samples have at that moment | 3,300 notes, 0 wrong, 0 octave leaps of their own |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+
+## New in build 26
+- The nine added songs, best next to the GBA: The Crystals (the harp's run), Boss Battle B (its end), Last Boss, Mini Boss Battle, Ruined Castle,
+  Into the Depths. The song and about how many seconds in is enough.
 
 ## New in build 24
 - Music of the boss battles, Church and Ruined Castle: does anything still sound wrong next to the GBA?
