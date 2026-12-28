@@ -72,6 +72,17 @@ def recolour(g, new, base, nes):
     return out
 
 
+# chosen by eye where the averages of recolour() lose a colour that makes the monster (GBA picture beside ours in the bestiary)
+BY_EYE = {
+    145: (0x38, 0x21, 0x02), 146: (0x36, 0x16, 0x06), 147: (0x38, 0x21, 0x17), 148: (0x38, 0x27, 0x16), 150: (0x21, 0x28, 0x17),
+    151: (0x27, 0x10, 0x00), 154: (0x30, 0x3D, 0x13), 156: (0x30, 0x21, 0x02), 157: (0x3D, 0x16, 0x00), 163: (0x36, 0x00, 0x16),
+    164: (0x36, 0x21, 0x1A), 167: (0x37, 0x2C, 0x1C), 168: (0x22, 0x28, 0x02), 170: (0x36, 0x26, 0x06), 172: (0x28, 0x10, 0x00),
+    173: (0x3D, 0x22, 0x02), 174: (0x38, 0x27, 0x17), 175: (0x32, 0x22, 0x16), 178: (0x27, 0x3D, 0x1C), 179: (0x16, 0x10, 0x00),
+    180: (0x37, 0x27, 0x16), 183: (0x38, 0x27, 0x16), 187: (0x10, 0x00, 0x27), 189: (0x28, 0x22, 0x18), 190: (0x27, 0x22, 0x17),
+    192: (0x37, 0x26, 0x16), 194: (0x27, 0x22, 0x02),
+}
+
+
 def build(g, prg, put, element, gear, pictures, encounters, rowof, bosses, fights, chunks):
     """encounters, bosses, fights (battles of the scripts): for each dungeon"""
     u16 = lambda o: struct.unpack_from("<H", g, o)[0]
@@ -116,7 +127,7 @@ def build(g, prg, put, element, gear, pictures, encounters, rowof, bosses, fight
         if same and not page[same[0]] & 0x40:
             b = same[0]
             nes = list(table[4 * pal1[b] + 1:4 * pal1[b] + 4])
-            kind[m], col[m] = page[b], nes if m < FIRST else recolour(g, m, b, nes)
+            kind[m], col[m] = page[b], nes if m < FIRST else list(BY_EYE.get(m) or recolour(g, m, b, nes))
 
     # formations: 16 bytes like the NES's, 8 colours, 4 pictures (page + $10 second + $20 large, $FF none)
     forms, index = [], []            # for each dungeon: first its bosses
