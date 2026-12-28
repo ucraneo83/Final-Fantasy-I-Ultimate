@@ -1714,7 +1714,12 @@ Talk_Sage:
     LDX #DLGX_SAGE_TAIL
     LDA item_tail
     BNE TalkHint
-    DEX                     ; SAGE_DRAGON
+    LDA game_flags+OBJID_CITADEL    ; the old man of the Citadel has let the party in
+    LSR A
+    BCS :+
+      LDX #DLGX_SAGE_TRIALS
+      BNE TalkHint
+  : DEX                     ; SAGE_DRAGON
     LDA airship_vis
     BNE TalkHint
     DEX                     ; SAGE_CRESCENT

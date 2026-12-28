@@ -1,5 +1,5 @@
 """What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the music of the
-lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel]"""
+lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel|trials]"""
 import sys
 from common import *
 from soul import *
@@ -231,10 +231,51 @@ def barrel():
     check(m.r(S["cur_map"]) == ONRAC and m.r(S["mapflags"]) & 1 and not m.r(S["u_ride"]), "and entering it from the world is no ride")
 
 
+def trials():
+    """the Citadel of Trials: the throne works when the old man has given his permission; the sage of Crescent Lake knows of it"""
+    OLD, CITADEL = 0x84, 11
+    for crown in (1, 0):
+        g = Game(classes="0,3,4,5", level=20)
+        S = g.sym
+        g.w(S["item_crown"], crown)
+        g.warp(next(k for k in range(32) if P[0x2C40 + k] == CITADEL)), g.wait(250)
+        check(g.r(S["cur_map"]) == CITADEL and g.r(S["game_flags"] + OLD) & 1, "in the Citadel, the old man is there")
+        ob = {i: p for p, i in objects(g).items()}
+        check(walk(g, ob[OLD], beside=True), "to the old man")
+        for k in range(2):
+            h = g.clone()
+            if k:
+                h.press("a"), h.wait(60)
+                for _ in range(4):
+                    h.press("a", 3, 40)
+                check(not h.r(S["game_flags"] + OLD) & 1, "he gives his permission and is gone")
+            ok = walk(h, (2, 2), beside=True)
+            check(ok, "to the throne")
+            q = h.clone()
+            q.hold(ok), q.wait(20), q.hold(""), q.wait(100)
+            said = shown(q)
+            inside = q.r(S["cur_map"]) != CITADEL
+            check(inside == bool(k and crown), "crown %d, permission %d: %s" % (crown, k, "through" if inside else "not"))
+            check(inside or said == (X["PERMISSION"], 0), "and it says why: %s" % (said,))
+            check(q.badvram[0] == 0, "no writes to the screen at a wrong time")
+    # the sage
+    for old, tail, want in ((1, 0, "SAGE_DRAGON"), (0, 0, "SAGE_TRIALS"), (0, 1, "SAGE_TAIL")):
+        g = castle(1)
+        S = g.sym
+        for n, v in dict(airship_vis=1, item_tail=tail, item_floater=1, has_canoe=1, orb_earth=1, ship_vis=1, bridgescene=0x80).items():
+            g.w(S[n], v)
+        g.w(S["game_flags"] + OLD, old)
+        p = person_(g, 0x34)
+        check(p and walk(g, p, beside=True), "to the sage of Cornelia at %s" % (p,))
+        g.press("a"), g.wait(110)
+        said = read(g)
+        check(said[-len(pages(want)):] == pages(want), "%s: %s" % (want, said))
+
+
 def n_of(g):
     return floor(g)["n"] if floor(g) else 0
 
 
-for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel"):
+for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel", "trials"):
     globals()[p]()
 done()

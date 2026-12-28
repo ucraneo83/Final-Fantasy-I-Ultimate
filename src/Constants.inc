@@ -259,6 +259,7 @@ OBJID_UNNE         = $0B   ; you've never heard of him?
 OBJID_VAMPIRE      = $0C   ; Earth Cave's Vampire
 OBJID_SARDA        = $0D
 OBJID_BAHAMUT      = $0E   ; Bahamut
+OBJID_CITADEL   = $84           ; the old man in front of the throne of the Citadel of Trials
 OBJID_SUBENGINEER  = $10   ; Submarine Engineer (blocking Sea Shrine in Onrac)
 OBJID_PRINCESS_2   = $12   ; rescued princess (in Coneria Castle)
 OBJID_FAIRY        = $13   ; fairy that appears from the bottle

@@ -187,6 +187,8 @@ def way(g, goal, beside=False, alone=False):
     return None, None
 
 
+FIGHT = [None]                              # a function that fights a battle like a player (t_whole.py); None = the monsters fall at the
+                                            # first blow, and none come by themselves
 longest = [0]                               # seconds that somebody stood in the way
 
 
@@ -207,6 +209,10 @@ def finish(g, yes=True):
                 break
             continue
         quiet = 0
+        if g.bank in (0x0B, 0x0C) and FIGHT[0]:
+            fought += [m for m in FIGHT[0](g) if m not in fought]
+            inside, after = 1, 150
+            continue
         if g.bank in (0x0B, 0x0C):
             inside += 1
             if inside > 8:                          # (before that the numbers of the last battle are still there)
@@ -272,7 +278,10 @@ def walk(g, goal, beside=False, quiet=True):
     m, (W, H) = g.r(g.sym["cur_map"]), size(g)
     ups = 0
     for _ in range(400):
-        if quiet:
+        if FIGHT[0]:
+            if g.bank in (0x0B, 0x0C):              # (somebody was met on the way)
+                finish(g)
+        elif quiet:
             g.w(g.sym["battlerate"], 0)
         path, last = way(g, goal, beside)
         if path is None and way(g, goal, beside, True)[0] is None:

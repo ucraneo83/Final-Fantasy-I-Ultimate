@@ -15,6 +15,8 @@
 
 MAP_ONRAC   = 6
 MAP_SHRINE  = 44
+MAP_CITADEL = 11
+T_THRONE    = $61               ; the throne there
 T_BARREL    = $48               ; its square in Onrac
 TELE_BARREL = 32                ; the way of that square
 RIDE_TUNE   = $6B
@@ -44,12 +46,15 @@ RideNames:                      ; the two screens and the pictures of the sprite
   @Data: .incbin "gba/ride_names.z"
 
 .segment "BANK_14"
-;;  U_Barrel: A in front of the square at tmp+4, tmp+5 of a map of the original.  C set, A = what is said, if it is the barrel
+;;  U_Barrel: A in front of the square at tmp+4, tmp+5 of a map of the original.  C set, A = what is said, if it is the barrel,
+;;  or the throne of the Citadel of Trials as long as the party may not go there
 U_Barrel:
     LDA cur_map
     CMP #MAP_ONRAC
+    BEQ :+
+    CMP #MAP_CITADEL
     BNE @No
-    LDA tmp+5
+  : LDA tmp+5
     LSR A
     LSR A
     ORA #>mapdata
@@ -65,18 +70,32 @@ U_Barrel:
     STA tmp+6
     LDY #0
     LDA (tmp+6), Y
+    AND #$7F
+    LDX cur_map
+    CPX #MAP_CITADEL
+    BEQ @Throne
     CMP #T_BARREL
     BNE @No
+      STY joy_b
       LDA #1
-      STA dlg_hi
       STA soc_ask
-      LDA #0
-      STA joy_b
       LDA #$80                  ; (U_DlgAsk: a yes gets in)
       STA u_ride
       LDA #DLGX_ASK_BARREL
+  @Say:
+      LDX #1
+      STX dlg_hi
       SEC
       RTS
+  @Throne:
+    CMP #T_THRONE
+    BNE @No
+      LDA game_flags+OBJID_CITADEL
+      LSR A
+      LDA #DLGX_PERMISSION
+      BCS @Say
+      LDX item_crown
+      BEQ @Say
   @No:
     CLC
     RTS

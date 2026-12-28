@@ -631,25 +631,30 @@ def travel_down(g):
     return False
 
 
-for part in PARTS or ["m%d" % n for n in SOLVE]:
-    if part[0] == "m":
-        special(int(part[1:]))
-    elif part[0] == "b":
-        bosses(int(part[1:]))
-    elif part == "soldiers":
-        soldiers()
-    elif part[0] in "lw":                   # l0-1 = the first visit, floors 1-10; -2: 11-20...
-        a, b = part[1:].split("-")
-        visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))
-    elif part == "sleep":
-        sleep()
-    elif part == "houses":
-        houses()
-    elif part == "fair":
-        fair()
-    elif part == "figures":
-        figures([] if "-v" in sys.argv else None)
-    elif part[0] == "p":
-        folk(int(part[1:]))
-check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
-done()
+def main():
+    for part in PARTS or ["m%d" % n for n in SOLVE]:
+        if part[0] == "m":
+            special(int(part[1:]))
+        elif part[0] == "b":
+            bosses(int(part[1:]))
+        elif part == "soldiers":
+            soldiers()
+        elif part[0] in "lw":                   # l0-1 = the first visit, floors 1-10; -2: 11-20...
+            a, b = part[1:].split("-")
+            visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))
+        elif part == "sleep":
+            sleep()
+        elif part == "houses":
+            houses()
+        elif part == "fair":
+            fair()
+        elif part == "figures":
+            figures([] if "-v" in sys.argv else None)
+        elif part[0] == "p":
+            folk(int(part[1:]))
+    check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
+    done()
+
+
+if __name__ == "__main__":
+    main()

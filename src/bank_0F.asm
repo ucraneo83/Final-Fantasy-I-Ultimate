@@ -1303,6 +1303,17 @@ BorderBlue:
     JSR WindowColor
     JMP BorderColor
 
+MoveThrone:                     ; the throne of the Citadel of Trials: with the crown, and when the old man is gone (he goes
+    LDA game_flags+OBJID_CITADEL ;  when he has been spoken to)
+    LSR A
+    BCS :+
+    LDA item_crown
+    BEQ :+
+      JMP SMMove_HaveSpecialItem
+  : LDA #1                      ; (as if A was pressed: U_Barrel says why)
+    STA joy_a
+    JMP SMMove_NoSpecialItem
+
 MapPalettes:                    ; the colours of a map, and its windows
     JSR LoadMapPalettes
     JSR WindowColor
@@ -3240,9 +3251,8 @@ SMMove_Dmg:
  ;;  TP_SPEC_CROWN
 
 SMMove_Crown:
-    LDA item_crown              ; see if the player has the crown
-    BEQ SMMove_NoSpecialItem    ; if not, can't move
-    BNE SMMove_HaveSpecialItem  ; otherwise, can move (always branches)
+    JMP MoveThrone              ; Ultimate: the old man has to have given his permission, as in Dawn of Souls
+    .RES 4, $EA
 
  ;; SMMove_NoSpecialItem  [$CDED :: 0x3CDFD]
  ;;  called when the player does NOT have the special item required to move here

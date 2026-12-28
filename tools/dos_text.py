@@ -73,8 +73,8 @@ SILENT = (0x00,)          # "Nothing here.": no box at all, as on the GBA
 EXTRA = [
     ("KING_FIRST", [0x121, 0x122, 0x123, 0x124, 0x125, 0x126]),
     ("SMITH_DONE", [0x014]),
-    ("FIRE_123", [0x1A2, 0x1A1]), ("FIRE_AIR", [0x1A3, 0x1A1]), ("FIRE_WATER", [0x1A4, 0x1A1]),
-    ("AIR_123", [0x200, 0x201]), ("AIR_FIRE", [0x202, 0x201]), ("AIR_WATER", [0x203, 0x201]),
+    ("AIR_FIRE", [0x202, 0x201]), ("FIRE_123", [0x1A2, 0x1A1]), ("AIR_WATER", [0x203, 0x201]),      # (even and odd numbers are in
+    ("FIRE_WATER", [0x1A4, 0x1A1]), ("AIR_123", [0x200, 0x201]), ("FIRE_AIR", [0x1A3, 0x1A1]),        #  two banks: both have to fit)
     ("DANCE_BRIDGE", [0x111]), ("DANCE_SHIP", [0x112]), ("DANCE_MATOYA", [0x11A]), ("DANCE_CROWN", [0x113]),
     ("DANCE_ASTOS", [0x114]), ("DANCE_EYE", [0x115]), ("DANCE_TONIC", [0x116]), ("DANCE_KEY", [0x117]),
     ("DANCE_CANAL", [0x118]), ("DANCE_DANCE", [0x119]),
@@ -82,7 +82,7 @@ EXTRA = [
     ("SAGE_CRESCENT", [0x256]), ("SAGE_DRAGON", [0x253]), ("SAGE_TAIL", [0x255]),
     ("CHANCELLOR", [0x019]), ("GEAR", [0x226]), ("ASK_GEAR", [0x225]), ("MAGIC", [0x228]), ("ASK_MAGIC", [0x227]),
     ("ITEMS", [0x22A]), ("ASK_ITEMS", [0x229]), ("MONSTERS", [0x22C]), ("ASK_MONSTERS", [0x22B]),
-    ("ASK_BARREL", [0x173]),
+    ("ASK_BARREL", [0x173]), ("SAGE_TRIALS", [0x254]), ("PERMISSION", [0x100]),
 ]
 # the teachers speak of commands that are a button here
 OUR_WAY = [('Selecting "Optimal" will', 'Pressing SELECT there will'), ('You can use the "Discard" command to', 'You can press SELECT there to')]

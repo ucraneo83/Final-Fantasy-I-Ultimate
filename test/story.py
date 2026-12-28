@@ -229,7 +229,7 @@ class Player:
         while todo:
             st = todo.popleft()
             x, y, v, sok, aok = st
-            if (x, y) in goals and (v in (FOOT, CANOE) or any_vehicle) and st != first:
+            if (x, y) in goals and (v in (FOOT, CANOE) or any_vehicle is True or v == any_vehicle) and st != first:
                 path = []
                 while seen[st]:
                     st, d = seen[st]
@@ -280,7 +280,7 @@ class Player:
         for attempt in range(60):
             if s.on_map():
                 return used
-            if s.pos() in goals and (s.r("vehicle") in (FOOT, CANOE) or any_vehicle) and attempt:
+            if s.pos() in goals and (s.r("vehicle") in (FOOT, CANOE) or any_vehicle is True or s.r("vehicle") == any_vehicle) and attempt:
                 return used
             path = s.ow_path(goals, any_vehicle)
             if path is None:

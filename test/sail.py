@@ -1,7 +1,7 @@
 """The floors of Soul of Chaos that are a world: find the way on foot, by canoe, ship and airship, and go it"""
 import os
 from collections import deque
-from walk import DIRS, here, objects, size, squares, window
+from walk import DIRS, FIGHT, finish, here, objects, size, squares, window
 KIND = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/gba/soc_kinds.bin"), "rb").read()
 RIVER, SEA, ROCK, DOCK = 4, 5, 6, 7
 
@@ -59,7 +59,10 @@ def sail(g, goal, beside=False, air=True, look=None):
     """goes there; the vehicles used on the way, or None"""
     used, m, (W, H) = [g.r(g.sym["soc_veh"])], g.r(g.sym["cur_map"]), size(g)
     for _ in range(40):
-        g.w(g.sym["battlerate"], 0)
+        if not FIGHT[0]:
+            g.w(g.sym["battlerate"], 0)
+        elif g.bank in (0x0B, 0x0C):
+            finish(g)
         path, last = route(g, goal, beside, air)
         if path is None:
             return None

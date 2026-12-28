@@ -14,6 +14,7 @@ os.makedirs(OUTD, exist_ok=True)
 SHOTS = os.environ.get("SHOTS")
 CH, MPB, BAG = lambda c: 0x6100 + 64 * c, lambda c: 0x6300 + 64 * c, 0x6020
 T0 = time.time()
+PROMOTED = [6, 7, 8, 9]                     # Knight, Ninja, Master, Red Wizard
 
 
 def log(*a):
@@ -189,10 +190,11 @@ def c5(p):
     p.use_key_item("floater")
     check(p.r("airship_vis"), "the airship rises from the desert")
     rest(p)
+    p.talk(0x84, "the old man of the Citadel")
     p.chest(item=13)
     check(has(p, "tail"), "the Rat's Tail from the Citadel of Trials")
     p.talk(0x0E, "Bahamut")
-    check([p.g.r(CH(c)) for c in range(4)] == [6, 7, 8, 9] and not has(p, "tail"), "Bahamut: Knight, Ninja, Master, Red Wizard")
+    check([p.g.r(CH(c)) for c in range(4)] == PROMOTED and not has(p, "tail"), "Bahamut: the class change: %s" % PROMOTED)
     p.leave()
 
 
