@@ -923,7 +923,7 @@ def happenings(g, n, d, ev, ev_, number):
         won = ("mark", 0), ("unmark", 4), ("unmark", 5), ("clr", 6), ("sound", LOCK), 0x3FF
         over[0x2425] = (("if", 0xD2, "go"), ("goto", "no"), (":", "go"), ("if", 0, "no"), 0x453, ("battle", battle(0x109)), *won, (":", "no"))
         over[0x2420] = (0x451, ("battle", battle(0x109)), *won)
-        over[0x2421] = (("if", 0, "no"), 0x452, ("battle", battle(0x109)), *won, ("end",), (":", "no"), 0x402)
+        over[0x2421] = (("if", 0, "no"), ("sound", LOCK), 0x452, ("battle", battle(0x109)), *won, ("end",), (":", "no"), 0x402)
         enter = ev_(("switch", "a", "b", "c"), (":", "a"), ("mark", 5), ("mark", 6), ("end",), (":", "b"), ("mark", 4), ("mark", 5), ("mark", 6), ("end",),
                     (":", "c"), ("mark", 5), ("mark", 6))
         squares += [(SET(4), 0x0D, 0x19, "shut"), (SET(5), 0x2F, 0x18, "shut"), (SET(6), 0x37, 0x18, "shut")]

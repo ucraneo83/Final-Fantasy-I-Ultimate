@@ -29,6 +29,9 @@ NEW IN BUILD 29 (WHAT WAS STILL MISSING FROM DAWN OF SOULS)
   Correction   weapons and armor used as items in battle cast the right spells: Mage's Staff
                Fira, Light Axe Diara, Healing Staff Heal... (before: Stona, Silence, Invis).
                White Fang casts Blizzara and Red Fang Fira, as they say
+  Monsters     better colors for 27 monsters of the extra dungeons: Yellow Ogre is yellow, Elm
+               Gigas blue with a golden cape, Earth Troll no longer half green...
+  Gilgamesh    the chest that he has emptied opens with its sound
 
 NEW IN BUILD 28
   Music        the nine songs that only Dawn of Souls has are back, arranged anew by hand: Mini

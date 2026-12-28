@@ -35,7 +35,7 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 
 ## Battles
 - The GBA's formations, for each floor and depth. In these battles monster numbers 0-66 are the new ones (128 and up), 67-127 the normal game's.
-- 50 of the 67 new monsters are recoloured ones, as on the GBA. The 17 bosses have pictures of their own, with six colours (`boss()` in
+- 50 of the 67 new monsters are recoloured ones, as on the GBA; the colours of 27 were chosen by eye beside its pictures (`BY_EYE` in `tools/soc_monsters.py`). The 17 bosses have pictures of their own, with six colours (`boss()` in
   `tools/soc_monsters.py`); Atomos and the train share tiles that look alike, 110 at most.
 - Eleven new attacks (numbers 26-36 of the enemy attacks). HP, statistics, spells, attacks and what they leave are the GBA's.
 

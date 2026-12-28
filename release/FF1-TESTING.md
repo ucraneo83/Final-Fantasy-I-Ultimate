@@ -80,6 +80,7 @@ screenshot and the save file (`.sav`) are enough.
 - **Config**: the colors of the windows (which do you like?), and "Cursor: Memory" in the menus.
 - **Citadel of Trials**: the throne before and after speaking to the old man.
 - **New game**: the two lines about each class.
+- **Monsters of the extra dungeons**: 27 have new colors. Does one look wrong or hard to see?
 - **Gear that casts** (Items in battle: staffs, Light Axe, Defender, robes, Gauntlets...): does each one do what its description says?
 
 ## New in build 28
