@@ -224,6 +224,90 @@ def reserve():
     check(g.r(S["u_count"]) == 2, "back at the first: it is there again")
 
 
+def casts():
+    """what an item or a piece of gear casts is what its description on the GBA says ("casts Fira")"""
+    import re
+    gba = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
+    ptr = lambda o: struct.unpack_from("<I", gba, o)[0] & 0x1FFFFFF
+    text = lambda o: gba[o:gba.index(b"\0", o)].decode("shift_jis", "replace").translate({**{0xFF01 + k: 0x21 + k for k in range(94)}, 0x3000: 32})
+    src = open(os.path.join(ROOT, "tools/dos_text.py")).read()
+    tab = {n: int(re.search(r"^%s = (0x\w+)" % n, src, re.M).group(1), 16) for n in ("G_ITEM", "G_WEAPON", "G_ARMOR")}
+    wep, arm, items = load("weapons.bin"), load("armor.bin"), load("items.bin")
+    n = 0
+    g = Game(level=5)
+    for first, count, t in ((0x16, 43, "G_ITEM"), (0x41, 64, "G_WEAPON"), (0x81, 70, "G_ARMOR")):
+        for k in range(count):
+            i = first + k
+            m = re.search(r"[Cc]asts (.+?)( when used)?\.", text(ptr(tab[t] + 12 * k + 8)))
+            if i < 0x41:
+                if items[4 * k] != 0x12:
+                    continue
+                _, _, _, _ = r = g.sub("U_ItemAttack", a=i)
+                s = r[0]
+            else:
+                s = (wep[8 * k + 3] if i < 0x81 else arm[210 + k]) - 1
+            if m:
+                n += 1
+                check(s >= 0 and NAMES["S%02X" % s] == m[1], "%s casts %s (its description: %s)" % (NAMES["I%02X" % i], NAMES.get("S%02X" % s), m[1]))
+    check(n > 20, "%d descriptions name a spell" % n)
+
+
+def gear():
+    """every weapon and armor that casts a spell, chosen in the battle menu: whose turn it is picks a target if the spell needs one, the
+    right spell is cast without MP, and the piece stays"""
+    wep, arm = load("weapons.bin"), load("armor.bin")
+    spell = {i: wep[8 * (i - 0x41) + 3] if i < 0x81 else arm[3 * 70 + i - 0x81] for i in range(0x41, 0xC7)}
+    spell = {i: n for i, n in spell.items() if n}
+    check(len(spell) > 15, "%d pieces of gear cast a spell" % len(spell))
+    g = fight()
+    S = g.sym
+    for i in range(0x16, 0xC7):
+        g.w(BAG + i, i in spell)
+    command(g)
+    tap(g, "down", "down", "a", 60)
+    have = [g.r(S["u_list"] + k) for k in range(g.r(S["u_count"]))]
+    check(sorted(have) == sorted(spell), "all of them are in the list: %d" % len(have))
+    todo = g.trap("Player_DoItem")
+    for i in have:
+        name, n = NAMES["I%02X" % i], spell[i] - 1
+        kind = g.rom(0x0C, S["lut_MagicData"] + 8 * n + 3)
+        h = g.clone()
+        for _ in range(60):
+            v = h.r(S["u_cur"])
+            if v == have.index(i):
+                break
+            d = have.index(i) - v
+            tap(h, "right" if d >= 4 else "down" if d > 0 else "left" if d <= -4 else "up")
+        h.wait(40)                                      # (a new page is drawn)
+        tap(h, "a", 60)
+        asks = h.r(S["btlcmd_curchar"]) == 0
+        check(asks == (kind in (2, 16)), "%s: %s" % (name, "asks for the target" if asks else "no question"))
+        if kind == 16:
+            tap(h, "down", 10)                          # the second one
+        if asks:
+            tap(h, "a", 60)
+        cmd = [h.r(S["btl_charcmdbuf"] + k) for k in range(3)]
+        want = {1: 0xFF, 4: 0x80, 8: 0xFE, 16: 0x81}.get(kind)
+        check(cmd[:2] == [0x10, n] and (cmd[2] == want or kind == 2 and h.r(S["btl_enemyIDs"] + cmd[2]) != 0xFF), "%s: spell %d on %02X" % (name, n, cmd[2]))
+        mp = [h.r16(MP(c)) for c in range(4)]
+        h.hits()
+        for _ in range(3):
+            tap(h, "a", 30, "a", 50)
+        hit = None
+        for _ in range(300):
+            for c in range(4):                          # (nobody dies or sleeps before it is used)
+                h.w(CH(c) + 1, 0), h.w16(CH(c) + 0xA, 500)
+            for k in range(9):
+                h.w16(S["btl_enemystats"] + 20 * k + S["en_hp"], 9000)
+            h.step(10)
+            hit = next((x for x in h.hits() if x[0] == todo), None)
+            if hit:
+                break
+        check(hit and hit[2] == n, "%s casts spell %s" % (name, hit and hit[2]))
+        h.step(300)
+        check([h.r16(MP(c)) for c in range(4)] == mp and h.r(BAG + i) == 1 and h.badvram[0] == 0, "%s: no MP, still there" % name)
+
+
 def drops():
     D, want = load("drops.bin"), {}
     gba = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
@@ -378,7 +462,7 @@ def save3():
             check(w == want and g.r24(0x601C) == 777 and bytes(g.r(0x60F0 + k) for k in range(4)) == b"FF1\4", "build 3 save: worn %s, not %s" % (w, want))
 
 
-for f in (menu, ui, battle, reserve, drops, equip, shops, save3):
+for f in (menu, ui, battle, reserve, casts, gear, drops, equip, shops, save3):
     if not PARTS or f.__name__ in PARTS:
         f()
 done()

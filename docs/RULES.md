@@ -102,7 +102,9 @@ Dawn of Souls 0x5B534 and 0x6682C, compared step by step (`test/gba_compare.py m
   Claw cast their spell; Giant's and Faerie Tonic: 200 more maximum HP or MP until the end of
   the battle; Strength Tonic attack + 10, Protect Drink defense + 10, Speed Drink accuracy + 32.
 - An item that another character has already asked for in the same round is not in the list.
-- Gear that casts a spell on one target asks for the target.
+- Gear that casts a spell on one target asks for the target. The spells are the GBA's (builds 1 to 28 had others: its numbers were
+  read as the NES's, so the Mage's Staff cast Stona and not Fira).
+- White Fang: Blizzara, Red Fang: Fira, as their descriptions say. On the GBA it is the other way round.
 - Chests: 224 of the 249 on the maps have the same things in both games; the others have what
   the GBA has (`CHESTS` in `tools/dos_data.py`: which chest is which). Shops: the GBA's stock.
 - Drops: 49 of the 128 monsters leave something, with the GBA's chance (a roll of 0-99 not

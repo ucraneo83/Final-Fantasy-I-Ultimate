@@ -65,6 +65,7 @@ screenshot and the save file (`.sav`) are enough.
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+| Weapons, armor and items that cast a spell: the spell against the GBA's description, and all 23 pieces of gear used in a battle | 28 descriptions, 23 pieces |
 | The 15 Puzzle: how it is asked for, mixing, clock, records, every prize list against the GBA ROM, a whole game solved with the pad, the save | 68 checks |
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
@@ -79,6 +80,7 @@ screenshot and the save file (`.sav`) are enough.
 - **Config**: the colors of the windows (which do you like?), and "Cursor: Memory" in the menus.
 - **Citadel of Trials**: the throne before and after speaking to the old man.
 - **New game**: the two lines about each class.
+- **Gear that casts** (Items in battle: staffs, Light Axe, Defender, robes, Gauntlets...): does each one do what its description says?
 
 ## New in build 28
 - Nine songs of Dawn of Souls, arranged anew: Garland, Astos and the Vampire (Mini Boss Battle), the Fiends and the bosses of the extra dungeons

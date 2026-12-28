@@ -279,20 +279,22 @@ def main():
 
     # weapons: 8 bytes in the NES layout; armor: 4 planes of 70 (weight, defense, element, spell);
     # bonus: number, evade, str, agi, int, vit of the gear that has some (the rest is 0)
+    # (the spell that a piece casts: the GBA counts all white spells first, then all black ones)
+    nes_spell = {0: 0, **{gba_id(k): k + 1 for k in range(64)}}
     wep, arm, can, bonus = bytearray(), [bytearray() for _ in range(4)], [], bytearray()
     for i in range(1, 65):
         s = gba[G_WEAPON + 28 * i:G_WEAPON + 28 * i + 28]
         gfx = prg[N_WEAPON + 8 * i - 2:N_WEAPON + 8 * i] if i <= 40 else bytes(LOOKS[i - 41])
-        wep += bytes([s[5], s[4], s[15], s[7], element(s[8] | s[9] << 8), s[10]]) + gfx
+        wep += bytes([s[5], s[4], s[15], nes_spell[s[7]], element(s[8] | s[9] << 8), s[10]]) + gfx
         if i <= 40:
             old = prg[N_WEAPON + 8 * i - 8:N_WEAPON + 8 * i]
-            assert wep[-8:-5] + wep[-4:] == old[:2] + bytes([i]) + old[4:], ("weapon", i)
+            assert wep[-8:] == old[:2] + bytes([i]) + old[3:], ("weapon", i)
         can.append((s[2], s[3]))
         if s[6] or any(s[11:15]):
             bonus += bytes([WEP + i - 1, s[6], s[11], s[13], s[14], s[12]])
     for i in range(1, 71):
         s = gba[G_ARMOR + 28 * i:G_ARMOR + 28 * i + 28]
-        for k, x in enumerate((s[5], s[4], element(s[8] | s[9] << 8), s[7])):
+        for k, x in enumerate((s[5], s[4], element(s[8] | s[9] << 8), nes_spell[s[7]])):
             arm[k].append(x)
         can.append((s[2], s[3]))
         if s[6] or any(s[10:14]):
@@ -310,8 +312,10 @@ def main():
     put("whocan.bin", struct.pack("<%dH" % len(words), *words))
 
     # items: kind of effect, where it works (4 anywhere, 1 menu, 2 battle), power
+    # (the GBA has the spells of the White and the Red Fang the wrong way round: White says Blizzara and casts Fira.  Here they do what they say)
+    says = {19: 20, 20: 19}
     put("items.bin", b"".join(gba[G_ITEM + 16 * k + 2:G_ITEM + 16 * k + 3] + gba[G_ITEM + 16 * k + 4:G_ITEM + 16 * k + 5]
-                              + gba[G_ITEM + 16 * k + 6:G_ITEM + 16 * k + 8] for k in range(43)))
+                              + gba[G_ITEM + 16 * says.get(k, k) + 6:G_ITEM + 16 * says.get(k, k) + 8] for k in range(43)))
 
     # prices
     price = bytearray(512)

@@ -26,6 +26,9 @@ NEW IN BUILD 29 (WHAT WAS STILL MISSING FROM DAWN OF SOULS)
   New game     it says what each class is good at
   Citadel of   speak to the old man before you sit on the throne. Until then it says why it
   Trials       does not work. The sage of Cornelia has a hint more
+  Correction   weapons and armor used as items in battle cast the right spells: Mage's Staff
+               Fira, Light Axe Diara, Healing Staff Heal... (before: Stona, Silence, Invis).
+               White Fang casts Blizzara and Red Fang Fira, as they say
 
 NEW IN BUILD 28
   Music        the nine songs that only Dawn of Souls has are back, arranged anew by hand: Mini
@@ -186,7 +189,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  29 2026-12-28  @@CRC@@  15 Puzzle, Game Clear data, world map names, window colors, cursor memory
+  29 2026-12-28  @@CRC@@  15 Puzzle, Game Clear data, world map names, window colors, right spells of gear
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew
   27 2026-12-27  5436BA98  the original NES music everywhere (the added songs are out)
   26 2026-12-27  C2CA94D0  the added songs: wrong octaves, slides, leading tunes
