@@ -55,7 +55,6 @@ U_SocRate:
     LDA soc_steps, X
     RTS
 soc_steps: .incbin "gba/soc_steps.bin"
-lut_MapTrack: .incbin "gba/map_tracks.bin"        ; for the 61 maps of the original: other music, or 0
 
 ;;  WorldRow: A = the row + 1 for the square (tmp+4, tmp+5) of a world.  Z set: this floor is no world
 WorldRow:
@@ -3307,17 +3306,12 @@ U_SocTileset:
 
 .segment "BANK_0F"
 
-;;  U_SocTrack: A = the music of the floor (of the original's maps: A stays, or what Dawn of Souls plays there)
+;;  U_SocTrack: A = the music of the map or floor
 U_SocTrack:
     BIT cur_map
     BMI :+
       LDX cur_tileset
       LDA lut_TilesetMusicTrack, X
-      LDX cur_map
-      LDY lut_MapTrack, X
-      BEQ @Exit
-      TYA
-    @Exit:
       RTS
   : JSR FloorPtr
     LDY #TRACK

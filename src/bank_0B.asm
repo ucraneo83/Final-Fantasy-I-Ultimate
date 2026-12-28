@@ -9,7 +9,6 @@
 
 
 .import U_SocBossLay, U_SocBossPal
-.import U_BattleTrack
 .import Battle_ReadPPUData_L, Battle_WritePPUData_L, CallMusicPlay_L, WaitForVBlank_L, UndrawNBattleBlocks_L
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
@@ -175,7 +174,7 @@ PrepBattleVarsAndEnterBattle:
     STA btl_soft2000            ; clear soft PPU regs
     STA btl_soft2001
     
-    FARJSR U_BattleTrack        ; (Ultimate: some battles have music of their own; A = $50, or that)
+    LDA #$50
     STA a:music_track           ; set music track and followup
     STA btl_followupmusic
     

@@ -19,7 +19,7 @@ T.run(function()
     T.w(0x45, 0x80 + tonumber(os.getenv("ONRAC"))); T.wait(300); T.check(T.r(S.cur_map) == 6, "in Onrac")
     T.w(S.u_ride, 1); T.w(S.tileprop, 0x80); T.w(S.tileprop + 1, 32); T.press("down", 10, 0)
     T.w(S.tileprop, 0x80); T.w(S.tileprop + 1, 32)
-    T.check(T.till(function() return T.r(S.tune_on) ~= 0 end, 400), "the ride begins"); 
+    T.check(T.till(function() return T.r(S.u_ride) ~= 0 end, 400), "the ride begins"); 
     for i = 1, 8 do T.wait(85); shot("ride") end
     T.till(function() return T.r(S.u_ride) == 0 end, 400); T.wait(150); shot("shrine")
     T.check(T.r(S.cur_map) == 44, "in the Sunken Shrine: map %d", T.r(S.cur_map))

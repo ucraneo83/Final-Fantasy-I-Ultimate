@@ -40,8 +40,8 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 - Eleven new attacks (numbers 26-36 of the enemy attacks). HP, statistics, spells, attacks and what they leave are the GBA's.
 
 ## Music
-Mini Boss Battle, Boss Battle A and B, Last Boss, Church and The Ruined Castle, arranged for the NES's four voices by `tools/tunes.py`;
-the player is `src/tuneplay.inc`. In the normal game, temples, inns and those battles have them where Dawn of Souls has them.
+The NES game's own songs everywhere (`TRACK` in `tools/soc.py`): the bosses have the battle's, the old castle the castle's, the ghosts' floor the
+Temple of Chaos's. Builds 21 to 26 had nine songs of Dawn of Souls, arranged for the NES: they did not fit next to the original's.
 
 ## Figures and the ride in the barrel
 - `tools/soc_people.py` reads which frame is down, up and left from the GBA's own animations (they are not in the same order for all).
@@ -49,17 +49,10 @@ the player is `src/tuneplay.inc`. In the normal game, temples, inns and those ba
   with two pictures (the statues of the Fiends, the dancers). `Things` in `src/ult_soc.asm` shows them.
 - The hide-and-seek asks for the kid with the black, blue or red hair: exactly one child of the town has each.
 - `src/ult_ride.asm`, `tools/ride.py`: the barrel in Onrac asks first; then the ride down to the Sunken Shrine (light, ruins, bubbles,
-  fish) with "Into the Depths", and up again on the way back. A or Start ends it early.
-
-## Music
-`tools/tunes.py`. The GBA's samples do not all sound at the key that is written: some are an octave or two away, the organ 18 half tones,
-the horn 9 (`SOUNDS`, measured from the samples). The arrangement takes the notes that are heard. Compared with the GBA's song played from its
-own samples, the harmony (12 half tones, 4 times a second) agrees in all of them. `test/notes.py` measures the samples once more by itself and
-finds every note of the finished tunes on the GBA, with no octave leap of its own. A slide becomes one note for each half tone. In each bar the
-melody is the instrument that leads there (`SONGS`). Inn, Game Over and The Lute are not arranged: the NES has
-them itself, note for note (the music of its shops, `$52` and the Prelude).
+  fish) with the music of the Sunken Shrine, and up again on the way back. A or Start ends it early.
 
 ## What is not like on the GBA
+- The songs that only Dawn of Souls has are not in: the original's play in their places.
 - A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
 - The five gardens have fewer dancers side by side: the NES shows eight sprites in a line.
 - The walks and gestures of people in the story scenes of the normal game are the NES's.
@@ -68,7 +61,7 @@ them itself, note for note (the music of its shops, `$52` and the Prelude).
 ## Tests
 `test/t_all.py` compares maps, people, texts, monsters, attacks, pictures and music with the user's Dawn of Souls ROM, `test/t_sources.py` every item,
 shop and chest. `test/t_soul.py` plays the first two dungeons, `test/t_deep.py` the last two (each special floor by itself, and whole visits on foot with
-every chest), `test/t_tunes.py` listens to the new music.
+every chest), `test/t_music.py` looks which song plays where.
 
 ## GBA tables
 Dungeons 0x2187F8 (12 bytes: floors with a fixed place, first of them, pool, first of the pool, places, chest contents), floors 0x217E08 (12: group,

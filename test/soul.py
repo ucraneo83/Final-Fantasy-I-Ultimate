@@ -201,3 +201,38 @@ def moves(h, slot):
     else:
         ok = kind == 0x1D and set(order) == {2, 3} and long_ == {16}
     return ok, order, long_
+
+
+def scores():
+    """where the original's driver can be reading in each of its songs: {song: three sets of addresses}, out of the user's NES ROM"""
+    P = open(VANILLA, "rb").read()[16:][0x34000:0x38000]
+    word, out = lambda a: P[a - 0x8000] | P[a - 0x7FFF] << 8, {}
+    for song in range(0x41, 0x59):
+        rows = []
+        for c in range(3):
+            p, seen = word(0x8000 + 8 * (song - 0x41) + 2 * c), set()
+            todo = [p]
+            while todo:
+                p = todo.pop()
+                while 0x8000 <= p < 0xC000 and p not in seen:
+                    seen.add(p)
+                    b = P[p - 0x8000]
+                    if b == 0xFF:
+                        break
+                    if 0xD0 <= b < 0xD8:                    # (back, for good or some times)
+                        todo.append(word(p + 1))
+                        if b == 0xD0:
+                            break
+                        p += 3
+                    else:
+                        p += 2 if b == 0xF8 else 1
+            rows.append(seen)
+        out[song] = rows
+    return out
+
+
+def playing(g, S_=[]):
+    """the songs of the original that can be the one that plays now (some share a voice)"""
+    S_ = S_ or S_.append(scores()) or S_
+    at = [g.r(0xB0 + 16 * c) | g.r(0xB1 + 16 * c) << 8 for c in range(3)]
+    return {k for k, rows in S_[0].items() if all(a in r or not r for a, r in zip(at, rows))}

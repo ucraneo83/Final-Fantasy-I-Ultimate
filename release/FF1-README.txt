@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 26, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 C2CA94D0   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 27, 2026-12-27
+Final Fantasy - Ultimate.nes   CRC32 @CRC@   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -9,13 +9,19 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 25 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 26 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
 
-NEW IN BUILD 26
+NEW IN BUILD 27
+  Music        the nine songs added from Dawn of Souls are out: they did not fit next to the
+               NES's own. Boss battles, churches, old castles, the scene at the bridge, the
+               crystals and the ride in the barrel have the original NES music again. The opening
+               film keeps its song.
+
+NEW IN BUILD 26 (these songs are out again)
   Music        the added songs checked again note by note. Harp runs no longer jump an octave
                (The Crystals, Boss Battle B, Into the Depths); the bells of the Ruined Castle are
                at their right pitch; slides go up or down as on the GBA; in Mini Boss Battle,
@@ -162,6 +168,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  27 2026-12-27  @CRC@  the original NES music everywhere (the added songs are out)
   26 2026-12-27  C2CA94D0  the added songs: wrong octaves, slides, leading tunes
   25 2026-12-27  E1823B09  inn, lute and Game Over: the original's own music
   24 2026-12-27  BFDB944B  the added songs: right keys and octaves
