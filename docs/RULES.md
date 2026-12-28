@@ -119,18 +119,43 @@ Dawn of Souls 0x5B534 and 0x6682C, compared step by step (`test/gba_compare.py m
 
 ## Main menu
 - Magic: SELECT forgets a spell, after a question; the ones behind it move up.
-- Config has the bestiary: 194 monsters (127 of the normal game, not Chaos: nothing can be saved after him; 67 of the extra dungeons), known
+- Config has the bestiary: 195 monsters (128 of the normal game, with Chaos since build 29: Game Clear data keeps him; 67 of the extra dungeons), known
   once defeated, with picture, numbers, weak and strong points and what they leave. The
   pictures are the NES's, found in the formations at build time. Kept in each file.
 - New game: the D-pad goes to any of the four characters, A writes a name, B changes the class, SELECT gives one of the
   GBA's names (the 25 with up to 4 letters), START goes on (who has no name gets one) and asks once.
 - Order (it was only on SELECT), Config and Save are new.
-- Config: dash with B held or always (B then walks); the battle cursor starts on Attack or
-  where each character left it (command, spell, item); battle speed. Kept in the save.
+- Config: dash with B held or always (B then walks); cursor: Default or Memory. With Memory the battle menu opens where
+  each character left it (command, spell, item), and since build 29 the main menu, the character, the item list, the slot of
+  Equip and the spell as well, as on the GBA; battle speed; the colour of the windows. Kept in the save.
+- Window colour (build 29): the GBA mixes red, green and blue in 8 steps each. Here it is one of 26 colours of the NES on
+  which white letters can be read (`lut_WindowColors`); it holds for menus, shops and texts. The battle keeps its black boxes.
+- New game: under the four characters it says what the class of the chosen one is good at (GBA 0x1E1690).
 - Save works anywhere, inside of towns and dungeons too, and shows the place and the time
   played. The maps on the way back are saved with it, so stairs, Teleport and Exit work as
   before. More than 10 maps deep (only in the pillars of the Citadel of Trials) the nearest
   ones are left out: Teleport then goes further back.
+
+## The 15 Puzzle (build 29, `src/ult_puzzle.inc`)
+On the ship: hold A and press B 23 times (NES: B 55 times, always 100 gil). As on the GBA (0x3C144-0x3E500): it asks first; a clock;
+pieces in their place are red; START shows the three best times, times won and played and the win rate, and the clock stands
+still; B asks whether to stop, and hides the pieces. The first records are 0:30, 1:00 and 2:00.
+- Solved: something from the list of the record that was broken (1st: Megalixir; 2nd: Turbo Ether, Elixir, Remedy, Hermes' Shoes,
+  Emergency Exit; 3rd: fangs, curtains, Spider's Silk, Vampire Fang, Cockatrice Claw), and always one of Potion, Antidote, Gold
+  Needle, Ether, Eye Drops, Echo Grass, Phoenix Down or 100 gil (0x1DC318).
+- 4096 random steps of the empty place mix it. The song is Build that Bridge!, then the victory.
+- `test/t_puzzle.py` solves it with the pad.
+
+## Game Clear data (build 29, `U_GameClear`)
+After THE END a button leads on: the game can be saved as Game Clear data. Choosing that file starts a new game that keeps the
+bestiary, and nothing else (GBA 0x4E794). The file stays; saving over it warns.
+
+## The world map (build 29, `src/ult_map.asm`)
+B and SELECT, as before. The pad goes through the GBA's list: here, the ship, the airship, and each of the 29 places where the
+party has been. The title of the picture becomes the name, a second mark blinks at the place.
+
+## The Citadel of Trials (build 29)
+The throne works when the old man has been spoken to (NES: at once, with the crown). Before that it says why.
 
 ## Moving
 - B held: twice the speed in towns and dungeons. Not on the world map.
@@ -179,14 +204,16 @@ Inns and tents save to the file in use, and after loading one stands on the worl
 original; Save in the menu keeps the exact place. A new game without one takes the first empty file, and if
 there is none it is not saved there (the inn says so). A damaged file counts as empty.
 
+- $60E7 the best times, $6017 won, $6019 played, $601B the colour of the windows; bit 7 of $60F4: Game Clear data. Bit 3 of
+  `game_flags` + map: the party was there.
 - $6400-$6BD2: 3 x 667 bytes: "U4", checksum, the used parts of $6000-$63FF (`lut_Kept`) and
   the bestiary. `src/ult_files.asm`. The battle's own memory, which was there, is now $0400-$07FF
   (the map's tiles are loaded again after a battle).
 - A save of the original game or of builds 1-4 (1 KB at $6400) becomes file 1. Original: level,
   stats, spells and the gear in use stay, the other gear goes to the bag, the MP are estimated
   from the level, and the EXP are moved inside the level's range of the new table.
-- Inside the game: "FF1" and a format number at $60F0 (3: new item numbers; 2, of builds
-  1-3, is converted: `u_oldid`). $60F4-$60FA: Config, battle speed and the time played; $6324 and
+- Inside the game: "FF1" and a format number at $60F0 (4: with the records of the puzzle; 3, of builds 4-28, gets the first
+  records; 2, of builds 1-3, has other item numbers: `u_oldid`). $60F4-$60FA: Config, battle speed and the time played; $6324 and
   on ($A5 = inside of a map): the place and the maps on the way back.
 
 ## The bridge is built (`U_Scene`, `scene()` in `tools/soc.py`)

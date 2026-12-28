@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 28 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `6FEEF226`
+Build 29 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `@@CRC@@`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -65,6 +65,20 @@ screenshot and the save file (`.sav`) are enough.
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
+| The 15 Puzzle: how it is asked for, mixing, clock, records, every prize list against the GBA ROM, a whole game solved with the pad, the save | 68 checks |
+| Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
+| Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
+| World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 29
+- **15 Puzzle**: on the ship hold A and press B 23 times. Is it easy to play with your buttons? Does the music go on without a stop? Is the
+  prize in your bag afterwards?
+- **Game Clear data**: after THE END press A. Save it into a free file, then choose that file in Load Game: a new party, and in Config
+  the bestiary of the old game.
+- **World map** (B and SELECT): left and right. Is the name easy to read, and the red mark easy to see?
+- **Config**: the colors of the windows (which do you like?), and "Cursor: Memory" in the menus.
+- **Citadel of Trials**: the throne before and after speaking to the old man.
+- **New game**: the two lines about each class.
 
 ## New in build 28
 - Nine songs of Dawn of Souls, arranged anew: Garland, Astos and the Vampire (Mini Boss Battle), the Fiends and the bosses of the extra dungeons
