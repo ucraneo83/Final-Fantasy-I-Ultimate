@@ -904,13 +904,14 @@ dlg_line        = $0352     ; 25 tiles
 dlg_item        = $036C     ; 18: item name for the chest text, 0 = end
 
   ; kept in the save
-cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the battle cursor remembers, bit 7 = Game Clear data
+cfg_flags       = unsram + $F4      ; bit 0 = dash without B (B walks), bit 1 = the cursors remember, bit 7 = Game Clear data
 cfg_speed       = unsram + $F5      ; battle speed + 1, 0 = never set
 play_time       = unsram + $F7      ; frames, seconds, minutes, hours
 pz_best         = unsram + $E7      ; 9: the 15 Puzzle: the three best times, in frames
 pz_won          = unsram + $17      ; 2: how often it was solved,
 pz_played       = unsram + $19      ; 2:  and played
-cfg_color       = unsram + $1B      ; the colour of the windows: a number of the NES, 0 = as ever
+cfg_color       = unsram + $1B      ; the colour of the windows: 0-25, 0 = blue as ever (lut_WindowColors)
+WINDOW_COLORS   = 26
 
   ; where the party was, when the game was saved in the menu inside of a map: only
   ;  in the save, not while playing (bytes of the magic data that nothing uses)
@@ -931,6 +932,14 @@ SM_MAXLEVELS    = 10
   ; where the battle cursor was (Config: Memory)
 mem_cmd         = $03B5     ; 4: the command, by character
 mem_list        = $03B9     ; 5: the entry of the spell list, by character, and of the item list
+  ; where the cursor was in the menus (the same setting); below the stack
+mem_menu        = $010A     ; 6: main menu, character, item, kind of items, slot of Equip, spell
+MEM_MAIN        = 0
+MEM_CHAR        = 1
+MEM_ITEM        = 2
+MEM_KIND        = 3
+MEM_SLOT        = 4
+MEM_SPELL       = 5
 
   ; buying and selling (the shop's own bytes are where strings are made)
 sh_item         = $0344

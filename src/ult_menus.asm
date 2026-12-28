@@ -6,7 +6,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_Config, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc
 
 .import FarJsr, ItemName, SpellName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
@@ -229,8 +229,14 @@ GetStats:                       ; u_stats = damage, hit, defense, evade as they 
 ;;  U_EquipMenu: the equip screen of character submenu_targ
 
 U_EquipMenu:
-    LDA #0
-    STA u_slot
+    LDA cfg_flags               ; the first slot, or where the cursor was ("Cursor: Memory")
+    AND #2
+    BEQ :+
+      LDA mem_menu+MEM_SLOT
+      CMP #5
+      BCC :+
+        LDA #0
+  : STA u_slot
   EquipOpen:                    ; draw everything, with the screen off
     LDA #0
     STA $2001
@@ -294,6 +300,8 @@ U_EquipMenu:
     JSR EquipFrame
     LDX joy_b
     BEQ :+
+      LDA u_slot
+      STA mem_menu+MEM_SLOT
       RTS
   : LDX joy_a
     BNE @Open
@@ -965,149 +973,6 @@ U_DrawItemPage:
     AND #$0F
     BNE @Entry
     RTS
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;  U_Config: dash, battle cursor, battle speed
-
-CFG_LINES = 4
-
-U_Config:
-    LDA #0
-    STA u_cur
-ConfigAgain:                    ; (back from the bestiary: the cursor stays on its line)
-    LDA #0
-    STA $2001
-    STA menustall
-    FARJSR ClearNT
-    BOXAT 1, 2, 10, 3
-    BOXAT 1, 5, 30, 11
-    BOXAT 1, 16, 30, 6
-    TEXTAT 2, 3, CfTitle
-    TEXTAT 4, 7, CfNames
-    TEXTAT 3, 18, CfHelp
-    JSR DrawConfig
-    FARJSR TurnMenuScreenOn_ClearOAM
-    LDA #1
-    STA menustall
-    LDA #$0F
-    STA joy_prevdir
-  @Loop:
-    LDA u_cur
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    ADC #7*8
-    STA spr_y
-    LDA #$10
-    STA spr_x
-    JSR ClearOAM
-    JSR DrawCursor
-    JSR FrameButtons            ; A = directions just pressed
-    LDX joy_b
-    BEQ :+
-      RTS
-  : LDX joy_a                   ; (A is like right)
-    BEQ :+
-      LDX u_cur                 ; the last line: the bestiary
-      CPX #3
-      BNE @AIsRight
-        FARJSR U_Bestiary
-        LDA #3
-        STA u_cur
-        JMP ConfigAgain
-  @AIsRight:
-      LDX #0
-      STX joy_a
-      LDA #$01
-  : LSR A
-    BCS @Right
-    LSR A
-    BCS @Left
-    LSR A
-    BCS @Down
-    LSR A
-    BCC @Again
-      DEC u_cur
-      BPL @Again
-      LDA #CFG_LINES-1
-      STA u_cur
-  @Again:
-      JMP @Loop
-  @Down:
-      INC u_cur
-      LDA u_cur
-      CMP #CFG_LINES
-      BNE @Again
-      LDA #0
-      STA u_cur
-      BEQ @Again
-  @Left:
-      LDA #7                    ; (-1)
-      BNE @Change
-  @Right:
-      LDA #1
-  @Change:
-    LDX u_cur
-    BEQ @Dash
-    DEX
-    BEQ @Memory
-    DEX
-    BEQ :+
-      JMP @Loop                 ; (the bestiary has nothing to change)
-  :
-      CLC
-      ADC respondrate
-      AND #7
-      STA respondrate
-      TAX
-      INX
-      STX cfg_speed
-      BPL @Redraw
-  @Dash:
-      LDA #1
-      BNE @Flip
-  @Memory:
-      LDA #2
-  @Flip:
-      EOR cfg_flags
-      STA cfg_flags
-  @Redraw:
-    JSR DrawConfig
-    JMP @Loop
-
-DrawConfig:                     ; the values
-    LDA cfg_flags
-    LSR A
-    BCS :+
-      TEXTAT 19, 7, CfHold
-      JMP :++
-  : TEXTAT 19, 7, CfAlways
-  : LDA cfg_flags
-    AND #2
-    BNE :+
-      TEXTAT 19, 9, CfReset
-      JMP :++
-  : TEXTAT 19, 9, CfMemory
-  : LDA respondrate
-    CLC
-    ADC #$81
-    STA str_buf
-    LDA #0
-    STA str_buf+1
-    LDA #19
-    STA eq_x
-    LDA #11
-    STA eq_y
-    JMP DrawBuf
-
-CfTitle:  .byte "Config", 0
-CfNames:  .byte "Dash", 1, "Battle cursor", 1, "Battle speed", 1, "Bestiary", 0
-CfHold:   .byte "Hold B", 0
-CfAlways: .byte "Always", 0
-CfReset:  .byte "Reset ", 0
-CfMemory: .byte "Memory", 0
-CfHelp:   .byte "Left and right: change", 5, "A on Bestiary: open it", 5, "B: back", 0
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_ShopAmount: how many of sh_item (at sh_price) to buy, or to sell for half the

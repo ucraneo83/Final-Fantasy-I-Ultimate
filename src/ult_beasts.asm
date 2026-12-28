@@ -5,12 +5,12 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_Bestiary
+.export U_Config
 
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error, MonsterName, ItemName, LoadMonsterCHR
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_5Digit
 .import U_SocBeast, U_SocBossCHR, U_SocBossShow
-.import ChaosPicture, LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
+.import WindowColor, DrawPalette, WaitForVBlank_L, ChaosPicture, LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
 
 BANK_THIS = $14
 BEASTS    = 195
@@ -19,6 +19,8 @@ CHAOS     = 127
 bs_cur      = $0344             ; 0-194: the entry
 bs_pic      = $034D             ; picture: page + $10 second + $20 large, or $40 a Fiend, or $80 a boss of Soul of Chaos
 bs_x        = $0345
+cf_cur      = $0350             ; the line of Config
+CF_LINES    = 5
 bs_y        = $0346
 bs_n        = $0347
 bs_v        = $0348             ; 2
@@ -116,6 +118,190 @@ Id:
     RTS                         ; (all of them, in this order; builds before 29 left out Chaos)
 
 lut_Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+U_Config:
+    LDA #0
+    STA cf_cur
+  Config:
+    LDA #0
+    STA $2001
+    STA menustall
+    FARJSR ClearNT
+    BOXAT 1, 2, 10, 3
+    BOXAT 1, 5, 30, 13
+    BOXAT 1, 18, 30, 6
+    TEXTAT 2, 3, CfTitle
+    TEXTAT 4, 7, CfNames
+    TEXTAT 3, 20, CfHelp
+    JSR DrawConfig
+    FARJSR TurnMenuScreenOn_ClearOAM
+    LDA #1
+    STA menustall
+    LDA #$0F
+    STA joy_prevdir
+  @Loop:
+    LDA cf_cur
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    ADC #7*8
+    STA spr_y
+    LDA #$10
+    STA spr_x
+    JSR ClearOAM
+    JSR DrawCursor
+    JSR Buttons
+    LDX joy_b
+    BEQ :+
+      RTS
+  : LDX joy_a                   ; (A is like right)
+    BEQ :+
+      LDX cf_cur                ; the last line: the bestiary
+      CPX #CF_LINES-1
+      BNE @AIsRight
+        JSR U_Bestiary
+        LDA #CF_LINES-1
+        STA cf_cur
+        JMP Config
+  @AIsRight:
+      LDX #0
+      STX joy_a
+      LDA #$01
+  : LSR A
+    BCS @Right
+    LSR A
+    BCS @Left
+    LSR A
+    BCS @Down
+    LSR A
+    BCC @Loop
+      DEC cf_cur
+      BPL @Loop
+      LDA #CF_LINES-1
+      STA cf_cur
+  @Again:
+      JMP @Loop
+  @Down:
+      INC cf_cur
+      LDA cf_cur
+      CMP #CF_LINES
+      BNE @Again
+      LDA #0
+      STA cf_cur
+      BEQ @Again
+  @Left:
+      LDY #<-1
+      BNE @Change
+  @Right:
+      LDY #1
+  @Change:
+    LDX cf_cur
+    BEQ @Dash
+    DEX
+    BEQ @Memory
+    DEX
+    BEQ @Speed
+    DEX
+    BNE @Again                  ; (the bestiary has nothing to change)
+      TYA                       ; the colour of the windows
+      CLC
+      ADC cfg_color
+      BPL :+
+        LDA #WINDOW_COLORS-1
+    : CMP #WINDOW_COLORS
+      BCC :+
+        LDA #0
+    : STA cfg_color
+      JSR WindowColor
+      STA cur_pal+2             ; (the box of the orbs and the others of the main menu)
+      STA cur_pal+6
+      STA cur_pal+10
+      JSR WaitForVBlank_L
+      JSR DrawPalette
+      LDA #0
+      STA $2005
+      STA $2005
+      BEQ @Redraw
+  @Speed:
+      TYA
+      CLC
+      ADC respondrate
+      AND #7
+      STA respondrate
+      TAX
+      INX
+      STX cfg_speed
+      BPL @Redraw
+  @Dash:
+      LDA #1
+      BNE @Flip
+  @Memory:
+      LDA #0                    ; (nothing remembered yet)
+      LDX #5
+    : STA mem_menu, X
+      DEX
+      BPL :-
+      LDA #2
+  @Flip:
+      EOR cfg_flags
+      STA cfg_flags
+  @Redraw:
+    JSR DrawConfig
+    JMP @Loop
+
+DrawConfig:                     ; the values
+    LDA cfg_flags
+    LSR A
+    BCS :+
+      TEXTAT 19, 7, CfHold
+      JMP :++
+  : TEXTAT 19, 7, CfAlways
+  : LDA cfg_flags
+    AND #2
+    BNE :+
+      TEXTAT 19, 9, CfReset
+      JMP :++
+  : TEXTAT 19, 9, CfMemory
+  : LDA #$FF
+    STA str_buf+1
+    LDA #0
+    STA str_buf+2
+    LDA respondrate
+    CLC
+    ADC #$81
+    STA str_buf
+    LDX #19
+    LDY #11
+    JSR DrawStr
+    LDX cfg_color               ; 1-26
+    INX
+    TXA
+    LDX #0
+    FARJSR U_Dec3
+    LDX #0
+    LDA u_dig+1
+    CMP #$FF
+    BEQ :+
+      STA str_buf
+      INX
+  : LDA u_dig+2
+    STA str_buf, X
+    LDA #$FF
+    STA str_buf+1, X
+    LDA #0
+    STA str_buf+2, X
+    LDX #19
+    LDY #13
+    JMP DrawStr
+
+CfTitle:  .byte "Config", 0
+CfNames:  .byte "Dash", 1, "Cursor", 1, "Battle speed", 1, "Window color", 1, "Bestiary", 0
+CfHold:   .byte "Hold B", 0
+CfAlways: .byte "Always", 0
+CfReset:  .byte "Default", 0
+CfMemory: .byte "Memory ", 0
+CfHelp:   .byte "Left and right: change", 5, "A on Bestiary: open it", 5, "B: back", 0
 
 U_Bestiary:
     LDA #0

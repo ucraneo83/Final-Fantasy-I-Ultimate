@@ -12,7 +12,7 @@
 
 .export FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .export LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
-.export CyclePalettes, DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
+.export WindowColor, CyclePalettes, DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadBatSprCHRPalettes, LoadPrice
 .export lut_RNG, SwapBtlTmpBytes_L, FormatBattleString_L, BattleScreenShake_L, BattleRNG_L
 .export BattleWaitForVBlank_L, Battle_WritePPUData_L, Battle_ReadPPUData_L, CallMinimapDecompress
 .export DrawCombatBox_L, UndrawNBattleBlocks_L, DrawCommandBox_L, DrawRosterBox_L
@@ -1280,6 +1280,35 @@ EnterMap:                ; the last thing when a map is entered: A = the row of 
     STA battlecounter
     JMP GetSMTilePropNow
 
+;;  WindowColor: cur_pal+$E and A = the colour of the windows (Config, as in Dawn of Souls; there red, green and blue
+;;  have 8 steps, here it is one of the NES's colours on which white letters can be read).  X, Y kept
+WindowColor:
+    TXA
+    PHA
+    LDX cfg_color
+    CPX #WINDOW_COLORS
+    BCC :+
+      LDX #0
+  : LDA lut_WindowColors, X
+    STA cur_pal+$E
+    PLA
+    TAX
+    LDA cur_pal+$E
+    RTS
+lut_WindowColors:
+    .BYTE $01,$02,$03,$04,$05,$06,$07,$08,$09,$0A,$0B,$0C,$00,$0F, $11,$12,$13,$14,$15,$16,$17,$18,$19,$1A,$1B,$1C
+  .assert * - lut_WindowColors = WINDOW_COLORS, error, "the colours of the windows"
+
+BorderBlue:
+    JSR WindowColor
+    JMP BorderColor
+
+MapPalettes:                    ; the colours of a map, and its windows
+    JSR LoadMapPalettes
+    JSR WindowColor
+    STA inroom_pal+$E
+    RTS
+
     .RES 207 - (* - StepCode), $FF       ; (the code behind stays where it is)
 
 
@@ -1661,7 +1690,7 @@ PrepOverworld:
 
     JSR LoadOWCHR           ; load up necessary CHR
     JSR LoadOWTilesetData   ; the tileset
-    JSR LoadMapPalettes     ; palettes
+    JSR MapPalettes         ; palettes
     JSR DrawFullMap         ; then draw the map
 
     LDA ow_scroll_x      ; get ow scroll X
@@ -3587,7 +3616,7 @@ PrepStandardMap:
 
     JSR LoadSMCHR           ; load all the necessary CHR
     JSR LoadSMTiles_Chests  ; load tileset and TSA data (Ultimate: the opened chests look open)
-    JSR LoadMapPalettes     ; load palettes
+    JSR MapPalettes         ; load palettes
     JSR DrawFullMap         ; draw the map onto the screen
 
     LDA sm_scroll_x         ; get the map x scroll
@@ -10478,13 +10507,14 @@ LoadBatSprCHRPalettes:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 LoadBorderPalette_Blue:
-    LDA #$01
-    BNE :+         ; always branches
+    JMP BorderBlue      ; Ultimate: blue, or what was chosen in Config
+    NOP
 
 LoadBorderPalette_Black:
     LDA #$0F
 
-    :  STA cur_pal+$E   ; Black or Blue goes to color 2
+BorderColor:
+       STA cur_pal+$E   ; Black or Blue goes to color 2
        LDA #$0F
        STA cur_pal+$C   ; Black always to color 0
        LDA #$00

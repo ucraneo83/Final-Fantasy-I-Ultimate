@@ -18,6 +18,7 @@
 .import FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
+.import WindowColor
 
 .import FarJsr, SpellName, LoadSpellPrice
 .import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoName, U_Forget
@@ -34,6 +35,62 @@ BANK_THIS = $0E
 
 lut_ShopStrings:
   .include "gba/shoptext.inc"      ; (tools/dos_text.py)
+;;  Ultimate: with "Cursor: Memory" in Config the menus open where the cursor was, as in Dawn of Souls: the main menu, the
+;;  character, the items (or key items), the slot of Equip (U_EquipMenu), the spell.
+Recall:                         ; A = what is remembered (X = MEM_...), 0 with "Default"
+    LDA cfg_flags
+    AND #2
+    BEQ :+
+      LDA mem_menu, X
+  : RTS
+RecallMain:
+    LDX #MEM_MAIN
+    JSR Recall
+    CMP #7
+    BCC :+
+      LDA #0                    ; (memory that was never written)
+  : STA cursor
+    RTS
+RecallItem:                     ; and its page
+    LDX #MEM_ITEM
+    JSR Recall
+    CMP cursor_max
+    BCC :+
+      LDA #0
+  : STA cursor
+    AND #$F0
+    BEQ :+
+      LDA #1
+      STA menustall
+      FARJSR U_DrawItemPage
+  : RTS
+KeepItem:
+    LDA cursor
+    STA mem_menu+MEM_ITEM
+    LDA il_mode
+    STA mem_menu+MEM_KIND
+    RTS
+RecallSpell:                    ; X = character + the first spell: the cursor there, or on the one remembered
+    TXA
+    PHA
+    AND #$1F
+    STA cursor
+    PLA
+    AND #$C0
+    STA tmp
+    LDX #MEM_SPELL
+    JSR Recall
+    AND #$1F
+    ORA tmp
+    TAX
+    LDA ch_spells, X            ; (this character may not have one there)
+    BEQ :+
+      TXA
+      AND #$1F
+      STA cursor
+  : CLC
+    RTS
+
   .res lut_ShopStrings + $300 - *, 0      ; (the shop data has absolute addresses)
   .assert * = $8300, error, "the shop data has moved"
 
@@ -6445,6 +6502,10 @@ EnterMainMenu:
       STA cur_pal, X          ; and write it to the palette buffer
       DEX
       BPL @Loop               ; loop until X wraps ($0C colors copied)
+    JSR WindowColor           ; Ultimate: the colour of the windows
+    STA cur_pal+2
+    STA cur_pal+6
+    STA cur_pal+10
 
 ;; ResumeMainMenu is called to redraw and reenter the main menu from other
 ;;  sub menus (like from the item menu).  This will redraw the main menu, but
@@ -6459,8 +6520,8 @@ ResumeMainMenu:
     JSR DrawMainMenu                ; draw the main menu
     JSR TurnMenuScreenOn_ClearOAM   ; then clear OAM and turn the screen on
 
-    LDA #0
-    STA cursor                      ; flush cursor, joypad, and prev joy directions
+    JSR RecallMain                  ; the cursor: the top, or where it was
+    LDA #0                          ; flush joypad, and prev joy directions
     STA joy
     STA joy_prevdir
 
@@ -6483,6 +6544,8 @@ MainMenuLoop:
     JMP MainMenuLoop              ;  rinse, repeat
 
   @B_Pressed:
+    LDX cursor
+    STX mem_menu+MEM_MAIN
     LDA #0            ; turn PPU off
     STA $2001
     STA joy_a         ; flush A, B, and Start joypad recordings
@@ -6496,6 +6559,7 @@ MainMenuLoop:
   @A_Pressed:
     JSR PlaySFX_MenuSel         ; play the selection sound effect
     LDA cursor                  ; get the cursor
+    STA mem_menu+MEM_MAIN
     BNE @NotItem                ; if zero.... (ITEM)
 
     @Item:
@@ -6563,8 +6627,7 @@ MainMenuLoop:
       JMP ResumeMainMenu
 
 @EscapeSubTarget:             ; if they escaped the sub target menu...
-    LDA #0
-    STA cursor                ; reset the cursor to zero
+    JSR RecallMain            ; reset the cursor
     LDA #7
     STA cursor_max              ; and reset cursor_max (main menu options)
     JMP MainMenuLoop          ; then return to main menu loop
@@ -6585,7 +6648,9 @@ MainMenuLoop:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 MainMenuSubTarget:
-    LDA #0              ; clear the cursor
+    LDX #MEM_CHAR       ; the first character, or the last one that was chosen
+    JSR Recall
+    AND #3
     STA cursor
 
   @Loop:
@@ -6609,6 +6674,7 @@ MainMenuSubTarget:
   @A_Pressed:
     LDA cursor         ; if A pressed, record the submenu target
     STA submenu_targ
+    STA mem_menu+MEM_CHAR
     CLC                ; then clear C to indicate a target has been selected
     RTS                ; and exit!
 
@@ -6693,6 +6759,8 @@ MagicMenu_Loop:
     JMP EnterMagicMenu        ; (all is drawn again)
 
   @B_Pressed:
+    LDA cursor
+    STA mem_menu+MEM_SPELL
     RTS                       ; if B pressed, just exit
 
   @A_Pressed:
@@ -7086,7 +7154,9 @@ UseMagic_GetRequiredMP:         ; mp_required = the spell under the cursor (0-63
 
 
 EnterItemMenu:
-    LDA #0
+    LDX #MEM_KIND
+    JSR Recall
+    AND #1
     STA il_mode
 EnterItemMenu_Again:
     LDA #0
@@ -7130,8 +7200,8 @@ ResumeItemMenu:
       JMP MenuWaitForBtn_SFX  ; then just wait for A or B to be pressed -- then exit
 
     ; otherwise (player has at least 1 item in inventory)
-:   LDA #0
-    STA cursor         ; clear the current cursor position       
+:   JSR RecallItem     ; the first one, or where the cursor was
+    LDA #0
     STA joy            ; clear joy data
     STA joy_prevdir    ; and previous joy directionals
     STA descboxopen
@@ -7167,6 +7237,8 @@ ItemMenu_Loop:
     LDA joy_select          ; Ultimate: items or key items
     BEQ :+
       JSR PlaySFX_MenuSel
+      LDA #0
+      STA mem_menu+MEM_ITEM
       LDA il_mode
       EOR #1
       STA il_mode
@@ -7176,9 +7248,10 @@ ItemMenu_Loop:
     JMP ItemMenu_Loop       ; then continue the loop
 
   @Exit:
-    RTS
+    JMP KeepItem
 
   @APressed:
+    JSR KeepItem
     JSR PlaySFX_MenuSel        ; play the menu selection sound effect
     LDA #0
     STA sh_delay
@@ -9062,11 +9135,7 @@ DrawMagicMenuMainBox:
     RTS
 
   @FoundSpell:
-    TXA             ; if we found a spell... move which spell into A
-    AND #$1F        ;  and mask out which spell it is (remove the char index)
-    STA cursor      ;  and store it in the current cursor
-    CLC             ; then CLC to indicate the character has a spell
-    RTS             ; and exit
+    JMP RecallSpell ; if we found a spell: the cursor there, C clear
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
