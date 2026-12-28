@@ -1495,8 +1495,7 @@ class Chunks:
 
 # the music of the GBA's floors as the NES has it: castle, world, sea shrine, ice, town, houses, Matoya's cave, Temple of Fiends, marsh, earth, sky castle...
 TRACK = {0x03: 0x48, 0x04: 0x44, 0x05: 0x4C, 0x06: 0x4A, 0x07: 0x47, 0x08: 0x4F, 0x09: 0x4F, 0x0A: 0x45, 0x0B: 0x4E, 0x0C: 0x4B, 0x0F: 0x49, 0x10: 0x4D,
-         0x14: 0x52, 0x16: 0x4F, 0x1E: 0x42, 0x1F: 0x48}
-TRACK_OF = {176: 0x4C}      # (the ghosts' floor has the church's song on the GBA; the NES's churches have the music of the shops)
+         0x14: 0x52, 0x16: 0x64, 0x1E: 0x68, 0x1F: 0x66}
 
 
 def build(g, prg, put, where):
@@ -1571,7 +1570,7 @@ def build(g, prg, put, where):
         inc += ["SocFloor%d:                     ; GBA map %d" % (k, f["n"]), "  .word SocMap%d" % k, "  .byte <.BANK(SocMap%d)" % k,
                 row(f["set"] if isinstance(f["set"], int) else SETS.index(f["set"]), len(f["objects"]), *big),
                 "  .word SocPeople%d, SocPics%d" % (k, k), row(*f["pal"]), "  .word %s, %s" % ("SocCount%d" % f["counts"] if f["counts"] else 0, f["enter"] or 0),
-                row(TRACK_OF.get(f["n"], TRACK[g[G_WARPS + 8 * f["n"] + 4]]))]
+                row(TRACK[g[G_WARPS + 8 * f["n"] + 4]])]
         assert len(f["objects"]) < 255 and len(f["chests"]) <= 8 and len(f["squares"]) < 64, f["n"]
         for name in ("starts", "exits", "chests", "squares", "looks", "more"):
             inc += [row(len(f[name]) | (0x80 if name == "starts" and f.get("first") else 0)) + "                       ; " + name] + [row(*(y for x in r for y in (["<" + x, ">" + x] if isinstance(x, str) and x[0] not in "<>" else [x]))) for r in f[name]]
@@ -1596,6 +1595,7 @@ def build(g, prg, put, where):
     inc += [".import " + ", ".join(c[0] for c in chunks.all)]
     # the maps of the original where Dawn of Souls plays The Ruined Castle (PLACES: which of its maps each of them is)
     import dos_text
+    put("map_tracks.bin", bytes(0x66 if g[G_WARPS + 8 * p + 4] == 0x1F else 0 for p in dos_text.PLACES))
     import soc_people
     put("soc_people.bin", b"".join(soc_people.picture(g, lz, k) for k in soc_people.OWN))
     put("soc_kindrows.bin", bytes(u32(0x213224 + 4 * k) for k in range(30)))

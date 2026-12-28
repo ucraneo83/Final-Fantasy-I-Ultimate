@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 27, 2026-12-27
-Final Fantasy - Ultimate.nes   CRC32 5436BA98   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 28, 2026-12-28
+Final Fantasy - Ultimate.nes   CRC32 6FEEF226   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -9,13 +9,19 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 26 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 27 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
 
-NEW IN BUILD 27
+NEW IN BUILD 28
+  Music        the nine songs that only Dawn of Souls has are back, arranged anew by hand: Mini
+               Boss Battle, Boss Battle A and B, Last Boss, Church, The Ruined Castle, Build that
+               Bridge!, the crystals and Into the Depths. The tune is always in the leading voice,
+               the bass is the real bass, and they sound like the original's own songs
+
+NEW IN BUILD 27 (the songs are in again)
   Music        the nine songs added from Dawn of Souls are out: they did not fit next to the
                NES's own. Boss battles, churches, old castles, the scene at the bridge, the
                crystals and the ride in the barrel have the original NES music again. The opening
@@ -168,6 +174,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew
   27 2026-12-27  5436BA98  the original NES music everywhere (the added songs are out)
   26 2026-12-27  C2CA94D0  the added songs: wrong octaves, slides, leading tunes
   25 2026-12-27  E1823B09  inn, lute and Game Over: the original's own music

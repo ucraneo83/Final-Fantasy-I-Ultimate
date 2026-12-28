@@ -4164,6 +4164,16 @@ lut_ShopEntryJump:
   .WORD EnterShop_Item       ; item
   .WORD EnterShop_Caravan    ; caravan
 
+ShopTrack:                      ; Ultimate: Dawn of Souls has music of its own in temples (its inns play the shop's).  X, Y kept
+    LDA shop_type
+    CMP #4
+    BEQ @Church
+    LDA #$4F
+    RTS
+  @Church:
+    LDA #$64
+    RTS
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Enter Shop [$A330 :: 0x3A340]
@@ -4195,7 +4205,7 @@ EnterShop:
     LDA lut_ShopEntryJump+1, X
     STA tmp+1
 
-    LDA #$4F           ; set the music track to $4F (shop music)
+    JSR ShopTrack          ; set the music track to $4F (shop music)
     STA music_track
 
     JMP (tmp)              ; jump to shop's entry point
@@ -4564,7 +4574,7 @@ EnterShop_Inn:
     LDA music_track             ; check the music track
     CMP #$81                    ; if $81 (no music currently playing)...
     BNE :+
-      LDA #$4F              ; restart track $4F (shop music)
+      JSR ShopTrack             ; restart track $4F (shop music)
       STA music_track           ; this happens because music stops after the save jingle
 
 :   LDA joy_a                   ; check to see if either A or B have been pressed
@@ -4593,7 +4603,7 @@ EnterShop_Inn:
     LDA music_track             ; check to see if the music has silenced (will happen
     CMP #$81                    ;  after the save jingle ends)
     BNE :+
-      LDA #$4F              ; if is has, restart track $4F (shop music)
+      JSR ShopTrack             ; if is has, restart track $4F (shop music)
       STA music_track
 :   LDA joy_a                   ; check to see if A or B have been pressed
     ORA joy_b

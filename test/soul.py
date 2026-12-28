@@ -232,7 +232,11 @@ def scores():
 
 
 def playing(g, S_=[]):
-    """the songs of the original that can be the one that plays now (some share a voice)"""
+    """the songs that can be the one that plays now: of the original ($41...; some share a voice), or the one of Dawn of Souls ($60...)"""
+    S = g.sym
+    if g.r(S["tune_on"]):
+        there = {1: {0x60: "Tune0", 0x61: "Tune1", 0x62: "Tune2", 0x63: "Tune3"}, 2: {0x64: "Tune4", 0x66: "Tune6", 0x68: "Tune8", 0x6A: "TuneA", 0x6B: "TuneB"}}
+        return {k for k, at in there[g.r(S["tune_on"])].items() if S[at] == g.r16(S["t_base"])}
     S_ = S_ or S_.append(scores()) or S_
     at = [g.r(0xB0 + 16 * c) | g.r(0xB1 + 16 * c) << 8 for c in range(3)]
     return {k for k, rows in S_[0].items() if all(a in r or not r for a, r in zip(at, rows))}

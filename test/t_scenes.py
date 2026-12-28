@@ -1,5 +1,5 @@
-"""What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the ride in the
-barrel.   python3 test/t_scenes.py [-v] [teachers|bridge|barrel]"""
+"""What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the music of the
+lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel]"""
 import sys
 from common import *
 from soul import *
@@ -107,7 +107,7 @@ def bridge():
     check(n_of(g) == scene and here(g) == tuple(floor(g)["starts"][0]), "after it: the men at the bridge")
     a = dict(objects(g))
     check(len(a) == 10, "ten men: %d" % len(a))
-    check(0x42 in playing(g), "with the music of the original's own scene at the bridge: %s" % playing(g))
+    check(playing(g) == {0x68}, "with \"Build that Bridge!\"")
     blows = {g.r(0x4000) for _ in ()}
     seen, moved, at_, shots = [], 0, 0, {}
     was = {k: person(g, k) for k in range(15) if g.r(S["mapobj"] + 16 * k)}
@@ -141,6 +141,23 @@ def bridge():
     print("on the world at", p)
 
 
+def songs():
+    g = castle(CASTLE)
+    S = g.sym
+    for shop, song in ((0, 0x4F), (4, 0x64), (5, 0x4F), (6, 0x4F)):
+        g.w(S["shop_type"], shop)
+        check(g.sub("ShopTrack")[0] == song, "music of shops of kind %d: %02X" % (shop, song))
+    was = g.r(S["dlgmusic_backup"])
+    g.w(S["music_track"], 0x6A), g.wait(60)
+    check(playing(g) == {0x6A}, "the crystals")
+    n = 0
+    while g.r(S["tune_on"]) and n < 2000:
+        g.wait(1)
+        n += 1
+    g.wait(3)
+    check(300 < n < 1500 and g.r(S["tune_on"]) == 0, "once, then the music of the map: after %d frames" % n)
+
+
 def barrel():
     """from Onrac to the Sunken Shrine and back"""
     g = castle(next(k for k in range(32) if P[0x2C40 + k] == 6), level=30)
@@ -164,14 +181,13 @@ def barrel():
 
     def ride(g):
         """(places of the picture, darkest colours, frames, song)"""
-        ys, dark, n, song = [], [], 0, S["music_track"]
-        while g.r(song) == 0 and n < 300:                       # (it asks for its song...)
+        ys, song, dark, n = [], 0, [], 0
+        while g.r(S["tune_on"]) == 0 and n < 200:
             g.wait(1)
             n += 1
-        g.wait(6)
-        check(playing(g) == {0x4C}, "with the song of the Sunken Shrine: %s" % ["%02X" % k for k in playing(g)])
+        check(playing(g) == {0x6B}, "with \"Into the Depths\"")
         n = 0
-        while g.r(song) == 0 and n < 1500:                      # (... until the map does)
+        while not (g.r(S["mapflags"]) & 1 and g.r(S["u_ride"]) == 0 and g.r(S["tune_on"]) == 0) and n < 1500:
             g.wait(1)
             n += 1
             ys.append(g.r(S["rd_y"])), dark.append(g.pal[1])
@@ -197,7 +213,7 @@ def barrel():
     ys, n, _ = ride(g)
     down = [y for i, y in enumerate(ys) if i == 0 or ys[i - 1] != y]
     check(0 in ys and 240 in ys and all(b - a in (0, 1) for a, b in zip(down[1:], down[2:]) if b <= 240 and a < 240), "down, one line after the other: %d places" % len(down))
-    check(650 < n < 900, "as long as on the GBA: %d frames" % n)
+    check(650 < n < 900, "as long as its song: %d frames" % n)
     check(g.r(S["cur_map"]) == SHRINE and here(g) == (21, 42), "in the Sunken Shrine")
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
     T = [bytes(g.nt[k * 0x400:k * 0x400 + 0x3C0]) for k in (0, 1)]
@@ -219,6 +235,6 @@ def n_of(g):
     return floor(g)["n"] if floor(g) else 0
 
 
-for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "barrel"):
+for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel"):
     globals()[p]()
 done()

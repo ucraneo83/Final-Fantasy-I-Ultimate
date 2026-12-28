@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 27 (2026-12-27), `Final Fantasy - Ultimate.nes` CRC32 `5436BA98`
+Build 28 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `6FEEF226`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -60,14 +60,17 @@ screenshot and the save file (`.sav`) are enough.
 | The four crystals: what the NES cannot show of them, dot by dot (build 19: up to 756 dots missing, 161 frames) | 360 frames: whole until they meet, then under 200 dots |
 | New game: the D-pad to every character, class, name, START without names, B back, the game starts with them | 270 checks |
 | The film's music: every note against the arrangement of the GBA's song | 5,000 frames, 0 different |
-| Which song plays where: battles, shops, maps, floors of the extra dungeons | against the original ROM |
+| Which song plays where: battles, shops, maps, floors of the extra dungeons | against both ROMs |
+| The nine songs of Dawn of Souls: every note against the pitch the GBA's own samples have at that moment | 3,569 notes, 0 wrong |
 | Every menu, shop, save, bestiary, title and new-game screen: nothing in the first and last line, sprites, video timing | 177 screens |
 | Menus, shops, key items, bestiary, talk, battle, bridge scene and the whole ending to THE END in Mesen (the save files are compared afterwards) | looked at |
 | An opened chest and the shop tables frame by frame in Mesen | looked at |
 
-## New in build 27
-- The original NES music plays everywhere again (boss battles, churches, old castles, bridge scene, barrel ride). Is any place silent, or has it
-  a song that does not belong there?
+## New in build 28
+- Nine songs of Dawn of Souls, arranged anew: Garland, Astos and the Vampire (Mini Boss Battle), the Fiends and the bosses of the extra dungeons
+  (Boss Battle A or B), Chaos (Last Boss), churches, old castles (The Ruined Castle), the men at the bridge, a crystal that lights up again,
+  the ride in the barrel. Does a note sound wrong or is one missing? The song and about how many seconds in is enough.
+- Do they begin again without a gap when they are over? Is the map's music back after the crystal's song and after a battle?
 
 ## New in build 23
 - Onrac, with the Oxyale: press A in front of the barrel. B stays, A gets in: the ride down with its music, and up again when you leave

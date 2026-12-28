@@ -22,7 +22,7 @@
 
 
 .import lut_SpellPrices, U_Chest, U_OpenChests
-.import U_DlgAsk, U_Scene, U_Ride
+.import U_Tune, U_Tune2, U_DlgAsk, U_Scene, U_Ride
 .import U_SocEnter, U_SocMap, U_SocArt, U_SocTrack, U_SocFinish, soc_people_chr, U_SocWorld, U_BigAll, U_BigStep, U_ToWindow, U_SocOpened, U_SocLook, U_SocRun, U_SocTileset, U_SocStyle, U_SocSpecial, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocRate, U_SocBossCHR, U_SocTravel, U_SocBoard
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
@@ -78,7 +78,7 @@ GameStart:
     STA $2000
     STA $2001
     
-    .RES 3, $EA                 ; (nothing after it moves)
+    STA a:tune_on               ; (in the place of $FE, which nothing uses)
     
     LDA #$08                    ; Sprites use pattern table at $1xxx
     STA soft2000
@@ -1535,15 +1535,13 @@ IsOnCanal:
 
 
 CallMusicPlay_NoSwap:
-    LDA #BANK_MUSIC     ; swap to music bank
-    JSR SwapPRG_L
-    JMP MusicPlay_L
+    JMP MusicNoSwap     ; (Ultimate: with the battle music of Dawn of Souls: at the end, so that nothing moves here)
+    .RES 5, $EA
 
 
 CallMusicPlay:
-    LDA #BANK_MUSIC     ; swap to music bank
-    JSR SwapPRG_L
-    JSR MusicPlay_L
+    JSR MusicOrTune
+    .RES 5, $EA
     LDA cur_bank        ; then swap back to previously supplied bank
     JMP SwapPRG_L       ;   before returning
 
@@ -3309,9 +3307,8 @@ SMMove_AirOrb:
     STA orb_air           ; no BNE here because it just flows directly into altar effect
 
 SMMove_AltarEffect:
-    INC altareffect       ; set the altar effect flag
-    CLC                   ; CLC to allow player to move
-    RTS
+    JMP AltarMusic        ; Ultimate: set the altar effect flag, and the music
+    RTS                   ; (nothing moves here)
 
  ;; SMMove_CloseRoom  [$CE44 :: 0x3CE54]
  ;;  TP_SPEC_CLOSEROOM
@@ -6971,6 +6968,35 @@ LoadSMTiles_Chests:          ; (here, and not there: the code of the screen wipe
 
 .export LoadSingleMapObject, FarCopy, SetSMScroll
 
+MusicNoSwap:
+MusicOrTune:                    ; music_track $60-$67: ult_tunes.asm
+    LDA music_track
+    BEQ :+
+    BMI @Old
+    CMP #$60
+    BCC @Old                    ; (another track: that is over)
+    CMP #$64
+    BCS @Second
+  @First:
+    LDA #<.BANK(U_Tune)
+    JSR SwapPRG_L
+    JMP U_Tune
+  : LDA tune_on
+    BEQ @Go
+    LSR A                       ; (1: the first bank with tunes, 2: the second)
+    BCS @First
+  @Second:
+    LDA #<.BANK(U_Tune2)
+    JSR SwapPRG_L
+    JMP U_Tune2
+  @Old:
+    LDA #0
+    STA tune_on
+  @Go:
+    LDA #BANK_MUSIC             ; swap to music bank (for MusicPlay)
+    JSR SwapPRG_L
+    JMP MusicPlay_L
+
 MapTrack:
     FARJSR U_SocTrack
     RTS
@@ -7164,6 +7190,12 @@ InputOnFloor:                ; the party stands: the pad, or what is happening g
     LDA soc_ev+1
     BNE EventOnFloor
   : JMP ProcessSMInput
+AltarMusic:                  ; "Restoration of the Crystals": it begins when the light is gone
+    INC altareffect
+    LDA #$6A
+    STA music_track
+    CLC                      ; CLC to allow player to move
+    RTS
 EventOnFloor:
     FARJSR U_SocRun
     CMP #1

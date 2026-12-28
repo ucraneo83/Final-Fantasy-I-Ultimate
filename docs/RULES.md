@@ -191,5 +191,5 @@ there is none it is not saved there (the inn says so). A damaged file counts as 
 
 ## The bridge is built (`U_Scene`, `scene()` in `tools/soc.py`)
 When the party leaves Castle Cornelia for the first time after the king's order it sees the men who build the bridge, as on the GBA: ten
-soldiers at the broken half, then the finished one, with the music of the original's scene at the bridge. It is one more floor (number 92) of the engine
+soldiers at the broken half, then the finished one, with the song "Build that Bridge!". It is one more floor (number 92) of the engine
 of the extra dungeons. A bit of `game_flags` that nobody uses ($33) says that it was shown. The party has the picture of the men's leader.
