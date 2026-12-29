@@ -1,5 +1,5 @@
 FINAL FANTASY I ULTIMATE (NES)            build 30, 2026-12-29
-Final Fantasy - Ultimate.nes   CRC32 4EC38CB8   MMC3, 512 KB, battery save
+Final Fantasy - Ultimate.nes   CRC32 C21D85DA   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -22,6 +22,8 @@ NEW IN BUILD 30 (corrections after everything was checked again by somebody else
   RetroArch    with the QuickNES core (Android, Steam Deck) the messages of a battle were gone in a
                moment, as if the battle speed had never been set: corrected. The game now looks
                the same there as in Mesen, point by point (title, maps, menus, battles, dungeons)
+  Cursor       "Cursor: Memory" on the same core: the first time Items was opened after switching
+               on, it showed the key items. Now it opens with the items
   Weapons      the 24 weapons that only Dawn of Souls has make critical hits as often as on the
                GBA. Before, most made about twice as many; Rune Axe should make none
   Monk         without a weapon: armor with vitality no longer gives more critical hits
@@ -214,7 +216,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  30 2026-12-29  4EC38CB8  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
+  30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew
   27 2026-12-27  5436BA98  the original NES music everywhere (the added songs are out)

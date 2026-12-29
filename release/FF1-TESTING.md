@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `4EC38CB8`
+Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `C21D85DA`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -82,6 +82,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 ## New in build 30
 - **Battle speed**: the messages of a battle stay as long as Config says (1 slow ... 8 fast). In RetroArch's QuickNES they were gone in a moment before. Is 1 too slow now?
   Then change it in Config.
+- **Cursor: Memory** (Config), in RetroArch: save, close the game, load it, open Items. The items come up, not the key items as before.
 - **Weapons of Dawn of Souls** (Deathbringer, Kikuichimonji, Rune Staff, Ultima Weapon, Ragnarok...): fewer or more critical hits than before, now the GBA's.
 - **Whisperwind Cove, the dwarfs' village**: each trade and the Titan with his ruby have sounds. Do they fit?
 - **Bestiary**: Agility and Intelligence on each page.
