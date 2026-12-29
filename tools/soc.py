@@ -572,14 +572,15 @@ def things(g, gear):
     return out
 
 
-# the monsters of a floor (0x5B85C): 8 formations for each depth, again after 10 floors.  Some maps have a table of their own,
-# the others go by the group of the floor.  A world: on land, on the water
+# the monsters of a floor (0x5B534, from 0x5B85C on): 8 formations for each ten floors.  Some maps have a table of their own, the others go
+# by the group of the floor.  A world: on land, at sea; 198, a world without a sea, by its depth (0x5B714).  Compared with the GBA's
+# routine by test/gba_compare.py (up to build 30 every floor had another row, and the later ones those of other tables)
 ONLAND, ONWATER = 0x217CD4, 0x217CE4
 
 
 def table(g, m):
     lit = lambda pc: struct.unpack_from("<I", g, (pc + 4 & ~3) + 4 * g[pc])[0] & 0xFFFFFF        # (ldr r2, [pc, n])
-    own = {144: 0x5B89C, 200: 0x5B8A4, 138: 0x5B8AC, 139: 0x5B8B4, 176: 0x5B8BC, 188: 0x5B8C4}
+    own = {198: 0x5B732, 144: 0x5B89C, 200: 0x5B8A4, 138: 0x5B8AC, 139: 0x5B8B4, 176: 0x5B8BC, 188: 0x5B8C4}
     if m in own:
         return lit(own[m])
     if m < 135:                                             # (entrances, houses)
@@ -595,10 +596,9 @@ def encounters(g):
         rows.append([])
         for m in d["maps"]:
             t = table(g, m)
-            at = [(ONLAND, 0), (ONWATER, 0)] if m in WORLDS else [(t, k) for k in range(min(10, DEPTH(d)))] if t else []
+            at = [(ONLAND, 0), (ONWATER, 0)] if m in WORLDS else [(t, k) for k in range((DEPTH(d) + 9) // 10)] if t else []
             new = [struct.unpack_from("<8H", g, a + 16 * k) for a, k in at]
-            good = [r for r in new if max(r) < 0x180]       # (the last table ends after 4 rows: there again from the first on)
-            new = [r if max(r) < 0x180 else good[k % len(good)] for k, r in enumerate(new)]
+            assert all(max(r) < 0x180 for r in new), m
             where = next((i for i in range(len(rows[-1])) if rows[-1][i:i + len(new)] == new), None)
             if where is None:
                 where = len(rows[-1])

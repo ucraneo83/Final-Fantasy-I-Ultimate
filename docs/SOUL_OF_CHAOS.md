@@ -28,14 +28,16 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 
 ## People and events
 - The GBA's event scripts were read command by command and written again as small scripts of our own (`happenings()` in `tools/soc.py`; commands
-  0-34 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing, sounds. What the figures do in them (walk, turn, hop)
-  is left out. A command or a sound that is on neither list stops the build.
+  0-35 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing, sounds, pauses, steps and
+  turns, the "!", the ruby, the fades. A command or a sound that is on neither list stops the build.
 - The GBA has up to 32 people on a floor. Here the 15 nearest are there, the others wait where they are until the party comes near.
 - People have the NES's pictures where it has the same character, else one made from the GBA's (`tools/soc_people.py`).
 - In the forest of Earthgift Shrine 32 soldiers stand about; who speaks to one has a battle. Some of them stand in the only way.
 
 ## Battles
-- The GBA's formations, for each floor and depth. In these battles monster numbers 0-66 are the new ones (128 and up), 67-127 the normal game's.
+- The GBA's formations: each kind of floor has 8 for floors 1 to 10 of a dungeon, 8 for 11 to 20 and so on (0x5B534); the floors that are worlds have
+  8 on land and rivers, 8 at sea. `test/gba_compare.py monsters` asks the GBA's routine for every floor and depth. (Up to build 30 every floor
+  had another row, and the later ones those of other tables: our tests took the rows from the same tool that had read them.) In these battles monster numbers 0-66 are the new ones (128 and up), 67-127 the normal game's.
 - 50 of the 67 new monsters are recoloured ones, as on the GBA; the colours of 27 were chosen by eye beside its pictures (`BY_EYE` in `tools/soc_monsters.py`). The 17 bosses have pictures of their own, with six colours (`boss()` in
   `tools/soc_monsters.py`); Atomos and the train share tiles that look alike, 110 at most.
 - Eleven new attacks (numbers 26-36 of the enemy attacks). HP, statistics, spells, attacks and what they leave are the GBA's.

@@ -243,7 +243,7 @@ def walk_(d, part):
             check(g.r(S["battlerate"]) == 0, "map %d: no battles by chance, as on the GBA" % M_(m))
             continue
         for w in (False, True) if g.r(S["soc_set"]) == WORLD else (False,):
-            row = ROWOF[m & 0x7F] + (w if g.r(S["soc_set"]) == WORLD else depth - 1)
+            row = ROWOF[m & 0x7F] + (w if g.r(S["soc_set"]) == WORLD else (depth - 1) // 10)
             can = ENC[8 * row:8 * row + 8]
             for _ in range(3 if d else 8):          # (few floors of the first dungeon have battles: three times the same is chance)
                 h = g.clone()

@@ -643,7 +643,7 @@ def soldiers():
     g = go_to(visit(0, seed=77), 138)
     who = lambda n: {GBA[soc_monsters.G_FORM + 20 * n + 4 + 4 * k] for k in range(4) if GBA[soc_monsters.G_FORM + 20 * n + 6 + 4 * k]}
     rows, first = soc.encounters(GBA)
-    here_ = [who(n) for n in rows[0][first[soc.DUNGEONS[0]["maps"].index(138)] + g.r(g.sym["soc_floor"]) - 1]]
+    here_ = [who(n) for n in rows[0][first[soc.DUNGEONS[0]["maps"].index(138)]]]
     check(len(floor(g)["people"]) == 32, "32 soldiers")
     met = []
     while len(met) < 4:                         # always the nearest one: some stand in the only way

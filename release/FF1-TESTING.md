@@ -80,6 +80,8 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
 
 ## New in build 31
+- **Monsters of the extra dungeons**: they fit the depth now (floors 1 to 10, 11 to 20...). Hellfire Chasm and Whisperwind Cove above all: easier at the
+  start than before? Is anything far too weak or too strong for the floor?
 - **Gear with a power** (extra dungeons, and what late monsters leave): Ultima Weapon, Rune Axe, Orichalcum, Sage's Staff, Red Jacket, Elven Cloak,
   Angel's Ring. Can you see what each one does in a battle?
 - **Temper, Saber, Haste** cast several times on one fighter: the damage goes on growing now. Too much against bosses?

@@ -8,6 +8,8 @@ A record of the audits, so that they can be repeated. "Test" = a program in `tes
 | Numbers of all 195 monsters, what they cast, do and leave; 64 weapons, 70 pieces of armor; who may learn which spell; the chests of the normal game | test `t_rom`: the finished ROM against the GBA ROM | 877 checks, all equal |
 | Accuracy, power, element, targets, effect of 64 spells and 37 attacks | test `gba_compare` | equal |
 | Hits, damage, criticals, spells, ailments, order of a round, surprise, running, steps to a battle, level-ups, the numbers of a character in battle | test `gba_compare`: the GBA's own routines on the same dice | equal but for the two cases in `docs/RULES.md` |
+| Which monsters come on each floor of the extra dungeons | test `gba_compare monsters`: the GBA's routine for every floor, depth and kind of ground | equal since build 31; wrong rows on most floors before |
+| Order of the floors, entrances, number, places and contents of the chests | read in the GBA's code (0x64DDC, 0x5C834) beside ours | the same |
 | The 67 new monsters' pictures | test `t_pics` (figure, outline, colour as a whole); by eye, all 67 | 50 use the same figure as on the GBA, 17 have the outline of the GBA's picture; two are smaller (`docs/DIFFERENCES.md`) |
 | Figures of the extra dungeons (62), their steps and turns | by eye, each in four directions; which frame is which: read from the GBA's animations | the NES's figure where it has the same character, else drawn from the GBA's, in three colours |
 | Tile sets of the extra dungeons (19) | by eye: the same places on both; test `t_deep outside` for the edges | 14 small maps had stripes around them, corrected in build 29 |

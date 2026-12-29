@@ -440,6 +440,48 @@ def step_dungeon():
     seen_["map"] = seen_.get("map", set()) | {m}
     same("step in a dungeon", r, q, (m, k, y, info))
 
+def floors():
+    """which battle a floor of the extra dungeons has: every floor and depth, on land, on a river, at sea (0x5B534 without its odds; our U_SocPick, U_SocBattle)"""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import soc
+    M = {}
+    for ground in (3, 6, 9, 15):                   # (one for each kind of ground: what the hook says stays)
+        G3 = T.gba_new(ROM, len(ROM))
+        T.gba_hook(G3, 0x080696AC, 2), T.gba_hook(G3, 0x0806858C, 0), T.gba_hook(G3, 0x080692CC, 256 + ground)
+        M[ground] = G3, C.cast(T.gba_ew(G3), C.POINTER(C.c_uint8 * 0x40000)).contents
+    enc, rows, at = open(os.path.join(ROOT, "src/gba/soc_encounters.bin"), "rb").read(), soc.encounters(ROM)[0], 0
+    for d, D in enumerate(soc.DUNGEONS):
+        name = {}                                  # the number of a formation here -> the GBA's
+        for n in (n for r in rows[d] for n in r):
+            name[enc[at]] = n
+            at += 1
+        first = sum(len(x["maps"]) for x in soc.DUNGEONS[:d])
+        for i, m in enumerate(D["maps"]):
+            world = m in soc.WORLDS or m == soc.LONE
+            for depth in range(1, soc.DEPTH(D) + 1):
+                for ground, veh in ((3, 0), (9, 2), (15, 4)) if m in soc.WORLDS else ((3, 0),):
+                    for roll in random.sample(range(64), 3):
+                        G3, EW3 = M[ground if world else 6]
+                        C.memset(EW3, 0, 0x40000)
+                        for a_, f_, v in ((0x02000584, "I", 0x02030000), (FIELD + 0xBE0 + 12, "I", m), (FIELD + 0xBE0 + 48, "I", 0 if world else 1), (0x02030599, "B", depth - 1)):
+                            b = struct.pack("<" + f_, v)
+                            EW3[a_ & 0x3FFFF:(a_ & 0x3FFFF) + len(b)] = b
+                        dg, dn = (u16 * 8)(*[roll << 10 | random.randrange(1024)] * 8), (u16 * 8)(*[roll] * 8)
+                        T.gba_dice(G3, dg, 8)
+                        if T.gba_call(G3, 0x0805B534, FIELD, 1, 0, 0, 400000) < 0:
+                            raise RuntimeError("gba floor: " + T.gba_err(G3).decode())
+                        q = EW3[0x10BDC] | EW3[0x10BDD] << 8
+                        if not T.gba_r0(G3) & 1 or not q:
+                            continue
+                        g.w(S["cur_map"], 0x80 | first + i), g.w(S["soc_floor"], depth), g.w(S["soc_set"], 2 if world else 9), g.w(S["soc_vnext"], veh)
+                        L.nes_dice(g.h, S["StepRoll"], g.bk["StepRoll"], dn, 8)
+                        g.call("U_SocPick")
+                        g.w(S["btlformation"], g.a)
+                        g.call("U_SocBattle")
+                        same("the battles of the floors", name.get(g.r(S["btlformation"])), q, (m, "depth", depth, {0: "on foot", 2: "canoe", 4: "ship"}[veh], roll))
+                        seen_["floors"] = seen_.get("floors", set()) | {m}
+    g.dice(None)
+
 # ---- physical attacks, with the gear that has rules of its own and with what spells have added (above 255 too)
 ULTIMA, RUNEAXE, ORICHALCUM, STAFF, JACKET, CLOAK, RING = 41, 54, 61, 64, 22, 41, 69
 def bonus(i, acc, atk, eva, none=0):
@@ -734,6 +776,8 @@ if "rest" not in ARGS and "levels" not in ARGS:    # (three parts, to run side b
     check(set(range(1, 13)) <= set(seen_) and seen_["edge"] < .3 * 12 * N, "all 12 terrains of the GBA met (%s)" % {k: v for k, v in seen_.items() if k != "map"})
     section("a step in a dungeon: battle, group, steps", step_dungeon, 6 * N)
     check(len(seen_["map"]) >= 41, "%d floors with groups compared" % len(seen_["map"]))
+    section("the battles of the extra dungeons' floors, by depth and ground", floors, 1)
+    check(len(seen_["floors"]) > 50, "%d floors with battles" % len(seen_["floors"]))
     section("a confused monster attacks another one", lambda: physical(True), N)
     for w, (n, ok) in wrapped.items():
         check(n == ok, f"{w}: {n} cases (the GBA's number wraps around: docs/RULES.md), {n - ok} not as meant")

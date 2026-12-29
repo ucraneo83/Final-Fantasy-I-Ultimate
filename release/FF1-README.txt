@@ -19,6 +19,9 @@ PLAY
   the save afterwards.
 
 NEW IN BUILD 31 (everything compared once more with Dawn of Souls' own code, maps and texts)
+  Monsters     of the extra dungeons: now the ones that the GBA has at each depth. Up to build 30
+               they changed on every floor instead of every ten, so that weak and strong ones
+               came at the wrong depth. The sea monsters come only at sea, not in the canoe
   Gear         seven pieces have the powers that they have on the GBA:
                  Ultima Weapon   stronger the more HP its owner has
                  Rune Axe        with 25 MP every hit is critical, and the MP are spent
@@ -241,7 +244,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  31 2026-12-29  XXXXXXXX  powers of seven pieces of gear, scenes that move, closed caves, texts
+  31 2026-12-29  XXXXXXXX  monsters of the extra dungeons by depth, powers of gear, scenes that move
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew

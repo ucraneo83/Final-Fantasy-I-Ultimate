@@ -29,22 +29,22 @@ U_SocBattle:
     LDA cur_map
     AND #$7F
     TAX
-    LDA soc_floor               ; (the same again after 10 floors)
+    LDA soc_floor               ; a row for each ten floors: 1-10, 11-20... (GBA 0x5B85C)
     SEC
     SBC #1
-  : CMP #10
-    BCC :+
-      SBC #10
-      BCS :-
-  : TAY
+    LDY #<-1
+  : INY
+    SBC #10
+    BCS :-
     LDA soc_set
     CMP #SET_WORLD
     BNE :+
     CPX #SOC_LONE
     BEQ :+
       LDY #0
-      LDA soc_vnext             ; ship or canoe
-      BEQ :+
+      LDA soc_vnext             ; on board of the ship (rivers have the row of the land)
+      CMP #4
+      BNE :+
         INY
   : TYA
     CLC
