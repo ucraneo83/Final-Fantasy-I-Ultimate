@@ -2,7 +2,7 @@
 
 Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `179BC04D`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
-screenshot and the save file (`.sav`) are enough.
+screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
 ## Checked by the test programs
 | What | How much |

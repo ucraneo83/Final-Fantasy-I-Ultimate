@@ -4,7 +4,9 @@ Final Fantasy - Ultimate.nes   CRC32 179BC04D   MMC3, 512 KB, battery save
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
 PLAY
-  Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM.
+  Any NES emulator or flash cart that runs MMC3 with 8 KB battery RAM: on Android, on a
+  Steam Deck, on a PC. In RetroArch the save is called Final Fantasy - Ultimate.srm; where a
+  .sav is spoken of below, that is meant.
   Checked in Mesen, the extra dungeons too (every floor). Not yet checked on a real console.
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
