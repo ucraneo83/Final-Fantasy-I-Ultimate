@@ -549,9 +549,9 @@ def spell(n=None, fx=None):
         return same("cure", g.a | g.x << 8, amount, info)
     # the other effects: carried out on both sides, then the target compared
     gba(0x7BE2C, CTL), gba(0x7C574, CTL)
-    if m[4] == 25 and U["ail"] & 3:
-        return
-    names = {25: "FixedDamage", 3: "InflictAilment", 4: "Slow", 5: "LowerMorale", 8: "CureAilment", 9: "AbsorbUp", 10: "ElemResist", 11: "AttackUp", 12: "Fast", 13: "AttackUp2", 14: "EvadeDown", 15: "CureAll",
+    if m[4] == 25:                                 # (what the GBA takes; what the NES takes is seen in a battle: t_magic.py new)
+        return U["ail"] & 3 or same("fixed damage", m[1], amount, info)
+    names = {3: "InflictAilment", 4: "Slow", 5: "LowerMorale", 8: "CureAilment", 9: "AbsorbUp", 10: "ElemResist", 11: "AttackUp", 12: "Fast", 13: "AttackUp2", 14: "EvadeDown", 15: "CureAll",
              16: "EvadeUp", 17: "RemoveResist", 18: "InflictAilment2"}
     if U["ail"] & 3 and m[4] != 8:
         return
