@@ -1795,15 +1795,14 @@ U_SpellDamage:
     STA u_dmg+1
     RTS
 
-;;  U_MenuHeal: the same for spell A (0-63) of character X in the magic menu
+;;  U_MenuHeal: the same for spell A (0-63) of character X in the magic menu, on character Y (0x304DC)
 U_MenuHeal:
     PHA
+    TYA
+    JSR @Who
+    STA btl_defender
     TXA
-    ASL A
-    ROL A
-    ROL A
-    AND #3
-    ORA #$80
+    JSR @Who
     STA btl_attacker
     PLA
     STA far_ptr                 ; its accuracy and power
@@ -1830,9 +1829,14 @@ U_MenuHeal:
     CLC
     ADC framecounter
     STA btl_rngstate
-    LDA btl_attacker            ; (and the caster's own luck counts)
-    STA btl_defender
-    ; <- flow into
+    JMP U_SpellHeal
+  @Who:
+    ASL A
+    ROL A
+    ROL A
+    AND #3
+    ORA #$80
+    RTS
 
 ;;  U_SpellHeal: XA = HP of a cure: (power + intelligence) * 1-3 + a roll of half
 ;;  the luck of the one who is cured

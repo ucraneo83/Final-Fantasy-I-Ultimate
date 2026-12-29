@@ -297,6 +297,36 @@ def magic_menu():
     check(g.r16(CH(1) + 0xA) == 0 and g.r16(MP(0)) == 500, "menu: CUR4 does nothing for the dead, and costs nothing")
     g.press("b"), g.step(100), g.press("b"), g.step(60), g.press("b"), g.step(60)
     check(alive(g), "menu: back on the map")
+    # who has all HP, is refused and costs nothing; Curaja leaves the poison; Healara for all, nobody for nothing; Full-Life
+    def menu(spell, target, setup):
+        g = world(classes="4,3,5,0", level=60, spells="all")
+        for c in range(4):
+            g.w16(MP(c), 500), g.w16(CH(c) + 0xC, 900), g.w16(CH(c) + 0xA, 900)
+            g.w(CH(c) + 0x14, 90)
+        setup(g)
+        for k in range(32):                        # (the only spell)
+            g.w(0x6300 + k, 0)
+        g.w(0x6300 + spell // 8 * 4, spell % 8 + 1)
+        g.press("start"), g.step(60), g.press("down"), g.press("a"), g.step(20), g.press("a"), g.step(80)
+        g.press("a"), g.step(90)
+        for _ in range(target):
+            g.press("right"), g.step(10)
+        g.press("a"), g.step(120)
+        return g
+    hurt = lambda *who: lambda g: [g.w16(CH(c) + 0xA, 100) for c in who]
+    g = menu(0, 1, hurt(2))
+    check(g.r16(MP(0)) == 500 and g.r16(CH(1) + 0xA) == 900, "menu: Cure for somebody with all HP: refused, no MP")
+    g = menu(48, 1, lambda g: (hurt(1)(g), g.w(CH(1) + 1, 3)))
+    check(g.r16(CH(1) + 0xA) == 900 and g.r(CH(1) + 1) == 3 and g.r16(MP(0)) < 500, "menu: Curaja gives all HP, the poison stays")
+    g = menu(19, 0, hurt(0, 1, 2))
+    got = [g.r16(CH(c) + 0xA) - 100 for c in range(3)]
+    check(min(got) > 0 and len(set(got)) > 1 and g.r16(CH(3) + 0xA) == 900 and g.r16(MP(0)) < 500, "menu: Healara, to each another number of HP: %s" % got)
+    g = menu(19, 0, lambda g: None)
+    check(g.r16(MP(0)) == 500, "menu: Healara when nobody is hurt: refused, no MP")
+    for n, want in ((32 + 1, 1), (56, 900)):
+        g = menu(n, 1, lambda g: (g.w(CH(1) + 1, 1), g.w16(CH(1) + 0xA, 0)))
+        check(g.r(CH(1) + 1) == 0 and g.r16(CH(1) + 0xA) == want and g.r16(MP(0)) < 500, "menu: back from death with spell %d: %d HP" % (n, g.r16(CH(1) + 0xA)))
+    check(alive(g), "menu: still going")
 
 def heal_potion():
     g = world(classes="0,3,4,5", level=20, items="heal:3")

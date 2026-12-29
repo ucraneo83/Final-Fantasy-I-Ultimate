@@ -6840,7 +6840,9 @@ MagicMenu_Loop:
 ;;
 ;;  Spells in the menu.  The HP are those of the battles (Dawn of Souls).
 
-MenuSpellHeal:                  ; u_dmg = the HP of the selected spell
+MenuSpellHeal:                  ; u_dmg = the HP of the selected spell for character X
+    TXA
+    TAY
     JSR MenuCaster
     LDA mp_required
     FARJSR U_MenuHeal
@@ -6884,11 +6886,8 @@ UseMagic_CureFamily:
     AND #$C0                ; shift it to get a usable index
     TAX                     ; and put in X
 
-    LDA ch_ailments, X      ; get target's OB ailments
-    CMP #$01
-    BEQ CureFamily_CantUse  ; if dead... can't target
-    CMP #$02
-    BEQ CureFamily_CantUse  ; can't target if stone, either
+    JSR MenuFull            ; not for the dead, the stoned and those who miss nothing
+    BCS CureFamily_CantUse
 
     TXA
     PHA
@@ -6926,20 +6925,11 @@ UseMagic_CUR4:
     AND #$C0                ; shift to get a usable charater index
     TAX                     ; and put in X
 
-    LDA ch_ailments, X          ; not for the dead and the stoned
-    CMP #$01
-    BEQ @CantUse
-    CMP #$02
-    BNE :+
-  @CantUse:
+    JSR MenuFull                ; not for the dead, the stoned and those who miss nothing
+    BCC :+
       JSR PlaySFX_Error
       JMP @Loop
-  : LDA ch_maxhp, X             ; copy max HP to cur HP
-    STA ch_curhp, X
-    LDA ch_maxhp+1, X
-    STA ch_curhp+1, X
-    LDA #0                      ; (no poison any more)
-    STA ch_ailments, X
+  : JSR MenuMaxHP               ; (poison stays, as on the GBA: 0x306F4)
 
     JSR DrawItemTargetMenu  ; redraw target menu to reflect changes
     JSR MenuPayMP
@@ -6963,8 +6953,27 @@ UseMagic_HealFamily:
     AND #$80                ; check A
     BEQ HealFamily_Exit     ; if not A, they pressed B... so exit
 
-    JSR MenuSpellHeal           ; otherwise (pressed A), get HP recovery
-    JSR MenuRecoverPartyHP_16   ; and give it to the entire party (also redraws the target menu for us)
+    LDX #0                      ; otherwise (pressed A): each one who misses HP gets them, with a roll of the own luck
+    STX sh_char                 ; (how many)
+  : JSR MenuFull
+    BCS :+
+      INC sh_char
+      TXA
+      PHA
+      JSR MenuSpellHeal
+      PLA
+      TAX
+      JSR MenuRecoverHP_Abs
+  : TXA
+    CLC
+    ADC #$40
+    TAX
+    BNE :--
+    LDA sh_char
+    BNE :+
+      JSR PlaySFX_Error         ; nobody
+      JMP UseMagic_HealFamily
+  : JSR DrawItemTargetMenu
     JSR MenuPayMP
     JSR MenuWaitForBtn_SFX  ; then just wait for the player to press a button before exiting
 
@@ -6974,6 +6983,7 @@ UseMagic_HealFamily:
 ;;;;;;;;;;;;;;;;;;;;;;;
 
 UseMagic_LIFE:
+UseMagic_LIF2:
     JSR DrawItemTargetMenu  ; draw the target menu
     LDA #$2E
     JSR DrawItemDescBox     ; and relevent description text
@@ -6988,6 +6998,11 @@ UseMagic_LIFE:
 
     LDA #1                  ; otherwise it worked.  Give them 1 HP now that they're alive
     STA ch_curhp, X
+    LDA mp_required
+    CMP #MG_LIF2
+    BNE :+
+      JSR MenuMaxHP         ; (or all of them)
+  :
 
     JSR MenuPayMP
 
@@ -7000,33 +7015,25 @@ UseMagic_LIFE:
     JMP @Loop               ;  and loop!
 
 
-UseMagic_LIF2:
-    JSR DrawItemTargetMenu  ; Exactly the same as LIFE, except...
-    LDA #$2E
-    JSR DrawItemDescBox
-  @Loop:
-    JSR ItemTargetMenuLoop
-    BCS HealFamily_Exit
+;;  C set = character X is dead or stone, or has all HP
+MenuFull:
+    LDA ch_ailments, X
+    CMP #$01
+    BEQ :+
+    CMP #$02
+    BEQ :+
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    LDA ch_curhp+1, X
+    SBC ch_maxhp+1, X
+  : RTS
 
-    LDA #$01
-    STA tmp
-    JSR CureOBAilment
-    BCS @CantUse
-
-    LDA ch_maxhp, X         ; refill their HP to max, instead of just giving them 1 HP
+MenuMaxHP:                      ; character X has all HP
+    LDA ch_maxhp, X
     STA ch_curhp, X
     LDA ch_maxhp+1, X
     STA ch_curhp+1, X
-
-    JSR MenuPayMP
-
-    JSR DrawItemTargetMenu
-    JSR MenuWaitForBtn_SFX
-    JMP EnterMagicMenu
-
-  @CantUse:
-    JSR PlaySFX_Error
-    JMP @Loop
+    RTS
 
 UseMagic_PURE:
     JSR DrawItemTargetMenu  ; Exactly the same as LIFE, except...

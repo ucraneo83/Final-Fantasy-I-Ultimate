@@ -563,11 +563,59 @@ def death():
          g.r(S["btlmag_defender_elemresist"]) ^ g.r(0x6124 + 0x40 * c), g.r(S["bon_open"] + 9 + c)]
     same("back from death or stone: hits, attack, accuracy, defense, evade, walls, Dispel", n, check_, (c, ail))
 
+# ---- items used in the menu (0x3110C; what is used up when: t_items.py menu)
+MENU, used = 0x02020000, set()
+def menu_item():
+    clear()
+    i = random.choice([*range(1, 8), 9, *range(36, 44)])            # (the rest cure ailments, open the tent or are for battles)
+    r = random.randrange
+    mhp, mmp = random.choice((r(999) + 1, 990, 999)), random.choice((r(1000), 996, 999))
+    dead = i == 9
+    H = dict(st=[random.choice((1 + r(99), 97, 98)) for _ in range(5)], hp=(0 if dead else 1 + r(mhp), mhp), mp=(r(mmp + 1), mmp))
+    if i in (36, 37) and mhp == 999 or i == 38 and mmp == 999 or not dead and i < 4 and H["hp"][0] == mhp or 3 < i < 7 and H["mp"][0] == mmp or i == 7 and (H["hp"][0], H["mp"][0]) == (mhp, mmp):
+        return                                     # (it is not used at all)
+    gear(1, **H)
+    p = CHARS + 72
+    pk(MENU + 0x5714, "I", CHARS), pk(p + 14, "B", dead), g.w(0x6141, dead)
+    dice(8)
+    gba(0x3110C, MENU, i, 1)
+    d = dice.keep[0]
+    g.dice([d] * 4)                                # (the menu's own seed: only what is made of the number counts)
+    g.call("U_UseItem", a=0x15 + i, x=0x40)
+    n = [g.r(0x6141), g.r16(0x614A), g.r16(0x614C), g.r16(0x6360), g.r16(0x6362)] + [g.r(0x6150 + k) for k in range(5)]
+    q = [*gt(p + 14, "B"), *gt(p + 20, "4H"), *gt(p + 29, "5B")]
+    if n != [int(dead), *H["hp"], *H["mp"], *H["st"]]:
+        used.add(i)
+    same("item %d in the menu (ailment, HP, MP, five stats)" % i, n, q, H)
+
 # ---- spells
 gid = lambda n: (n // 8) * 4 + n % 8 + 1 + (28 if n % 8 >= 4 else 0) if n < 64 else n - 1
 MAG = lambda n: [g.rom(0x0C, S["lut_MagicData"] + n * 8 + k) for k in range(5)]
 HOLY = 57
 STAT = ("hp", "ail", "mult", "morale", "eva", "df", "atk", "acc", "res")
+def menu_heal():
+    """a cure in the magic menu (0x304DC): each one who is healed with a roll of the own luck"""
+    clear()
+    r = random.randrange
+    n = random.choice([k for k in range(64) if MAG(k)[4] in (6, 7)])
+    who, on = r(4), r(4)
+    for c in range(4):
+        gear(c, st=[1 + r(99) for _ in range(4)] + [2 + r(98)], hp=(1, 999), mp=(500, 999))
+    pk(MENU + 0x5714, "I", CHARS)
+    dice(8)
+    gba(0x304DC, MENU, gid(n), who, on)
+    q = [gt(CHARS + 72 * c + 20, "H")[0] - 1 for c in range(4)]
+    to = range(4) if MAG(n)[3] == 8 else [on]
+    d = iter(dice.keep)
+    m = [0] * 4
+    for c in to:
+        g.dice([next(d)] * 4)
+        g.call("U_MenuHeal", a=n, x=0x40 * who, y=0x40 * c)
+        m[c] = min(998, g.a | g.x << 8)
+    healed.add(n)
+    same("cure %d in the menu by %d on %d" % (n, who, on), m, q)
+healed = set()
+
 def spell(n=None, fx=None):
     clear()
     r = lambda k: random.randrange(k)
@@ -711,6 +759,11 @@ if "monsters" not in ARGS and "levels" not in ARGS:
             if MAG(n) != want:
                 table.append((n, MAG(n), want))
     check(not table, "accuracy, power, element, targets and effect of the 64 spells and 37 attacks of monsters as in the GBA's table: %s" % table[:6])
+    T.gba_hook(G, 0x08039908, 0)                   # (draws)
+    section("items in the menu", menu_item, N)
+    check(len(used) == 16, "all 16 of them did something: %s" % sorted(used))
+    section("cures in the magic menu", menu_heal, N)
+    check(len(healed) == 6, "with all six: %s" % sorted(healed))
     section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)
 if "rest" not in ARGS and "monsters" not in ARGS:
     section("level up: all 12 classes x 98 levels (rounds)", every_level, 2)
