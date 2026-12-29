@@ -298,7 +298,10 @@ def beasts():
     for m in shown:
         g.w(SY["bestiary"] + m // 8, g.r(SY["bestiary"] + m // 8) | 1 << m % 8)
     tap(g, "start", 60, "down", "down", "down", "down", "down", "a", 60, "up", "a", 90, "a", 60)
-    seen, frame = set(), []
+    seen, frame, wrong = set(), [], []
+    gba = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
+    number = lambda l, x: int("".join(str(t - 0x80) for t in l[x:x + 5] if 0x80 <= t < 0x8A) or -1)
+    WHERE = dict(HP=(7, 23), EXP=(9, 23), gil=(11, 23), attack=(16, 10), accuracy=(16, 25), defense=(17, 10), evasion=(17, 25), hits=(18, 10), magic_defense=(18, 25), agility=(19, 10), intellect=(19, 25))
     for _ in range(195):
         m = g.r(SY["bs_cur"])
         if m not in shown:
@@ -311,7 +314,14 @@ def beasts():
         right = [s[y][30] for y in range(2, 14)] + [s[y][30] for y in range(16, 28)]
         if len(set(right)) != 1 or not all(any(bytes(D.tiles(w)) in bytes(l) for l in s[3:8]) for w in words):
             frame.append(name)
+        e = 0x223F4C + 32 * m                               # (its numbers on the GBA)
+        r, two = gba[e:e + 32], lambda o: gba[e + o] | gba[e + o + 1] << 8
+        there = dict(HP=two(4), EXP=two(0), gil=two(2), attack=r[12], accuracy=r[11], defense=r[9], evasion=r[8], hits=r[10], magic_defense=r[20], agility=r[13], intellect=r[14])
+        here = {k: number(s[y], x) for k, (y, x) in WHERE.items()}
+        if here != there:
+            wrong.append((name, {k: (here[k], there[k]) for k in here if here[k] != there[k]}))
         g.press("right"), g.wait(24)
+    check(not wrong, "bestiary: eleven numbers of each monster on its page are the GBA's: %d pages wrong %s" % (len(wrong), wrong[:3]))
     check(not frame, "bestiary: every name in its box, no hole in the frame: %s" % frame[:5])
     check(seen == set(shown) and len(shown) >= 180 and g.badvram[0] == 0, "bestiary: all %d pictures" % len(shown))
     tap(g, "b", 60, "b", 60, "b", 90, "b", 200)

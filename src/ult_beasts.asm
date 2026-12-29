@@ -10,7 +10,7 @@
 .import FarJsr, DrawComplexString, DrawBox, DrawCursor, ClearOAM, PlaySFX_Error, MonsterName, ItemName, LoadMonsterCHR
 .import ClearNT, TurnMenuScreenOn_ClearOAM, MenuFrame, PlaySFX_MenuSel, PlaySFX_MenuMove, PrintNumber_5Digit
 .import U_SocBeast, U_SocBossCHR, U_SocBossShow
-.import WindowColor, DrawPalette, WaitForVBlank_L, ChaosPicture, LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, FiendTiles
+.import WindowColor, DrawPalette, WaitForVBlank_L, ChaosPicture, LoadMenuCHRPal, BeastInfo, U_Dec3, U_BeastDrop, U_BeastWits, FiendTiles
 
 BANK_THIS = $14
 BEASTS    = 195
@@ -595,19 +595,34 @@ Look:
     NUMAT 23, 9, bs_info+0, bs_info+1       ; EXP
     NUMAT 23, 11, bs_info+2, bs_info+3      ; gil
     TEXTAT 3, 16, TxLow
+    LDX bs_cur
+    JSR Id
+    FARJSR U_BeastWits          ; A = agility, Y = intelligence
+    STA bs_info+$0E             ; (in place of two numbers that are not shown)
+    STY bs_info+$0F
+    LDX #0
+  @Number:                      ; eight of one byte
+    STX bs_i
+    LDY lut_Numbers+2, X
+    LDA bs_info, Y
+    STA tmp
     LDA #0
-    STA bs_v+1
-    NUMAT 10, 16, bs_info+$0C, bs_v+1       ; attack
-    NUMAT 25, 16, bs_info+$0B, bs_v+1       ; accuracy
-    NUMAT 10, 17, bs_info+$09, bs_v+1       ; defense
-    NUMAT 25, 17, bs_info+$08, bs_v+1       ; evasion
-    NUMAT 10, 18, bs_info+$0A, bs_v+1       ; hits
-    NUMAT 25, 18, bs_info+$11, bs_v+1       ; magic defense
-    LDA bs_info+$12
-    LDY #20
+    STA tmp+1
+    LDY lut_Numbers+1, X
+    LDA lut_Numbers, X
+    TAX
+    JSR DrawNum
+    LDX bs_i
+    INX
+    INX
+    INX
+    CPX #24
+    BNE @Number
+    LDA bs_info+$12             ; (one line for each of the 195)
+    LDY #21
     JSR DrawElements
-    LDA bs_info+$13
-    LDY #22
+    LDA bs_info+$13             ; (three at most)
+    LDY #23
     JSR DrawElements
     LDX bs_cur                  ; what it leaves
     JSR Id
@@ -908,12 +923,15 @@ SetPPU:                         ; column X, row Y
 
 lut_Pic: .incbin "gba/pictures.bin"     ; 3 planes of 128: page and kind of picture, two palettes
 
+lut_Numbers:                    ; column, row, which: attack, accuracy, defense, evasion, hits, magic defense, agility, intelligence
+    .byte 10, 16, $0C,  25, 16, $0B,  10, 17, $09,  25, 17, $08,  10, 18, $0A,  25, 18, $11,  10, 19, $0E,  25, 19, $0F
+
 TxTitle:    .byte "Bestiary", 5, "Defeated", 0
 TxOf:       .byte " of 195", 0
 TxHelp:     .byte "A: look   B: back", 5, "Left and right: 16 lines", 0
 TxTop:      .byte "HP", 1, "EXP", 1, "Gil", 0
-TxLow:      .byte "Attack        Accuracy", 5, "Defense       Evasion", 5, "Hits          Magic d.", 1
-            .byte "Weak", 5, 5, "Strong", 5, 5, 5, 5, "Leaves", 0
+TxLow:      .byte "Attack        Accuracy", 5, "Defense       Evasion", 5, "Hits          Magic d.", 5
+            .byte "Agility       Intel.", 1, "Weak", 1, "Strong", 5, 5, 5, "Leaves", 0
 TxNone:     .byte "--", 0
 TxElements:
 El0: .byte "Status", 0

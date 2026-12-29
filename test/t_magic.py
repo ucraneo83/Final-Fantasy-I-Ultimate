@@ -40,7 +40,7 @@ def enemy(g, k):
 
 def player(g, c):
     d = {n: g.r(IB(c, f)) for n, f in (("def", "absorb"), ("mult", "numhitsmult"), ("eva", "evade"), ("atk", "dmg"), ("acc", "hitrate"), ("res", "elemresist"))}
-    d.update(ail=g.r(CH(c) + 1), hp=g.r16(CH(c) + 0xA), morale=0, there=True)
+    d.update(ail=g.r(CH(c) + 1), hp=g.r16(CH(c) + 0xA), top=g.r16(CH(c) + 0xC), topmp=g.r16(S["ch_maxmp16"] + 64 * c), morale=0, there=True)
     return d
 
 
@@ -182,6 +182,11 @@ def expected(t, m, n, kind, mdef, weak, cat, roll):
         q["eva"] = min(255, t["eva"] + pw)
     if fx == 17 and took:
         q["res"] = 0
+    if fx == 25:                                   # (Excalipur)
+        q["hp"] = max(0, t["hp"] - pw)
+        q["ail"] |= q["hp"] == 0
+    if not fx < 19 and fx != 25:
+        q["hp"] = "no rule for effect %d" % fx
     if fx == 18 and not t["res"] & el and t["hp"] <= 300 and not t["ail"] & pw:
         q["ail"] |= pw
     return q

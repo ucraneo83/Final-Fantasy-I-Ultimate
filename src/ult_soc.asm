@@ -2250,67 +2250,11 @@ C_Wild:                         ; one of the battles of this floor
     LDX btlformation
     LDA #2
     RTS
-;;  sounds: 0 = the noise ($400C-F), 1 = square 2 ($4004-7); four values; frames until it comes again; how often
-lut_Sounds: .byte 0, $0C, $00, $0E, $30, 12, 1      ; a lock opens (the NES's door)
-            .byte 0, $0F, $00, $0D, $00, 20, 2      ; a way opens
-            .byte 1, $89, $AC, $FF, $09, 14, 2      ; healed
-            .byte 1, $84, $08, $7F, $00,  6, 2      ; a part fits
-            .byte 0, $03, $00, $08, $18, 10, 5      ; a mouthful, and more
-            .byte 0, $0E, $00, $0F, $00, 45, 1      ; a roar
 C_Sound:                        ; which
     LDA (soc_p), Y
-    STA soc_t
-    ASL A
-    ASL A
-    ASL A
-    SEC
-    SBC soc_t
-    TAX                         ; (* 7)
+    FARJSR U_SocSound
     LDA #<.BANK(C_Sound)
-    STA cur_bank                ; (CallMusicPlay comes back to it)
-    LDA lut_Sounds+6, X
-    STA soc_t
-  @Again:
-    LDA lut_Sounds, X
-    BEQ :+
-      LDA lut_Sounds+5, X
-      STA sq2_sfx               ; (so long the music leaves it alone)
-      LDA #<-8
-  : CLC
-    ADC #$0C
-    TAY
-    LDA lut_Sounds+1, X
-    STA $4000, Y
-    LDA lut_Sounds+2, X
-    STA $4001, Y
-    LDA lut_Sounds+3, X
-    STA $4002, Y
-    LDA lut_Sounds+4, X
-    STA $4003, Y
-    LDA lut_Sounds+5, X
-    STA soc_t+1
-  @Wait:
-    TXA
-    PHA
-    LDA soc_t
-    PHA
-    LDA soc_t+1
-    PHA
-    JSR WaitForVBlank_L
-    LDA #>oam
-    STA $4014
-    JSR SetSMScroll
-    JSR CallMusicPlay
-    PLA
-    STA soc_t+1
-    PLA
-    STA soc_t
-    PLA
-    TAX
-    DEC soc_t+1
-    BNE @Wait
-    DEC soc_t
-    BNE @Again
+    STA cur_bank
     LDA #2
     JMP More
 C_Wait:                         ; frames: people go on walking; hammers in the first half of the bridge scene
@@ -3258,6 +3202,75 @@ U_SocBoard:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  the maps, and what they are drawn with
+
+.segment "BANK_1E"
+
+;;  U_SocSound: sound A of the scripts.  Each: 0 = the noise ($400C-F), 1 = square 2 ($4004-7); four values; frames until it comes again
+;;  (or the script goes on); how often
+lut_Sounds: .byte 0, $0C, $00, $0E, $30, 12, 1      ; a lock opens (the NES's door)
+            .byte 0, $0F, $00, $0D, $00, 20, 2      ; a way opens
+            .byte 1, $89, $AC, $FF, $09, 14, 2      ; healed
+            .byte 1, $84, $08, $7F, $00,  6, 2      ; a part fits
+            .byte 0, $02, $00, $08, $18, 40, 1      ; a bite
+            .byte 0, $0E, $00, $0F, $00, 45, 1      ; a roar
+            .byte 0, $0A, $00, $0C, $00, 40, 1      ; the Titan's voice
+            .byte 1, $84, $8C, $C0, $09, 16, 1      ; a dwarf hops
+            .byte 1, $86, $9B, $60, $08, 30, 1      ; the ruby flies
+            .byte 0, $03, $00, $0C, $10, 14, 2      ; steps
+U_SocSound:
+    STA soc_t
+    ASL A
+    ASL A
+    ASL A
+    SEC
+    SBC soc_t
+    TAX                         ; (* 7)
+    LDA #<.BANK(U_SocSound)
+    STA cur_bank                ; (CallMusicPlay comes back to it)
+    LDA lut_Sounds+6, X
+    STA soc_t
+  @Again:
+    LDA lut_Sounds, X
+    BEQ :+
+      LDA lut_Sounds+5, X
+      STA sq2_sfx               ; (so long the music leaves it alone)
+      LDA #<-8
+  : CLC
+    ADC #$0C
+    TAY
+    LDA lut_Sounds+1, X
+    STA $4000, Y
+    LDA lut_Sounds+2, X
+    STA $4001, Y
+    LDA lut_Sounds+3, X
+    STA $4002, Y
+    LDA lut_Sounds+4, X
+    STA $4003, Y
+    LDA lut_Sounds+5, X
+    STA soc_t+1
+  @Wait:
+    TXA
+    PHA
+    LDA soc_t
+    PHA
+    LDA soc_t+1
+    PHA
+    JSR WaitForVBlank_L
+    LDA #>oam
+    STA $4014
+    JSR SetSMScroll
+    JSR CallMusicPlay
+    PLA
+    STA soc_t+1
+    PLA
+    STA soc_t
+    PLA
+    TAX
+    DEC soc_t+1
+    BNE @Wait
+    DEC soc_t
+    BNE @Again
+    RTS
 
 .segment "BANK_1C"
 soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB each: forest, desert, world

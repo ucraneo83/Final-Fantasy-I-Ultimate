@@ -33,7 +33,7 @@ u_chest:    .incbin "gba/chests.bin"
 u_drops:    .incbin "gba/drops.bin"
 u_enemyagi: .incbin "gba/enemyagi.bin"
 u_names:    .incbin "gba/autonames.bin"         ; 4 letters each
-.export u_enemyagi, u_names
+.export u_enemyagi, u_enemyint, u_names
 u_items:    .incbin "gba/items.bin"             ; 4 bytes: kind, where, power (2)
 ; 4 bytes: evade penalty, defense, resist, spell
 u_exp:      .incbin "gba/exp.bin"

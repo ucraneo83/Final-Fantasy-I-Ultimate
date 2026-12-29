@@ -124,6 +124,30 @@ def derived():
     same("derived", [g.r(b), g.r(b + 1), min(255, g.r(b + 2)), g.r(b + 3)],
          [gba(0x1591C, CHARS), min(255, gba(0x15F44, CHARS)), min(255, gba(0x159B4, CHARS)), gba(0x15ACC, CHARS)], c)
 
+# ---- the numbers with which a character stands in a battle (0x71EC8; our LoadOneCharacterIBStats)
+def into_battle():
+    clear()
+    c = character()
+    if random.random() < .5:                       # (the weapons that only Dawn of Souls has, and none, more often)
+        w = random.choice([0] + list(range(41, 65)))
+        g.w(0x6118, w and w | 0x80), pk(CHARS + 40, "B", w)
+        c["wep"] = w
+    g.call("U_Recalc", x=0)
+    gba(0x71EC8, BASE, 0)
+    u = UNIT(0)
+    hits, acc, atk, crit = gt(u + 20, "4H")
+    eva, df = gt(u + 16, "HH")
+    q = dict(hits=hits, acc=min(255, acc), atk=min(255, atk), crit=crit, eva=eva, df=min(255, df), mdef=gt(u + 50, "H")[0], res=el8(gt(u + 36, "H")[0]))
+    g.call("LoadOneCharacterIBStats", a=0)
+    b = g.r16(0x80)
+    f = dict(hits=12, acc=5, atk=9, crit=15, eva=7, df=8, mdef=6, res=10)
+    e = {k: g.r(b + o) for k, o in f.items()}
+    diff = {k: (e[k], q[k]) for k in e if e[k] != q[k]}
+    for k in diff:
+        into_battle.seen.setdefault(k, set()).add(c["wep"] if k == "crit" else 0)
+    same("into battle (NES, GBA)", diff, {}, c)
+into_battle.seen = {}
+
 def level(cls=None, lv=None):
     clear()
     c = character(cls)
@@ -452,7 +476,7 @@ def spell(n=None, fx=None):
     clear()
     r = lambda k: random.randrange(k)
     while True:
-        n = r(92) if n is None else n
+        n = r(103) if n is None else n
         m = MAG(n)
         if n not in (64, 65) and m[4] and (fx is None or m[4] in fx):
             break
@@ -525,7 +549,9 @@ def spell(n=None, fx=None):
         return same("cure", g.a | g.x << 8, amount, info)
     # the other effects: carried out on both sides, then the target compared
     gba(0x7BE2C, CTL), gba(0x7C574, CTL)
-    names = {3: "InflictAilment", 4: "Slow", 5: "LowerMorale", 8: "CureAilment", 9: "AbsorbUp", 10: "ElemResist", 11: "AttackUp", 12: "Fast", 13: "AttackUp2", 14: "EvadeDown", 15: "CureAll",
+    if m[4] == 25 and U["ail"] & 3:
+        return
+    names = {25: "FixedDamage", 3: "InflictAilment", 4: "Slow", 5: "LowerMorale", 8: "CureAilment", 9: "AbsorbUp", 10: "ElemResist", 11: "AttackUp", 12: "Fast", 13: "AttackUp2", 14: "EvadeDown", 15: "CureAll",
              16: "EvadeUp", 17: "RemoveResist", 18: "InflictAilment2"}
     if U["ail"] & 3 and m[4] != 8:
         return
@@ -554,12 +580,23 @@ if "rest" not in ARGS and "levels" not in ARGS:    # (three parts, to run side b
         check(n == ok, f"{w}: {n} cases (the GBA's number wraps around: docs/RULES.md), {n - ok} not as meant")
 if "monsters" not in ARGS and "levels" not in ARGS:
     section("attack, accuracy, defense, evade", derived, N)
+    section("the numbers of a character in battle: hits, accuracy, attack, criticals, evade, defense, resistances", into_battle, 2 * N)
     section("level up", level, N)
     section("physical attacks", physical, N)
     section("who acts first", order, N)
     section("sleep and paralysis at the end of a round", wake, N)
     section("damage spells", lambda: spell(fx=(1, 2)), N)
     section("cures", lambda: spell(fx=(6, 7)), N)
+    section("fixed damage", lambda: spell(fx=(25,)), 60)
+    table = []                                     # what the ROM has of each spell and each attack of a monster
+    for n in range(103):
+        t = ROM[0x1A1980 + 16 * gid(n):][:16] if n not in (64, 65) else None
+        if t:
+            pw, el, fx = t[2] | t[3] << 8, el8(t[4] | t[5] << 8), {23: 25}.get(t[6], t[6])
+            want = [t[8], el8(pw) if fx in (10, 17) else pw, el, t[1], fx]
+            if MAG(n) != want:
+                table.append((n, MAG(n), want))
+    check(not table, "accuracy, power, element, targets and effect of the 64 spells and 37 attacks of monsters as in the GBA's table: %s" % table[:6])
     section("ailments, buffs and the rest", lambda: spell(fx=(3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)), N)
 if "rest" not in ARGS and "monsters" not in ARGS:
     section("level up: all 12 classes x 98 levels (rounds)", every_level, 2)

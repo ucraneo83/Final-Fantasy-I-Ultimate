@@ -41,6 +41,7 @@ G_SPELL = 0x1A1980     # 16 bytes, 1-based: 32 white, 32 black, enemy attacks, i
 N_WEAPON, N_ARMOR, N_MAGIC, N_ENEMY = 0x30000, 0x30140, 0x301E0, 0x30520
 
 FX_POTION = 19         # fixed HP; the other effect numbers are the NES's
+FX_FIXED = 25          # as much damage as the power says (Excalipur)
 
 
 NES_ARMOR = list(range(16)) + list(range(27, 36)) + list(range(41, 48)) + list(range(57, 65))
@@ -219,6 +220,9 @@ def main():
             s = gba[G_SPELL + 16 * g:G_SPELL + 16 * g + 16]
             power = u16(G_SPELL + 16 * g + 2)
             fx = s[6]
+            if fx == 23:                 # (Excalipur: fixed damage.  23 is an item's effect here)
+                fx = FX_FIXED
+            assert fx < 19 or fx == FX_FIXED, ("no such effect of a spell or attack", n, fx)
             if fx in (10, 17):           # resistances
                 power = element(power)
             assert power < 256 and s[1] == rec[3], n

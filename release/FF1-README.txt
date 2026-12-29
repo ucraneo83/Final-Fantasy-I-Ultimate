@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 29, 2026-12-28
-Final Fantasy - Ultimate.nes   CRC32 B7D6C669   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 30, 2026-12-29
+Final Fantasy - Ultimate.nes   CRC32 @@CRC@@   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -9,11 +9,20 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 28 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 29 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 30 (corrections after everything was checked again by somebody else)
+  Weapons      the 24 weapons that only Dawn of Souls has make critical hits as often as on the
+               GBA. Before, most made about twice as many; Rune Axe should make none
+  Monk         without a weapon: armor with vitality no longer gives more critical hits
+  Gilgamesh    his Excalipur does its 1 point of damage (before: 1 more maximum MP)
+  Bestiary     Agility and Intelligence too, as on the GBA
+  Dwarfs       in Whisperwind Cove: sounds for their trades, and for the Titan and his ruby
+  Papers       docs/DIFFERENCES.md: everything that is not as in Dawn of Souls, in one list
 
 NEW IN BUILD 29 (WHAT WAS STILL MISSING FROM DAWN OF SOULS)
   15 Puzzle    on the ship: hold A and press B 23 times. With a clock, the three best times
@@ -194,11 +203,12 @@ SINCE BUILD 1
 
 WHO MADE THIS
   All of this project's own code was built with Claude, from Anthropic, under the
-  maintainer's supervision. It may be used by asking for permission and quoting the source.
+  maintainer's supervision.
   It builds on Disch's disassembly, which is not covered by this. Final Fantasy belongs to
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  30 2026-12-29  @@CRC@@  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew
   27 2026-12-27  5436BA98  the original NES music everywhere (the added songs are out)

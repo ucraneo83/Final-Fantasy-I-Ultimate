@@ -6,6 +6,7 @@ Used by dos_data.py; nothing of the output is committed.
 """
 import os
 import pickle
+import re
 import struct
 import sys
 from collections import Counter
@@ -731,7 +732,7 @@ def text_number(k):
 class Scripts:
     """what happens: lists of commands, for the assembler; and the texts they need"""
     def __init__(s):
-        s.lines, s.known, s.texts = [], {}, []
+        s.lines, s.known, s.texts, s.blocks = [], {}, [], {}
 
     def text(s, ids, ask=0):
         """the number of the dialogue made of these messages of the GBA; ask: 1 = yes or no, 2 = right or left"""
@@ -785,21 +786,49 @@ class Scripts:
             else:
                 out.append("    .byte " + ", ".join(map(str, (N[k], *v))))
         out.append("    .byte 0")
-        s.lines += out
+        s.lines += s.shared(out)
         return me
+
+    def shared(s, out):
+        """without the parts that stand in another script already, word for word: the ways to them lead there"""
+        parts, alias = [], {}
+        for l in "\n".join(out).split("\n"):
+            if l.endswith(":") and l[0] != " ":
+                parts.append([l[:-1]])
+            else:
+                parts[-1].append(l)
+        closed = lambda p: len(p) > 1 and (p[-1] == "    .byte 0" or len(p) > 2 and p[-2] == "    .byte 6")     # (its end, or a way elsewhere)
+        keep = []
+        for k, p in enumerate(parts):
+            body = tuple(p[1:])
+            if closed(p) and p[-1] == "    .byte 0":
+                if k and closed(parts[k - 1]) and body in s.blocks:
+                    alias[p[0]] = s.blocks[body]
+                    continue
+                s.blocks.setdefault(body, p[0])
+            keep.append(p)
+        text = "\n".join("\n".join([p[0] + ":"] + p[1:]) for p in keep)
+        return [re.sub(r"\bEv\w+", lambda m: alias.get(m[0], m[0]), text)]
 
 
 G_EVENTS = 0x6A98          # scripts of the events from 0x2328 on
 SUB = {}                    # (what a floor's own things do instead)
 
 
-# sounds of the GBA's scripts: which of ours (lut_Sounds in src/ult_soc.asm): a lock opens, a way opens, healed, a part fits, a mouthful, a roar
-SOUNDS = {0x67: 0, 0x14E: 1, 0xBB: 2, 0x103: 3, 0x92: 4, 0x12C: 5}
-LOCK, WAY, HEALED, FITS, CHOMP, ROAR = range(6)
+# sounds of the GBA's scripts: which of ours (lut_Sounds in src/ult_soc.asm): a lock opens, a way opens, healed, a part fits, a bite, a roar,
+# the Titan's voice, the hop of a dwarf, the ruby flies, steps
+SOUNDS = {0x67: 0, 0x14E: 1, 0xBB: 2, 0x103: 3, 0x93: 4, 0x12C: 5, 0x92: 6, 0x8E: 7, 0x126: 8, 0x86: 9}
+LOCK, WAY, HEALED, FITS, BITE, ROAR, VOICE, HOP, FLIES, STEPS = range(10)
+
+
+MAP = [None]                # (the map whose scripts are read)
+# commands of the GBA's scenes that these have not: closing the box and waiting for a button (every box here does so by itself), pauses, fades;
+# the others move or turn figures and things, or draw them (what each does was not looked into further)
+LEFT_OUT = {0x04, 0x06, 0x09, 0x0B, 0x11, 0x12, 0x13, 0x14, 0x16, 0x18, 0x19, 0x1B, 0x1F, 0x20, 0x21, 0x23, 0x27, 0x2D, 0x2E, 0x2F, 0x30, 0x37, 0x60, 0x75, 0x76}
 
 
 def gba_script(g, ev_, at, battle, fix=None):
-    """the script of the GBA at this address (or of this event) in our commands.  Its pictures and pauses are left out.
+    """the script of the GBA at this address (or of this event) in our commands.  Its pictures and pauses are left out (LEFT_OUT).
     battle: from a formation to its number here; fix {address: commands} instead of what is there"""
     u16, u32 = (lambda o: g[o] | g[o + 1] << 8), (lambda o: struct.unpack_from("<I", g, o)[0] & 0xFFFFFF)
     at = u32(G_EVENTS + 4 * (at - 0x2328)) if 0x2328 <= at < 0x2500 else at
@@ -862,6 +891,8 @@ def gba_script(g, ev_, at, battle, fix=None):
             elif op == 0x00:
                 out.append(("end",))
                 break
+            elif op == 0x11 and a == 0 or op not in LEFT_OUT:       # (a sound, or a command, that nobody has looked at: not in silence)
+                raise SystemExit("map %s, script at %X: %s has no place here (SOUNDS, LEFT_OUT)" % (MAP[0], o, g[o:o + n].hex(" ")))
             out += new or []
             o += n
     used = {x for c in out for x in c[1:] if isinstance(x, str) and c[0] != ":"}
@@ -909,6 +940,7 @@ def happenings(g, n, d, ev, ev_, number):
     """what the events of map n do: exits (x, y, kind, a, b), looks (x, y, script), people (x, y, sprite, stands, condition, script),
     squares (condition, x, y, "shut" or "hidden"), what happens when one comes in.  number: of a map among the floors"""
     dun = DUNGEONS[d]
+    MAP[0] = n
     u16s = lambda a, c: struct.unpack_from("<%dH" % c, g, a)
 
     def battle(k):

@@ -28,7 +28,8 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 
 ## People and events
 - The GBA's event scripts were read command by command and written again as small scripts of our own (`happenings()` in `tools/soc.py`; commands
-  0-32 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing.
+  0-34 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing, sounds. What the figures do in them (walk, turn, hop)
+  is left out. A command or a sound that is on neither list stops the build.
 - The GBA has up to 32 people on a floor. Here the 15 nearest are there, the others wait where they are until the party comes near.
 - People have the NES's pictures where it has the same character, else one made from the GBA's (`tools/soc_people.py`).
 - In the forest of Earthgift Shrine 32 soldiers stand about; who speaks to one has a battle. Some of them stand in the only way.
@@ -61,14 +62,12 @@ and The Lute the NES has itself. `tools/tunes.py` takes the notes out of the use
   fish) with "Into the Depths", and up again on the way back. A or Start ends it early.
 
 ## What is not like on the GBA
-- A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
-- The five gardens have fewer dancers side by side: the NES shows eight sprites in a line.
-- The walks and gestures of people in the story scenes of the normal game are the NES's.
-- Where the ship of an outdoor floor is at first was not found in the GBA's data: here at the first place of the open sea that the party comes to.
+In `docs/DIFFERENCES.md`, with all the rest.
 
 ## Tests
-`test/t_all.py` compares maps, people, texts, monsters, attacks, pictures and music with the user's Dawn of Souls ROM, `test/t_sources.py` every item,
-shop and chest. `test/t_soul.py` plays the first two dungeons, `test/t_deep.py` the last two (each special floor by itself, and whole visits on foot with
+`test/t_all.py` looks in the build's data whether everything of the user's Dawn of Souls ROM is there (maps, people, texts, formations, attack lists,
+songs), `test/t_sources.py` whether every item can be found; `test/t_rom.py` compares the finished ROM with it (numbers of all monsters, weapons and armor,
+chests), `test/t_pics.py` the pictures of the new monsters. `test/t_soul.py` plays the first two dungeons, `test/t_deep.py` the last two (each special floor by itself, and whole visits on foot with
 every chest), `test/t_music.py` looks which song plays where, `test/t_tunes.py` listens to the added ones.
 
 ## GBA tables

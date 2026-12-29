@@ -5200,10 +5200,8 @@ LoadOneCharacterIBStats:
   @ApplyWeapon:
     LDY #btlch_critrate
     AND #$7F
-    STA (btl_ib_charstat_ptr), Y        ; BUGGED - this sets the critical rate to the weapon index,
-                                        ;  rather than actually fetching the critical rate from the weapon
-                                        ;  stats.
-    
+    STA (btl_ib_charstat_ptr), Y        ; without a weapon 0 (Ultimate: with one its own rate, below.  The original
+                                        ;  took the number of the weapon: the same for its 40, not for the 24 new ones)
     AND #$FF                        ; update Z flag
     BEQ :+                          ; only do this next block if a weapon is actually equipped
     
@@ -5212,6 +5210,10 @@ LoadOneCharacterIBStats:
         JSR GetPointerToWeaponData  ; get a pointer to the weapon data
         STA $88                     ; put the pointer at $88
         STX $89
+        LDY #$02
+        LDA ($88), Y                ; the critical rate
+        LDY #btlch_critrate
+        STA (btl_ib_charstat_ptr), Y
       
         LDY #$07
         LDA ($88), Y
@@ -5244,11 +5246,8 @@ LoadOneCharacterIBStats:
     LDY #btlch_wepplt
     STA (btl_ib_charstat_ptr), Y
     
-    LDY #ch_bonus+3 - ch_stats  ; Unarmed: the crit rate is the vitality
+    LDY #ch_vit - ch_stats      ; Unarmed: the crit rate is the vitality (their own: what gear adds does not count)
     LDA (btl_ob_charstat_ptr), Y
-    LDY #ch_vit - ch_stats
-    CLC
-    ADC (btl_ob_charstat_ptr), Y
     LDY #btlch_critrate
     STA (btl_ib_charstat_ptr), Y
     
@@ -7522,6 +7521,7 @@ BtlMag_PerformSpellEffect:
     .WORD BtlMag_Effect_InflictAilment2
         .WORD BtlMag_Effect_Potion      ; 13: fixed HP
         .WORD BtlMag_Effect_ItemMP, BtlMag_Effect_ItemBoth, BtlMag_Effect_ItemMaxHP, BtlMag_Effect_ItemMaxMP, BtlMag_Effect_ItemAcc
+        .WORD BtlMag_Effect_FixedDamage ; 19: Excalipur (effect 23 of the GBA)
 
 
 
@@ -7568,6 +7568,16 @@ BtlMag_Effect_DamageUndead:
     AND #CATEGORY_UNDEAD
     BNE BtlMag_Effect_Damage
     RTS                                 ; (did not connect)
+
+;;  Effect 19: as much damage as its power says
+
+BtlMag_Effect_FixedDamage:
+    JSR BtlMag_MarkSpellConnected
+    LDA btlmag_effectivity
+    STA math_basedamage
+    LDA #0
+    STA math_basedamage+1
+    JMP BtlMag_ApplyDamage
 
 ;;  Effect 01: damage
 

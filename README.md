@@ -17,6 +17,7 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 - `docs/RULES.md`: what is different from the original, and where the rules come from
 - `docs/SOUL_OF_CHAOS.md`: the four extra dungeons of Dawn of Souls (Earthgift Shrine, Hellfire Chasm, Lifespring Grotto, Whisperwind
   Cove), how their floors, people, events, bosses and music come out of your own ROM, and what is different
+- `docs/DIFFERENCES.md`: everything that is not as in Dawn of Souls
 - `docs/TEXT.md`: the names and the script, and the screens made for them
 - `src/ult_rules.asm`, `src/ult_menus.asm`, `src/ult_items.asm` (bank $10), `src/ult_dialogue.asm` (banks $11,
   $12), `src/ult_files.asm` and `src/ult_beasts.asm` ($14: save files, bestiary): the new code; the rest is the disassembly, edited
@@ -29,13 +30,13 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 - `src/ult_puzzle*.inc`: the 15 Puzzle of the ship; `src/ult_map.asm`, `src/ult_map.inc`: the names on the world map
 - `src/ult_ai.asm` (bank $15): what the monsters do, surprises, running; `src/ult_steps.asm`: when battles start
 - `test/`: `t_steps` (how often battles start), `t_magic` (every spell and special in a real battle), `t_dash`, `t_battles` (every formation), `t_rules`, `t_random`, `t_dialogue`
-  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_all` (is everything of the extra dungeons in?), `t_soul` and `t_deep` (the dungeons played), `t_scenes` (teachers, Chancellor, the men at the bridge), `t_music` (which song plays where), `t_tunes` (the nine songs of Dawn of Souls, note by note), `t_film` (title and film: timing, scenes, texts), `t_maps` (every map, unpacked by the game, against the original ROM), `t_puzzle` (the 15 Puzzle, solved with the pad), `t_clear` (Game Clear data after the ending), `t_settings` (window colour, cursor memory, class texts), `t_worldmap` (the names on the world map), `t_whole` (one game with everything optional in it, fought through the menus: `test/hero.py`, `test/fighter.py`), `t_names` (every name on every screen), and
+  (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_all` (is everything of the extra dungeons in?), `t_soul` and `t_deep` (the dungeons played), `t_scenes` (teachers, Chancellor, the men at the bridge), `t_music` (which song plays where), `t_tunes` (the nine songs of Dawn of Souls, note by note), `t_film` (title and film: timing, scenes, texts), `t_maps` (every map, unpacked by the game, against the original ROM), `t_puzzle` (the 15 Puzzle, solved with the pad), `t_clear` (Game Clear data after the ending), `t_settings` (window colour, cursor memory, class texts), `t_worldmap` (the names on the world map), `t_rom` (the finished ROM against the GBA ROM: monsters, gear, spells, chests), `t_pics` (pictures of the new monsters), `t_whole` (one game with everything optional in it, fought through the menus by a strong party: `test/hero.py`, `test/fighter.py`), `t_names` (every name on every screen), and
   `gba_compare` (the NES routines against the real GBA ones on the same dice). They
-  run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen.
+  run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen; `test/run_all.py` runs all of them side by side.
 
 ## Who made this
 All of this project's own code (`src/ult_*.asm`, the changes in the other sources, `tools/`, `test/`) was built with Claude,
-from Anthropic, under the maintainer's supervision. It may be used by asking for permission and quoting the source.
+from Anthropic, under the maintainer's supervision.
 
 Not ours, and not covered by this: the disassembly it builds on, by Disch; the 16-bit xorshift random number method in
 `src/ult_steps.asm`, by George Marsaglia, with the shifts published by John Metcalf (retroprogramming.com). Final Fantasy and its data belong to Square Enix;

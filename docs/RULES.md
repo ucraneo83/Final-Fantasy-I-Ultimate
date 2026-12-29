@@ -20,7 +20,7 @@ both on the same dice.
 - One pool up to 999. The cost is under each name in both magic menus.
 - A spell level needs a character level (GBA): mages 1, 3, 8, 13, 19, 26, 33, 39; Red
   Mages 1, 4, 9, 15, 22, 29, 37; Knights (levels 1-3) and Ninjas (1-4) 15. Below it the
-  shop refuses, and the menus show `--`. Who may learn what is as on the NES.
+  shop refuses, and the menus show `--`. Who may learn what is the same in both games.
 - Knights and Ninjas have 0 MP at the class change and gain them per level.
 - LIFE, LIF2 and SOFT work in battle. Silence stops spells, not items.
 
@@ -163,7 +163,8 @@ The throne works when the old man has been spoken to (NES: at once, with the cro
 - B held: twice the speed in towns and dungeons. Not on the world map.
 
 ## Bugs of the original that are fixed
-More than 32,767 HP counted as less than nothing: the first hit, or any spell, felled such a monster (the NES has none;
+The critical rate of a weapon is its own (the original took the weapon's number, which is the same for its 40 weapons and not for the 24 of Dawn of Souls);
+more than 32,767 HP counted as less than nothing: the first hit, or any spell, felled such a monster (the NES has none;
 Omega and Shinryu, with 35,000, fell like that up to build 28);
 TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resistances
 away; HEL2 has its strength; whole-party spells of enemies include their caster; weapons

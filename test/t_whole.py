@@ -5,7 +5,7 @@
 The story is that of test/t_story.py; between its chapters the party goes into every map of the normal game, opens every chest,
 speaks to everybody, enters every shop, solves the 15 Puzzle, and plays the four dungeons of Soul of Chaos with every floor, chest
 and boss.  Every battle is fought through the menus (test/fighter.py), nobody is healed but by spells, items and beds.  After each
-part the game is saved, switched off and loaded (~/ff1-work/out/whole/*.sav): a run can go on from there.
+part the game is saved, switched off and loaded (build/tests/whole/*.sav): a run can go on from there.
 
 What the harness gives, once, after the first save: the numbers of a level 50 party and the EXP for level 99 (the first battle raises
 it there), a Masamune each, 24 spells for each mage, gil, and things to heal with."""
@@ -18,7 +18,7 @@ from walk import FIGHT, finish
 from soul import *
 import t_deep as D
 
-OUTW = os.path.expanduser("~/ff1-work/out/whole")
+OUTW = os.path.join(ROOT, "build/tests/whole")
 os.makedirs(OUTW, exist_ok=True)
 T0 = time.time()
 CLASSES = [0, 2, 4, 5]                      # Warrior, Monk, White Mage, Black Mage (t_story.py has the others)

@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 29 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `B7D6C669`
+Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `@@CRC@@`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -30,7 +30,12 @@ screenshot and the save file (`.sav`) are enough.
 | The four extra dungeons on foot from top to bottom, every riddle and chest, saving and loading on the way | 4 visits of Earthgift Shrine, 6 of Hellfire Chasm, 2 each of Lifespring Grotto and Whisperwind Cove |
 | Omega and Shinryu: 35,000 HP; a hit takes what it shows, a spell without damage nothing | 2 bosses |
 | All 17 bosses beaten; every spell and attack of the 67 new monsters in a real battle | 77 cases |
-| Maps, people, texts, monsters, pictures and music of the extra dungeons against the GBA ROM | 2701 comparisons, 0 different |
+| Is everything of the extra dungeons there? Every map, the people and places of chests, every text (is it spoken?), formations, attack lists, songs: the build's data against the GBA ROM | 2701 checks |
+| The finished ROM against the GBA ROM: 18 numbers of each of the 195 monsters, what each casts, does and leaves, all weapons and armor, who may learn which spell, the things in the chests of the normal game | 877 checks |
+| Pictures of the 67 new monsters in the bestiary: the same figure as the monster whose picture the GBA uses again (50), the outline of the GBA's own picture (17), the colour as a whole | 203 checks |
+| The numbers with which a character goes into battle (hits, accuracy, attack, criticals, evade, defense, resistances), against the real GBA code | 1,000 characters, 0 different |
+| Accuracy, power, element, targets and effect of the 64 spells and 37 attacks of monsters against the GBA's table | 101, 0 different |
+| Every page of the bestiary: eleven numbers against the GBA ROM | 195 pages |
 | Late frames while walking on the 15 fullest floors | 0 |
 | In a room with somebody at the door outside: one gets out | 3 rooms |
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
@@ -42,8 +47,8 @@ screenshot and the save file (`.sav`) are enough.
 | Chests: every chest of every map opened from each side: looks open, only it changes, still open after the menu; on foot in Cornelia with save and load; closed if one carries 99 | all chests |
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 24 parties: no crash, no lost gear |
-| The whole game, played by a script: New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | 10,750 steps, 239 battles, 60 checks |
-| **Everything in one game, played by a script** (build 29): the story, every map, every chest, everybody and every shop of the world, the 15 Puzzle, the four extra dungeons with every boss and riddle, Chaos, THE END; every battle through the menus, healing only with spells, items and beds | 141 maps, 435 chests, 331 people, 51 shops, 171 kinds of monsters; nothing missed |
+| The story alone, played by a script (a strong party, made well again between the chapters): New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | 10,750 steps, 239 battles, 60 checks |
+| **Everything in one game, played by a script**: the story, every map, every chest, everybody and every shop of the world, the 15 Puzzle, the four extra dungeons with every boss and riddle, Chaos, THE END. Every battle through the menus, healing only with spells, items and beds. **With help**: after the first save the party gets level 99, a Masamune each, 24 spells for each mage, 900,000 gil and a stock of medicine, before the last two dungeons good armor. So it shows that everything can be reached and works, not how hard the game is for a party that grows from level 1 | @@WHOLE@@ |
 | Sleep and paralysis at the end of a round, against the real GBA routine on the same dice | 500 rounds of 13 fighters, 0 different |
 | The same in battles: a real Sleep spell, who acts in the next rounds, the chances, a character asleep | 13 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
@@ -72,6 +77,11 @@ screenshot and the save file (`.sav`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 30
+- **Weapons of Dawn of Souls** (Deathbringer, Kikuichimonji, Rune Staff, Ultima Weapon, Ragnarok...): fewer or more critical hits than before, now the GBA's.
+- **Whisperwind Cove, the dwarfs' village**: each trade and the Titan with his ruby have sounds. Do they fit?
+- **Bestiary**: Agility and Intelligence on each page.
 
 ## New in build 29
 - **15 Puzzle**: on the ship hold A and press B 23 times. Is it easy to play with your buttons? Does the music go on without a stop? Is the

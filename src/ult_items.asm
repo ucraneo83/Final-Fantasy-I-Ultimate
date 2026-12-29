@@ -7,13 +7,13 @@
 .include "text.inc"
 
 .export U_Chest, U_ChestGil, U_UseItem, U_ItemAttack, U_ItemFx, U_BattleItems, U_Avail, U_Drops, U_BattleEnd
-.export U_BeastDrop, U_OpenChests
+.export U_BeastDrop, U_BeastWits, U_OpenChests
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
 .import FarJsr, U_SocMore
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
-.import AddMaxHP, AddMaxMP, u_enemyagi, u_names
+.import AddMaxHP, AddMaxMP, u_enemyagi, u_enemyint, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
 
 .segment "BANK_10"
@@ -712,6 +712,27 @@ U_Drops:
       JMP @Monster
   : RTS
   @Bit: .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+;;  U_BeastWits: A = agility, Y = intelligence of monster X
+U_BeastWits:
+    CPX #$80
+    BCC :+
+      TXA                       ; Soul of Chaos
+      AND #$7F
+      TAY
+      LDA #0
+      FARJSR U_SocMore
+      PHA
+      LDA #1
+      FARJSR U_SocMore
+      TAX
+      PLA
+      TAY
+      TXA
+      RTS
+  : LDY u_enemyint, X
+    LDA u_enemyagi, X
+    RTS
 
 ;;  U_BeastDrop: A = what monster X leaves, Y = the chance in percent (0 = nothing)
 U_BeastDrop:
