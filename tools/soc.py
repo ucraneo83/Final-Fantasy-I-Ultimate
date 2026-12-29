@@ -766,7 +766,7 @@ class Scripts:
         out = [me + ":"]
         lab = lambda x: "%s_%s" % (me, x)
         N = dict(end=0, battle=2, set=3, clr=4, give=7, leave=10, next=11, place=12, shop=13, draw=14, heal=15, jingle=16, gone=19, side=24, fight=27,
-                 home=28, mark=29, unmark=30, wild=31, air=32, sound=33, wait=34)
+                 home=28, mark=29, unmark=30, wild=31, air=32, sound=33, wait=34, walk=35)
         for c in cmds:
             if isinstance(c, int):
                 c = "text", c
@@ -821,15 +821,21 @@ G_EVENTS = 0x6A98          # scripts of the events from 0x2328 on
 SUB = {}                    # (what a floor's own things do instead)
 
 
-# sounds of the GBA's scripts: which of ours (lut_Sounds in src/ult_soc.asm): a lock opens, a way opens, healed, a part fits, a bite, a roar,
-# the Titan's voice, the hop of a dwarf, the ruby flies, steps
-SOUNDS = {0x67: 0, 0x14E: 1, 0xBB: 2, 0x103: 3, 0x93: 4, 0x12C: 5, 0x92: 6, 0x8E: 7, 0x126: 8, 0x86: 9}
-LOCK, WAY, HEALED, FITS, BITE, ROAR, VOICE, HOP, FLIES, STEPS = range(10)
+# sounds of the GBA's scripts: which of ours (lut_Sounds in src/ult_soc.asm): a lock opens, a way opens, a part fits, a bite, a roar, the Titan's
+# voice; with a picture: "!" over somebody's head, the star ruby rises (without a sound) and sparkles; healed (white), the opposite (dark)
+SOUNDS = {0x67: 0, 0x14E: 1, 0x103: 2, 0x93: 3, 0x12C: 4, 0x92: 5, 0x8E: 6, 0x126: 8, 0xBB: 9}
+LOCK, WAY, FITS, BITE, ROAR, VOICE, NOTE, RUBY, SPARKLE, HEALED, HARMED = range(11)
+RIGHT_, UP_, LEFT_ = range(3)       # ("walk", direction, squares): who spoke walks; 0 squares: turns there
 
 
+# the Titan of 183 gets his ruby: it rises from the party to him and sparkles; he turns away for four bites, turns back, and walks off
+TITAN = {0x2AFC: [("sound", RUBY)], 0x2B0C: [("walk", UP_, 0)], 0x2B20: [("wait", 30)], 0x2B2C: [("wait", 30)], 0x2B38: [("wait", 30)], 0x2B44: [("wait", 65)],
+         0x2B54: [("walk", LEFT_, 0)], 0x2B58: [("wait", 40)], 0x2B70: [], 0x2B78: [("walk", RIGHT_, 2)], 0x2B88: [], 0x2BA0: [("walk", UP_, 8)], 0x2BB0: [],
+         0x2BE8: [("gone", 0)]}         # (the GBA notes at once that he is gone, but his figure stays until it has walked off)
 MAP = [None]                # (the map whose scripts are read)
-# commands of the GBA's scenes that these have not: closing the box and waiting for a button (every box here does so by itself), pauses, fades;
-# the others move or turn figures and things, or draw them (what each does was not looked into further)
+# commands of the GBA's scenes that need nothing here: closing the box and waiting for a button (every box does so by itself), the "!" (23), the fade
+# (1B) and the end of a sound, which come with the sound here; pauses, steps, turns and things that are drawn: TITAN has them for the only scene
+# that is made of them, happenings() for the elder of 172.  What is left is the party's own poses and looking around
 LEFT_OUT = {0x04, 0x06, 0x09, 0x0B, 0x11, 0x12, 0x13, 0x14, 0x16, 0x18, 0x19, 0x1B, 0x1F, 0x20, 0x21, 0x23, 0x27, 0x2D, 0x2E, 0x2F, 0x30, 0x37, 0x60, 0x75, 0x76}
 
 
@@ -888,10 +894,15 @@ def gba_script(g, ev_, at, battle, fix=None):
                 new = [("battle", battle(a - 1))]
             elif op == 0x30 and a == 4:
                 new = [("gone", b)]
+            elif op == 0x30 and a in (3, 5):
+                raise SystemExit("map %s, script at %X: somebody appears, and nothing here does that" % (MAP[0], o))
             elif op == 0x39 and a == 4:
                 new = [("heal", b)]
             elif op == 0x11 and a == 0 and u16(o + 4) in SOUNDS:
                 new = [("sound", SOUNDS[u16(o + 4)])]
+                if new[0][1] == HEALED:                             # (the fade follows: 1B 08, 0 = to black, 2 = to white)
+                    assert g[o + 8] == 0x1B and g[o + 10] in (0, 2), "%X" % o
+                    new = [("sound", HEALED if g[o + 10] else HARMED)]
             elif op == 0x4C:
                 new = [("next",)]
             elif op == 0x00:
@@ -961,7 +972,7 @@ def happenings(g, n, d, ev, ev_, number):
     over = {}                                               # the scripts of events that need more than their own commands
     self_gone = ("gone", 0xFF)
     talk = lambda e: gba_script(g, ev_, e, battle)
-    if n == 150:                    # Gilgamesh: a die decides where.  Marks: 0 he is beaten, 1 a mermaid helps; 4-6 doors are shut
+    if n == 150:                    # Gilgamesh: a die decides where.  Marks: 0 he is beaten, 1 a mermaid helps, 3 he is in the hollow; 4-6 doors are shut
         won = ("mark", 0), ("unmark", 4), ("unmark", 5), ("clr", 6), ("sound", LOCK), 0x3FF
         over[0x2425] = (("if", 0xD2, "go"), ("goto", "no"), (":", "go"), ("if", 0, "no"), 0x453, ("battle", battle(0x109)), *won, (":", "no"))
         over[0x2420] = (0x451, ("battle", battle(0x109)), *won)
@@ -972,6 +983,7 @@ def happenings(g, n, d, ev, ev_, number):
         opens = lambda k: {0x4E90: [("set", 1), ("clr", k), ("sound", LOCK)], 0x4FE4: [("set", 1), ("clr", k), ("sound", LOCK)]}
         for e, k in ((0x2413, 4), (0x2416, 5)):
             over[e] = gba_script(g, ev_, e, battle, opens(k))
+        over[0x241B] = gba_script(g, ev_, 0x241B, battle, {0x5298: [("set", 3)], 0x529C: []})      # (she has seen the sword: only now he is there)
     if n == 157:
         over[0x2349] = (("speak", 0, u16s(0x21359C, 32)),)
     if n == 164:                    # marks: 14 the task is known, 15 done
@@ -1008,6 +1020,7 @@ def happenings(g, n, d, ev, ev_, number):
     keeper = {134: INN, 125: INN, 126: CLINIC}.get(n)           # who stands behind the counter does the same as the counter
     if n == 183:                    # ten dwarfs, each of whom wants what another one has
         over[0] = (("deal", *(gba_script(g, ev_, e, battle) for e in range(0x2363, 0x236D))),)
+        over[0x2362] = gba_script(g, ev_, 0x2362, battle, TITAN)
     if n == 188:
         over[0] = (("deal", *(gba_script(g, ev_, e, battle) for e in (*range(0x2351, 0x2360), *range(0x23F9, 0x2401)))),)
         over[0x2361] = (("if", 0x80, "no"), ("next",), (":", "no"))
@@ -1056,7 +1069,7 @@ def happenings(g, n, d, ev, ev_, number):
         for k in range(3):
             over[0x242C + k] = (("if", 0x50 + k, "no"), ("next",), (":", "no"))
     if n == 172:
-        over[0x2390] = (("if", 0x81, "a"), 0x2B4, ("end",), (":", "a"), ("if", 0x80, "b"), 0x2AD, ("end",), (":", "b"), 0x2AC, ("set", 0))
+        over[0x2390] = (("if", 0x81, "a"), 0x2B4, ("end",), (":", "a"), ("if", 0x80, "b"), 0x2AD, ("end",), (":", "b"), 0x2AC, ("walk", UP_, 2), ("walk", LEFT_, 1), ("set", 0))
         squares += [(0, 0x1B, 0x23, "wall")]
     if n == 127:
         over[0x233A] = (0x297, ("battle", battle(23)), ("set", 1), 0x400)
@@ -1088,7 +1101,7 @@ def happenings(g, n, d, ev, ev_, number):
             sc = over.get((k, count), over.get(k))
             if sc is None:
                 sc = talk(k) if k >= 0x2328 else ()
-            cond = {(150, 0x2420): 0x50, (150, 0x2421): 0x51}.get((n, k), ALWAYS)
+            cond = {(150, 0x2420): SET(3), (150, 0x2421): 0x51}.get((n, k), ALWAYS)
             if n in (170, 171, 173, 151):
                 cond = 0
             if n == 127:
@@ -1111,7 +1124,7 @@ def happenings(g, n, d, ev, ev_, number):
     if n == 172:                    # the elder steps aside when he has asked for help: he stands in the only way
         i = next(i for i, p in enumerate(people) if p[:2] == (0x1B, 0x28))
         people[i] = (*people[i][:4], 0, people[i][5])
-        people.append((0x1C, 0x26, *people[i][2:4], SET(0), people[i][5]))
+        people.append((0x1A, 0x26, *people[i][2:4], SET(0), people[i][5]))
     if n == 153:                    # five gardens: two ways through them, and dancers in each
         routes = {(0x1B, 0x10): ((0x2E, 0x12), (0x2E, 0x12), (0x52, 9), (0x52, 9)), (0x37, 0x12): ((0x71, 9), (0x94, 9), (0x71, 9), (0x94, 9)),
                   (0x52, 0x11): ((0x71, 9), (0x94, 9), (0x71, 9), (0x94, 9))}

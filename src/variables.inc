@@ -1057,6 +1057,12 @@ mn_y            = $6C73
 mn_t            = $6C74
 mn_map          = $6C75     ; its map
 big_copy        = $6C00     ; 129: a half of a block, packed (this page is free on a map)
+soc_k           = $6CF0     ; U_SocSound: which one,
+soc_e           = $6CF1     ;  the frames since it began,
+soc_l           = $6CF2
+soc_row         = $6CF3     ;  its row in the table (* 7),
+soc_f           = $6CF4     ;  frames and
+soc_n           = $6CF5     ;  times that are left
 SOC_MONSTERS    = 67
 soc_p           = tmp+8     ; pointer
 

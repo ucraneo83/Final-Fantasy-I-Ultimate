@@ -114,6 +114,36 @@ def meet(g, i, yes=True, stop=False):
     return False
 
 
+def watched(g, look, do):
+    """do(); returns what it returns, and what look() says after each frame of it (what stays the same only once)"""
+    seen = []
+
+    def step(n=1):
+        for _ in range(n):
+            e = type(g).step(g, 1)
+            x = look()
+            if not seen or seen[-1] != x:
+                seen.append(x)
+        return e
+    g.step = g.wait = step
+    try:
+        return do(), seen
+    finally:
+        del g.step, g.wait
+
+
+def steps_of(g, i, do):
+    """the same, and the squares that person i has walked at last, until they were gone"""
+    S = g.sym
+    def place():
+        k = next((k for k in range(15) if g.r(S["soc_home"] + k) == i and g.r(S["mapobj"] + 16 * k)), None)
+        return None if k is None else (g.r(S["mapobj"] + 16 * k + 2), g.r(S["mapobj"] + 16 * k + 3))
+    r, p = watched(g, place, do)
+    p = p[:p.index(None)] if None in p else p
+    turn = lambda a, b: (b - a + 32 & 63) - 32
+    return r, [(turn(a[0], b[0]), turn(a[1], b[1])) for a, b in zip(p, p[1:])]
+
+
 def fought(f, who):
     """is it these who were fought?  (t_whole.py: and perhaps others, who came by themselves on the way)"""
     return f == who or bool(FIGHT[0]) and f is not False and set(who) <= set(f)
@@ -142,7 +172,12 @@ def gilgamesh(g):
         # the seashore mermaid tells of a sword; it lies in the caves (or he comes when one is at the way out)
         doors = [q[1:3] for q in F["squares"]]
         check(marks(g) == {5, 6}, "the doors behind which the way on is are shut")
-        i = next(i for i, p in enumerate(F["people"]) if p[5] == 0x50)
+        i = next(i for i, p in enumerate(F["people"]) if p[5] == soc.SET(3))
+        helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x2E + 2, 0x20 + 2))
+        h = g.clone()
+        travel(h, lambda a, b: abs(a - F["people"][i][2]) + abs(b - F["people"][i][3]) <= 6), h.wait(30)
+        check(i not in {h.r(h.sym["soc_home"] + q) for q in range(15) if h.r(h.sym["mapobj"] + 16 * q)}, "nobody is in the hollow yet")
+        check(fought(meet(g, helper), []) and marks(g) == {1, 3, 5, 6}, "a mermaid has seen the sword: %s" % marks(g))
     elif k == 1:
         check(marks(g) == {4, 5, 6}, "he is locked in")
         helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x0C + 2, 0x1A + 2))
@@ -244,18 +279,21 @@ def dwarfs(g):
     sound = g.trap("U_SocSound")
     heard = lambda: [h[2] for h in g.hits() if h[0] == sound]
     heard()
+    notes = 0
     for _ in range(10):
         a = marks(g)
         for i in folk:
-            meet(g, i)
+            notes += sum(watched(g, lambda: g.oam[0xF1] == 0xF0 and g.oam[0xF0] < 0xF0, lambda: meet(g, i))[1])
         if marks(g) == a:
             break
     check(marks(g) >= set(range(1, 11)), "ten dwarfs have what they wanted: %s" % marks(g))
     hops = heard()
-    check(FIGHT[0] or hops == [soc.HOP] * 9, "nine of them hop, with its sound: %s" % hops)
-    check(fought(meet(g, giant), []) and giant in gone(g), "the giant eats the star ruby and goes")
+    check(FIGHT[0] or hops == [soc.NOTE] * 9 and notes == 9, "a \"!\" over nine of them, with its sound: %s, seen %d times" % (hops, notes))
+    f, way_ = steps_of(g, giant, lambda: meet(g, giant))
+    check(fought(f, []) and giant in gone(g), "the giant eats the star ruby and goes")
+    check(way_[-10:] == [(1, 0)] * 2 + [(0, -1)] * 8, "he walks: two squares to the right, eight up: %s" % way_[-12:])
     eats = heard()
-    check(FIGHT[0] or eats == [soc.VOICE, soc.FLIES] + [soc.BITE] * 4 + [soc.VOICE] + [soc.STEPS] * 2, "his voice, the ruby flies, four bites, his voice, steps: %s" % eats)
+    check(FIGHT[0] or eats == [soc.VOICE, soc.RUBY, soc.SPARKLE] + [soc.BITE] * 4 + [soc.VOICE], "his voice, the ruby rises and sparkles, four bites, his voice: %s" % eats)
     return down(g)
 
 
@@ -263,15 +301,27 @@ def fairies(g):
     S = g.sym
     F = floor(g)
     d = g.r(S["soc_floor"])
+    sound, kinds = g.trap("U_SocSound"), Counter()
+    colours = lambda: {g.pal[k] & 63 for k in range(32) if k < 16 or k & 3}
+    power = lambda: [(g.r16(S["ch_curhp"] + 64 * c), g.r16(S["ch_curmp16"] + 64 * c)) for c in range(4)]
     for i in range(1, len(F["people"])):
-        a = [(g.r16(S["ch_curhp"] + 64 * c), g.r16(S["ch_curmp16"] + 64 * c)) for c in range(4)], marks(g)
-        r = meet(g, i)
+        a = power()
+        g.hits()
+        r, seen = watched(g, lambda: {0x30: "white", 0x0F: "dark"}.get(min(colours())) if len(colours()) == 1 else None, lambda: meet(g, i))
         check(fought(r, []), "fairy %d" % i)
+        heard = [h[2] for h in g.hits() if h[0] == sound]
+        if not FIGHT[0] and heard:
+            less = any(x < y for p, q in zip(power(), a) for x, y in zip(p, q))
+            more = any(x > y for p, q in zip(power(), a) for x, y in zip(p, q))
+            want = {soc.HEALED: "white", soc.HARMED: "dark"}.get(heard[0])
+            kinds[want] += 1
+            check(len(heard) == 1 and [x for x in seen if x] == [want] and not (less if want == "white" else more), "the screen goes %s and comes back: %s" % (want, seen))
         if 0 in marks(g):
             break
     if 0 not in marks(g):
         meet(g, 0)
     check(0 in marks(g), "one of them has found the stairs")
+    print("fairies:", dict(kinds)) if VERBOSE else None
     leave_by(g, ways_out(g, 3)[0])
     return g.r(S["soc_floor"]) == d + 1
 
@@ -372,7 +422,11 @@ def train(g):
     elder = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x1B, 0x28))
     bridge = next(e for e in ways_out(g, 4) if maps_(e[3]) == 127)
     check(bridge[:2] not in flood(g, here(g)), "no way over the bridge yet")
-    check(fought(meet(g, elder), []) and marks(g) == {0}, "the undead ask for help")
+    f, way_ = steps_of(g, elder, lambda: meet(g, elder))
+    check(fought(f, []) and marks(g) == {0}, "the undead ask for help")
+    x, y = F["people"][elder][2:4]
+    there = [k for k in range(15) if g.r(S["soc_home"] + k) == len(F["people"]) - 1]
+    check(way_[-3:] == [(0, -1), (0, -1), (-1, 0)] and there and person(g, there[0]) == (x - 1, y - 2), "the elder steps aside: %s" % way_[-4:])
     check(walk(g, bridge[:2]), "over the bridge"), g.wait(200)
     check(n_of(g) == 127, "where the train is")
     f = meet(g, 0)

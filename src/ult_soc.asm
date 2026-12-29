@@ -17,7 +17,7 @@
 .import LoadSingleMapObject, FarCopy
 .export U_SocTravel, U_SocBoard
 .export soc_chr
-.import lut_TilesetMusicTrack, U_Barrel, lut_2x2MapObj_Right
+.import lut_TilesetMusicTrack, U_Barrel, lut_2x2MapObj_Right, lut_2x2MapObj_Up, lut_2x2MapObj_Left, DrawMapPalette
 .import FarJsr, U_ChestGil, U_SocPick, U_SocBattle, WaitForVBlank_L, SetSMScroll, CallMusicPlay
 .import lut_SocCaveX, lut_SocCaveY
 
@@ -2199,10 +2199,10 @@ Command:                        ; the next one, and its numbers (at most 47), ar
 
 lut_CmdLo: .byte <(C_End-1), <(C_Text-1), <(C_Battle-1), <(C_Set-1), <(C_Clr-1), <(C_If-1), <(C_Goto-1), <(C_Give-1), <(C_Gil-1), <(C_Ask-1)
            .byte <(C_Leave-1), <(C_Next-1), <(C_Place-1), <(C_Shop-1), <(C_Draw-1), <(C_Heal-1), <(C_Jingle-1), <(C_Has-1), <(C_Rnd-1)
-           .byte <(C_Gone-1), <(C_AllGone-1), <(C_Deal-1), <(C_Switch-1), <(C_Speak-1), <(C_Side-1), <(C_Lines-1), <(C_Check-1), <(C_Fight-1), <(C_Home-1), <(C_Mark-1), <(C_Unmark-1), <(C_Wild-1), <(C_Air-1), <(C_Sound-1), <(C_Wait-1)
+           .byte <(C_Gone-1), <(C_AllGone-1), <(C_Deal-1), <(C_Switch-1), <(C_Speak-1), <(C_Side-1), <(C_Lines-1), <(C_Check-1), <(C_Fight-1), <(C_Home-1), <(C_Mark-1), <(C_Unmark-1), <(C_Wild-1), <(C_Air-1), <(C_Sound-1), <(C_Wait-1), <(C_Walk-1)
 lut_CmdHi: .byte >(C_End-1), >(C_Text-1), >(C_Battle-1), >(C_Set-1), >(C_Clr-1), >(C_If-1), >(C_Goto-1), >(C_Give-1), >(C_Gil-1), >(C_Ask-1)
            .byte >(C_Leave-1), >(C_Next-1), >(C_Place-1), >(C_Shop-1), >(C_Draw-1), >(C_Heal-1), >(C_Jingle-1), >(C_Has-1), >(C_Rnd-1)
-           .byte >(C_Gone-1), >(C_AllGone-1), >(C_Deal-1), >(C_Switch-1), >(C_Speak-1), >(C_Side-1), >(C_Lines-1), >(C_Check-1), >(C_Fight-1), >(C_Home-1), >(C_Mark-1), >(C_Unmark-1), >(C_Wild-1), >(C_Air-1), >(C_Sound-1), >(C_Wait-1)
+           .byte >(C_Gone-1), >(C_AllGone-1), >(C_Deal-1), >(C_Switch-1), >(C_Speak-1), >(C_Side-1), >(C_Lines-1), >(C_Check-1), >(C_Fight-1), >(C_Home-1), >(C_Mark-1), >(C_Unmark-1), >(C_Wild-1), >(C_Air-1), >(C_Sound-1), >(C_Wait-1), >(C_Walk-1)
 
 More:                           ; A bytes were read: the next command
     JSR Stop
@@ -2257,6 +2257,13 @@ C_Sound:                        ; which
     STA cur_bank
     LDA #2
     JMP More
+C_Walk:                         ; direction (0 right, 1 up, 2 left), squares: who spoke walks there; 0 = only turns
+    FARJSR U_SocWalk
+    LDA #3
+    BCC :+
+      JMP More
+  : LDA #0
+    RTS
 C_Wait:                         ; frames: people go on walking; hammers in the first half of the bridge scene
     LDX soc_wait
     BNE :+
@@ -3232,27 +3239,37 @@ U_SocBoard:
 ; counter: with 0 (up to build 30) it cut the sounds off after 0.08 seconds, and with $18 after 0.02
 lut_Sounds: .byte 0, $02, $00, $0E, $08,  5, 2      ; a lock opens: two low clicks
             .byte 0, $04, $00, $0D, $08, 20, 1      ; a way opens: a third of a second
-            .byte 1, $8F, $BC, $4F, $08, 42, 2      ; healed: from 1400 Hz up to 7000, two times
             .byte 1, $8F, $08, $19, $08, 30, 1      ; a part fits: a bell of 4300 Hz
             .byte 0, $03, $00, $08, $08,  5, 2      ; a bite: two crunches
             .byte 0, $0F, $00, $07, $08, 45, 1      ; a roar: a second
             .byte 0, $0F, $00, $0D, $08, 38, 2      ; the Titan's voice: a low rumble, a second and a half
-            .byte 1, $81, $08, $54, $08, 10, 1      ; a dwarf hops: a short blip of 1300 Hz
-            .byte 1, $8D, $8D, $2F, $08, 50, 1      ; the ruby flies: up from 2300 Hz, and it rings
-            .byte 0, $05, $00, $0F, $08,  9, 2      ; steps: two dull ones
+            .byte 1, $81, $08, $54, $08, 30, 1      ; "!" over the head of who spoke: a short blip of 1300 Hz
+            .byte 0, $30, $00, $00, $08, 62, 1      ; the ruby rises from the party to the Titan: silence
+            .byte 1, $8D, $8D, $2F, $08, 30, 1      ; and sparkles: up from 2300 Hz, and it rings
+            .byte 1, $8F, $BC, $4F, $08, 42, 2      ; healed: from 1400 Hz up to 7000, two times; the screen goes white and comes back
+            .byte 1, $8F, $BC, $4F, $08, 42, 2      ; the same, but it goes dark
+SHOW_NOTE = 6
+SHOW_RUBY = 7
+SHOW_SPARK = 8
+SHOW_WHITE = 9
+SHOW_DARK = 10
 U_SocSound:
-    STA soc_t
+    STA soc_k
     ASL A
     ASL A
     ASL A
     SEC
-    SBC soc_t
-    TAX                         ; (* 7)
+    SBC soc_k
+    STA soc_row                 ; (* 7)
+    TAX
+    LDA lut_Sounds+6, X
+    STA soc_n
+    LDA #0
+    STA soc_e
     LDA #<.BANK(U_SocSound)
     STA cur_bank                ; (CallMusicPlay comes back to it)
-    LDA lut_Sounds+6, X
-    STA soc_t
   @Again:
+    LDX soc_row
     LDA lut_Sounds, X
     BEQ :+
       LDA lut_Sounds+5, X
@@ -3270,30 +3287,266 @@ U_SocSound:
     LDA lut_Sounds+4, X
     STA $4003, Y
     LDA lut_Sounds+5, X
-    STA soc_t+1
+    STA soc_f
   @Wait:
-    TXA
-    PHA
-    LDA soc_t
-    PHA
-    LDA soc_t+1
-    PHA
     JSR WaitForVBlank_L
     LDA #>oam
     STA $4014
+    LDA soc_k
+    CMP #SHOW_WHITE
+    BCS @Fade
+    CMP #SHOW_NOTE
+    BCC @Drawn
+      FARJSR U_SocTiles
+  @Drawn:
     JSR SetSMScroll
     JSR CallMusicPlay
-    PLA
-    STA soc_t+1
-    PLA
-    STA soc_t
-    PLA
-    TAX
-    DEC soc_t+1
+    LDA soc_k
+    CMP #SHOW_NOTE
+    BCC :+
+      FARJSR U_SocShow
+  : INC soc_e
+    DEC soc_f
     BNE @Wait
-    DEC soc_t
+    DEC soc_n
     BNE @Again
     RTS
+  @Fade:                        ; to white or black in 32 frames, and back in 32: a step every 8 frames
+    LDA soc_e
+    AND #7
+    BNE @Drawn
+    LDA soc_e
+    LSR A
+    LSR A
+    LSR A
+    CMP #8
+    BCS @Drawn
+    CMP #4
+    BCC :+
+      EOR #7                    ; 3, 2, 1, 0
+      BCS :++
+  : ADC #1                      ; 1, 2, 3, 4
+  : ASL A
+    ASL A
+    ASL A
+    ASL A
+    BNE :+
+      JSR DrawMapPalette        ; (as it was)
+      JMP @Drawn
+  : STA soc_l
+    LDA $2002
+    LDA #$3F
+    STA $2006
+    LDX #0
+    STX $2006
+    LDY soc_k
+  @Colour:
+    LDA cur_pal, X
+    CPY #SHOW_DARK
+    BEQ @Dark
+      CMP #$0F
+      BNE :+
+        LDA #$F0                ; (black: one step below the dark grey)
+    : CLC
+      ADC soc_l
+      CMP #$40
+      BCC @Put
+      LDA #$30
+      BNE @Put
+  @Dark:
+    SEC
+    SBC soc_l
+    BCS @Put
+      LDA #$0F
+  @Put:
+    STA $2007
+    INX
+    CPX #32
+    BNE @Colour
+    JMP @Drawn
+
+.segment "BANK_1D"
+;;  U_SocShow: the pictures of a sound, with the last four sprites, for the next frame: "!" over the head of who spoke; the ruby between the
+;;  party and the Titan, who stands to its right
+U_SocShow:
+    LDA soc_k
+    CMP #SHOW_WHITE
+    BCS @Rts
+    CMP #SHOW_NOTE
+    BNE @Ruby
+    LDX #14
+  : LDA soc_home, X
+    CMP soc_evobj
+    BEQ :+
+      DEX
+      BPL :-
+  @Rts:
+    RTS
+  : TXA
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    TAX                         ; where he is on the screen (as in DrawMapObject)
+    LDA mapobj_gfxX, X
+    SEC
+    SBC sm_scroll_x
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC mapobj_ctrX, X
+    STA soc_l
+    LDA mapobj_gfxY, X
+    SEC
+    SBC sm_scroll_y
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    CLC
+    ADC mapobj_ctrY, X
+    TAY
+    LDX #12
+  @One:
+    TYA
+    CLC
+    ADC @Note, X
+    STA oam+$F0, X
+    LDA @Note+1, X
+    STA oam+$F1, X
+    LDA @Note+2, X
+    STA oam+$F2, X
+    LDA soc_l
+    CLC
+    ADC @Note+3, X
+    STA oam+$F3, X
+    DEX
+    DEX
+    DEX
+    DEX
+    BPL @One
+    RTS
+  @Note:                        ; up, tile, attributes, across
+    .byte <-16, $F0, $00, 0,  <-16, $F0, $40, 8,  <-8, $F1, $00, 0,  <-8, $F1, $40, 8
+  @Ruby:
+    LDA soc_e                   ; a pixel up and one across in 4 frames, 8 times
+    LSR A
+    LSR A
+    CMP #8
+    BCC :+
+      LDA #8
+  : LDX soc_k
+    CPX #SHOW_SPARK
+    BNE :+
+      LDA #8
+  : STA soc_l
+    CLC
+    ADC #$78
+    STA oam+$F3
+    LDA #$65
+    SEC
+    SBC soc_l
+    STA oam+$F0
+    LDA #$F2
+    STA oam+$F1
+    LDA #0
+    STA oam+$F2
+    RTS
+
+.segment "BANK_1C"
+;;  U_SocTiles: in the first frame, during VBlank: the pictures of U_SocShow, in the tiles of the last of the 15 people (this floor has 12)
+U_SocTiles:
+    LDX soc_e
+    BNE @Rts
+    LDA $2002
+    LDA #$1F
+    STA $2006
+    STX $2006
+  : LDA @Tiles, X
+    STA $2007
+    INX
+    CPX #48
+    BNE :-
+  @Rts:
+    RTS
+  @Tiles:
+    .byte $0F, $3F, $7E, $7E, $7E, $7E, $7F, $7E, $00, $0F, $3F, $3F, $3F, $3F, $3F, $3F   ; the balloon, its left half (the right one is its mirror picture)
+    .byte $3F, $1F, $03, $01, $00, $00, $00, $00, $0F, $03, $01, $00, $00, $00, $00, $00   ; below that
+    .byte $00, $3C, $62, $E1, $81, $42, $24, $18, $00, $00, $3C, $7E, $7E, $3C, $18, $00   ; the star ruby
+
+.segment "BANK_15"
+;;  U_SocWalk: C_Walk's numbers are at (soc_p)+1.  A square takes 32 frames, as for everybody (AnimateAndDrawMapObject moves them).  C set = it is over
+U_SocWalk:
+    LDX #14
+  : LDA soc_home, X
+    CMP soc_evobj
+    BEQ :+
+      DEX
+      BPL :-
+      SEC                       ; (nobody)
+      RTS
+  : TXA
+    ASL A
+    ASL A
+    ASL A
+    ASL A
+    TAX
+    LDA mapobj_spdX, X
+    ORA mapobj_spdY, X
+    BNE @On                     ; between two squares
+    LDA soc_wait
+    BNE :+
+      LDY #2
+      LDA (soc_p), Y
+      STA soc_wait
+      INC soc_wait
+  : LDY #1
+    LDA (soc_p), Y
+    TAY
+    LDA @Lo, Y
+    STA mapobj_tsaptr, X
+    LDA @Hi, Y
+    STA mapobj_tsaptr+1, X
+    DEC soc_wait
+    SEC
+    BEQ @Rts
+    LDA #$05                    ; a dull step
+    STA $400C
+    LDA #$0F
+    STA $400E
+    LDA #$08
+    STA $400F
+    STA mapobj_face, X          ; (not 0: he is on his way)
+    DEY
+    BEQ @Up
+    BPL @Left
+      INC mapobj_physX, X
+      LDA #1
+      STA mapobj_spdX, X
+      BNE @On
+  @Up:
+    DEC mapobj_physY, X
+    DEC mapobj_gfxY, X
+    LDA #$0F
+    STA mapobj_ctrY, X
+    LDA #<-1
+    STA mapobj_spdY, X
+    BNE @On
+  @Left:
+    DEC mapobj_physX, X
+    DEC mapobj_gfxX, X
+    LDA #$0F
+    STA mapobj_ctrX, X
+    LDA #<-1
+    STA mapobj_spdX, X
+  @On:
+    CLC
+  @Rts:
+    RTS
+  @Lo: .byte <lut_2x2MapObj_Right, <lut_2x2MapObj_Up, <lut_2x2MapObj_Left
+  @Hi: .byte >lut_2x2MapObj_Right, >lut_2x2MapObj_Up, >lut_2x2MapObj_Left
 
 .segment "BANK_1C"
 soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB each: forest, desert, world

@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 30, 2026-12-29
-Final Fantasy - Ultimate.nes   CRC32 C21D85DA   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 31, 2026-12-29
+Final Fantasy - Ultimate.nes   CRC32 XXXXXXXX   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -12,11 +12,36 @@ PLAY
   NEW FILE NAME: the ROM was called ff1-ult.nes until 2026-12-26 (the same game). To keep
   your saves, rename ff1-ult.sav to
   Final Fantasy - Ultimate.sav in your emulator's folder for saves.
-  Saves of builds 5 to 29 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
+  Saves of builds 5 to 30 go on; saves of builds 1 to 4 become File 1. (Those cannot read the
   save afterwards: keep a copy.) A save of the original game works too: copy it as
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 31 (everything compared once more with Dawn of Souls' own code, maps and texts)
+  Gear         seven pieces have the powers that they have on the GBA:
+                 Ultima Weapon   stronger the more HP its owner has
+                 Rune Axe        with 25 MP every hit is critical, and the MP are spent
+                 Orichalcum      gives a quarter of the damage back as HP. Careful with the undead:
+                                 it heals them and hurts its owner
+                 Sage's Staff    Holy does half more
+                 Red Jacket      fire does nothing
+                 Elven Cloak     one attack in three does nothing
+                 Angel's Ring    a tenth of the HP every round
+  Battle       what Temper, Saber, Haste and tonics add counts above 255 too, and is gone when
+               somebody dies. Dispel takes the walls away for the whole battle
+  Magic menu   cures roll for each character, nobody with full HP is cured (no MP lost), and
+               Curaja leaves poison alone, as on the GBA
+  Dungeons     in four caves of the extra dungeons one could step out into the black: closed.
+               The sky around the Flying Fortress and the void around the Chaos Shrine are
+               black; they looked like more floor
+  Scenes       in the extra dungeons people move now: the Titan gets his ruby, eats it and walks
+               off, the elder steps aside, a "!" over the dwarfs, the screen goes white or dark
+               when a fairy helps or harms. Gilgamesh comes only when a mermaid has told of him
+  Sounds       in these scenes were cut off after a moment: they have their full length, and are
+               closer to the GBA's. The men at the bridge hammer properly
+  Texts        six people said something else than on the GBA: three in Cornelia, a sleeper, the
+               elf prince, a dwarf. All 13,000 words were compared
 
 NEW IN BUILD 30 (corrections after everything was checked again by somebody else)
   RetroArch    with the QuickNES core (Android, Steam Deck) the messages of a battle were gone in a
@@ -216,6 +241,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  31 2026-12-29  XXXXXXXX  powers of seven pieces of gear, scenes that move, closed caves, texts
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew

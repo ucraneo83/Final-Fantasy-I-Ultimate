@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `C21D85DA`
+Build 31 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `XXXXXXXX`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -78,6 +78,18 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 31
+- **Gear with a power** (extra dungeons, and what late monsters leave): Ultima Weapon, Rune Axe, Orichalcum, Sage's Staff, Red Jacket, Elven Cloak,
+  Angel's Ring. Can you see what each one does in a battle?
+- **Temper, Saber, Haste** cast several times on one fighter: the damage goes on growing now. Too much against bosses?
+- **Magic menu**: cure somebody with full HP: nothing happens, and no MP are lost.
+- **Whisperwind Cove, the dwarfs' village**: a "!" over the dwarf who has what you need. Bring the Titan his ruby and watch: it rises to him, he turns away
+  and eats, and walks off to the right and up. Does it look right, does anything flicker?
+- **The fairies' garden**: the screen goes white when a fairy helps and dark when she harms.
+- **The village of the undead** (before the Phantom Train): the elder steps over the bridge and to the left.
+- **The seabed with Gilgamesh**: if a mermaid has seen the sword, he is in the hollow only after she has told you.
+- **The bridge scene** after the king's order: hammers. **The Flying Fortress and the Chaos Shrine**: black around the floors.
 
 ## New in build 30
 - **Battle speed**: the messages of a battle stay as long as Config says (1 slow ... 8 fast). In RetroArch's QuickNES they were gone in a moment before. Is 1 too slow now?

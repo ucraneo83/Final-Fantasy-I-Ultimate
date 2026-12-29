@@ -9,8 +9,10 @@ Everything that is known, in one place. The rules, numbers, names and texts of t
 - White and Red Fang cast what their descriptions say. On the GBA the two are the wrong way round.
 
 ## Left out or smaller, because of the NES
-- **Scenes of the extra dungeons**: the texts, questions, battles, gifts, doors and sounds are there. The figures do not walk, turn, hop or gesture in
-  them, and the screen does not fade or shake (`LEFT_OUT` in `tools/soc.py`: the commands of the GBA's scripts that are not carried out).
+- **Scenes of the extra dungeons**: the texts, questions, battles, gifts, doors, sounds, steps, turns, fades and the "!" are there. Only the party's own
+  gestures are not: it does not lift its arms, nor look around when the Titan has gone (`LEFT_OUT` in `tools/soc.py`).
+- **Railings** (Flying Fortress, Chaos Shrine and others): on the GBA one can step on them from above and from the sides, not from below. Here they are
+  walls: some paths are one square narrower, and nine squares of a dead end on map 154 cannot be entered. Nothing is lost.
 - A floor has 8 places for chests at most; two of the GBA's (169 and 174) have 10. As many chests as there come, with the same things.
 - 15 people at a time on a floor, the nearest ones; the GBA has up to 32. The others wait where they are until the party comes near.
 - The five gardens have fewer dancers side by side: the NES shows eight sprites in a line.
@@ -21,6 +23,7 @@ Everything that is known, in one place. The rules, numbers, names and texts of t
 - There is no Sort command: both lists of items are always in the GBA's order.
 
 ## Other
+- Experience stops at 999,999 (GBA: 2,000,000). Level 99 needs 981,637.
 - Where the ship of an outdoor floor is at first was not found in the GBA's data: here at the first place of the open sea that the party comes to.
 - Two numbers of the GBA wrap around and do the opposite of what they are for; here they do not (`docs/RULES.md`).
 - At the edge of a terrain of the world map the GBA counts a square as the neighbouring terrain when it looks for battles; here a square counts as what it shows.

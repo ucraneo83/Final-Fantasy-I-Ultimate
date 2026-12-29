@@ -3,7 +3,7 @@
 A record of the audits, so that they can be repeated. "Test" = a program in `test/` that fails if it is not so any more;
 "by eye" = somebody looked at both side by side, once. The sheets with the GBA's pictures are not in this repository (they are the game's).
 
-| What | How | Result (build 30) |
+| What | How | Result (build 31) |
 |---|---|---|
 | Numbers of all 195 monsters, what they cast, do and leave; 64 weapons, 70 pieces of armor; who may learn which spell; the chests of the normal game | test `t_rom`: the finished ROM against the GBA ROM | 877 checks, all equal |
 | Accuracy, power, element, targets, effect of 64 spells and 37 attacks | test `gba_compare` | equal |
@@ -11,9 +11,11 @@ A record of the audits, so that they can be repeated. "Test" = a program in `tes
 | The 67 new monsters' pictures | test `t_pics` (figure, outline, colour as a whole); by eye, all 67 | 50 use the same figure as on the GBA, 17 have the outline of the GBA's picture; two are smaller (`docs/DIFFERENCES.md`) |
 | Figures of the extra dungeons (62), their steps and turns | by eye, each in four directions; which frame is which: read from the GBA's animations | the NES's figure where it has the same character, else drawn from the GBA's, in three colours |
 | Tile sets of the extra dungeons (19) | by eye: the same places on both; test `t_deep outside` for the edges | 14 small maps had stripes around them, corrected in build 29 |
-| Sounds in the scenes of the extra dungeons | the commands of the GBA's scripts, one by one; a sound without a counterpart stops the build (`SOUNDS` in `tools/soc.py`); test `t_deep m183` for the dwarfs and the Titan | all there since build 30; made for the NES from what was measured of the GBA's samples, not listened to side by side |
+| Gear with a rule of its own; what spells add; items and cures in the menus | test `t_gear`; test `gba_compare`: the GBA's own routines on the same numbers | equal since build 31 (seven pieces of gear had no rule, sums stopped at 255) |
+| The 87 maps of the extra dungeons that are not worlds, square by square: where one can walk, stairs, black outside | test `t_squares` against the GBA's maps | equal since build 31 but for the railings (`docs/DIFFERENCES.md`); four floors had holes to the outside, eleven were drawn beyond their edge |
+| Sounds in the scenes of the extra dungeons | the commands of the GBA's scripts, one by one; a sound without a counterpart stops the build (`SOUNDS` in `tools/soc.py`); each one recorded from both games: length, loudness and pitch over time; test `t_scenesound` | since build 31 close in length and pitch, in the NES's voices; most were cut off after 0.1 seconds before |
 | The nine songs | tests `t_tunes`, `notes.py`: every note against the pitch of the GBA's samples; listened to by the maintainer | 3,569 notes, 0 wrong |
-| Texts | test `t_all` (every message is spoken), `t_dialogue` (every page on the screen) | all |
-| Movements in scenes | not compared: they are left out (`docs/DIFFERENCES.md`) | |
+| Texts | test `t_all` (every message is spoken), `t_dialogue` (every page on the screen); test `t_texts`: every dialogue of the finished ROM word by word; test `t_talk`: who says what and when | 767 dialogues, 13,481 words equal; six people said something else until build 31 |
+| Movements in the scenes of the extra dungeons | filmed in the GBA game, frame by frame; test `t_deep` (m150, m172, m183, m188) | the same steps, turns, pictures, fades and pauses since build 31 |
 
-Not compared: the maps of the extra dungeons square by square (they are drawn from the GBA's own data at build time), and nothing was tried on a real console.
+Not compared: nothing was tried on a real console.

@@ -29,10 +29,18 @@ both on the same dice.
   the element or kind the target is weak to), against 0-200. Hits: accuracy/32 + 1.
 - Damage of a hit: attack + 0 to attack, up to 255, - defense. Critical (the weapon's
   number out of 201): + attack. Sleeping or paralysed targets: attack + 1/4, no evade.
+- What spells and tonics add (Temper, Saber, Haste, Focus, Strength Tonic...) is kept apart from a fighter's own numbers (`src/ult_gear.inc`, GBA 0x7BE2C):
+  accuracy and attack up to 255 more, evade 255 up or down. The sums may be above 255, and accuracy gives hits with all of it. Death and stone take it
+  away (0x7028C). Dispel: no wall holds any more in this battle.
+- Seven pieces of gear with a rule of their own (GBA 0x7CB40 to 0x7CDC0; `test/t_gear.py`):
+  Ultima Weapon: attack = strength/2 + (maximum HP/10) x HP / maximum HP. Rune Axe: with 25 MP every hit is critical, and they are gone.
+  Orichalcum: a quarter of the damage comes back as HP; the undead get the damage as HP, and the attacker loses the quarter, and may die of it.
+  Sage's Staff: Holy x 1.5. Red Jacket: fire (spells and blows) does nothing. Elven Cloak: 1 attack in 3 does nothing. Angel's Ring: 1/10 of the maximum HP each round, before poison.
 - Spell damage: power x intelligence/10 (slower from 50 on) + (intelligence + luck)/2 +
   0 to luck/2; half if resisted, half more if weak. The party's magic defense takes 1/8,
   1/4 (over 100) or 1/2 (over 200) away.
 - Cures: (power + intelligence) x 1, 2 or 3 + 0 to half the target's luck.
+  In the menu too (0x304DC), a roll for each one; who has all HP is not cured, and if nobody is, no MP are lost. Curaja takes poison away only in battle.
 - Poison and regeneration: 1/20 of the maximum HP per round.
 - 15 monsters have the GBA's numbers (Chaos: 20,000 HP); the other 113 are the same in
   both games. What they do, see below.

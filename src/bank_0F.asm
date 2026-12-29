@@ -7,6 +7,7 @@
 
 .export DoOverworld, PlaySFX_Error, DrawImageRect, AddGPToParty, DrawComplexString
 .export DrawPalette, CallMusicPlay, UpdateJoy, ItemName
+.export DrawMapPalette, lut_2x2MapObj_Up, lut_2x2MapObj_Left
 .export BattleDraw_AddBlockToBuffer, DrawBattleBoxAndText, BattleDrawMessageBuffer, GetBattleMessagePtr
 .export DrawBox_L, UpdateJoy_L, DrawPalette_L, CallMusicPlay_L, DrawComplexString_L
 
