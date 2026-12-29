@@ -453,15 +453,16 @@ Film:
 
 ; ----------------------------------------------------------------------------------- the player
 U_Film:
+    JSR PowerOn
     LDA #BANK_FILM
     STA cur_bank                ; (CallMusicPlay comes back to it)
     LDA #$28                    ; background from table 0, sprites of 8 x 16
     STA soft2000
     LDA #0
-    LDX #$27
-  : STA $80, X
-    DEX
-    BPL :-
+    NOP                         ; (PowerOn has done what stood here; nothing behind this may move)
+    NOP
+    NOP
+    NOP
     TAX
   : STA F_BUFS, X
     STA F_BUFS+$100, X
@@ -1858,6 +1859,29 @@ E_Sparks:
 ; ----------------------------------------------------------------------------------- the pictures
 ;;  Unpack: from f_p on (tools/pack.py) into the picture memory, until page f_top of f_heap is reached.  What is unpacked is
 ;;  kept at f_heap (the memory of the map, not in use yet), as later parts repeat earlier ones
+;;  PowerOn: the memory is 0.  A console and each emulator have something else in it when they are switched on (QuickNES: $FF everywhere).
+;;  The original cleared only a part of it, and its intro set the battle speed, which this film does not: with $FF each message of a
+;;  battle was gone in four frames
+PowerOn:
+    LDY prg_bank
+    LDA #0
+    TAX
+  : STA $0300, X
+    STA $0400, X
+    STA $0500, X
+    STA $0600, X
+    STA $0700, X
+    INX
+    BNE :-
+    LDX #<startintrocheck-1     ; ($F9 says that this was done)
+  : STA $00, X
+    DEX
+    BNE :-
+    STA $00
+    STA respondrate
+    STY prg_bank
+    RTS
+
 .segment "BANK_17"
 Unpack:
     LDA $2002

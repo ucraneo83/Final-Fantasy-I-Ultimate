@@ -57,13 +57,17 @@ def labels(path=None):
     return sym, bank
 
 
+FILL = 0xFF             # what is in the memory when it is switched on: as in QuickNES (consoles: anything)
+
+
 class Hit(C.Structure):
     _fields_ = [("trap", u32), ("frame", u32), ("a", u8), ("x", u8), ("y", u8), ("p", u8), ("s", u8)]
 
 
 class Nes:
     def __init__(s, rom, sav=None, h=None):
-        if h is None:
+        fresh = h is None
+        if fresh:
             data = open(rom, "rb").read() if isinstance(rom, str) else rom
             h = L.nes_new(data, len(data), sav)
         s.h = h
@@ -74,6 +78,8 @@ class Nes:
         s.rd, s.wr, s.wrpc, s.wrbank = ptr(8, u8, 0x10000), ptr(9, u8, 0x10000), ptr(10, u16, 0x10000), ptr(11, u8, 0x10000)
         s._hits, s._ring = ptr(12, Hit, 65536), ptr(13, u16, 256)
         s.joy = 0
+        if fresh:
+            C.memset(s.ram, FILL, 0x800)
 
     def __del__(s):
         if getattr(s, "h", None):

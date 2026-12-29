@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `179BC04D`
+Build 30 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `4EC38CB8`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -36,6 +36,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | The numbers with which a character goes into battle (hits, accuracy, attack, criticals, evade, defense, resistances), against the real GBA code | 1,000 characters, 0 different |
 | Accuracy, power, element, targets and effect of the 64 spells and 37 attacks of monsters against the GBA's table | 101, 0 different |
 | Every page of the bestiary: eleven numbers against the GBA ROM | 195 pages |
+| QuickNES (RetroArch on Android and Steam Deck) beside our own NES: the same pads, the same picture point by point: title, film, new game, maps, menus, bestiary, shops, battles, extra dungeons, puzzle; saving | 58 scenes, 0 different (while the logo ripples in, some lines come a line sooner or later) |
 | Late frames while walking on the 15 fullest floors | 0 |
 | In a room with somebody at the door outside: one gets out | 3 rooms |
 | Bestiary: who is recorded, name, frame and picture page of each monster | 127 monsters |
@@ -79,6 +80,8 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
 
 ## New in build 30
+- **Battle speed**: the messages of a battle stay as long as Config says (1 slow ... 8 fast). In RetroArch's QuickNES they were gone in a moment before. Is 1 too slow now?
+  Then change it in Config.
 - **Weapons of Dawn of Souls** (Deathbringer, Kikuichimonji, Rune Staff, Ultima Weapon, Ragnarok...): fewer or more critical hits than before, now the GBA's.
 - **Whisperwind Cove, the dwarfs' village**: each trade and the Titan with his ruby have sounds. Do they fit?
 - **Bestiary**: Agility and Intelligence on each page.
