@@ -6,7 +6,7 @@ weapons and armor, one MP pool, level 99, dash, and the bugs of the original fix
     make ROM=<Final Fantasy (USA).nes> GBA=<Final Fantasy I & II - Dawn of Souls (USA).gba>
 
 gives `rom/Final Fantasy - Ultimate.nes` (MMC3, 512 KB, 8 KB battery RAM) and
-`rom/Final Fantasy - Ultimate.bps`, a patch for the original ROM. Needs cc65 and Python 3 with numpy.
+`rom/Final Fantasy - Ultimate.bps`, a patch for the original ROM (file CRC32 8125B019, without its 16-byte header CEBD2A31). Needs cc65 and Python 3 with numpy.
 
 Built from Disch's disassembly (github.com/Entroper/FF1Disassembly). No ROM and no data
 files of either game are in this repository: `tools/rip.py` cuts the data out of your own
