@@ -29,6 +29,10 @@ NEW IN BUILD 29 (WHAT WAS STILL MISSING FROM DAWN OF SOULS)
   Correction   weapons and armor used as items in battle cast the right spells: Mage's Staff
                Fira, Light Axe Diara, Healing Staff Heal... (before: Stona, Silence, Invis).
                White Fang casts Blizzara and Red Fang Fira, as they say
+  Correction   Omega and Shinryu have their 35,000 HP: up to build 28 the first hit, or any
+               spell, felled them. They are now the hardest battles of the game
+  Cornelia     the four teachers stand in the yard of the inn. They stood in the gate of the
+               church, and nobody could get to the woman behind them
   Monsters     better colors for 27 monsters of the extra dungeons: Yellow Ogre is yellow, Elm
                Gigas blue with a golden cape, Earth Troll no longer half green...
   Gilgamesh    the chest that he has emptied opens with its sound
@@ -82,7 +86,7 @@ NEW IN BUILD 21 (THE FOUR EXTRA DUNGEONS OF DAWN OF SOULS)
   Things       every item, weapon and armor of Dawn of Souls can be found now
   Music        Mini Boss Battle, Boss Battle A and B, Last Boss, Church, Inn, The Ruined
                Castle, Build that Bridge!, The Lute, the crystals and Game Over
-  Cornelia     four teachers in front of the inn (gear, magic, items, monsters), the
+  Cornelia     four teachers in the yard of the inn (gear, magic, items, monsters), the
                Chancellor beside the king, and the men who build the bridge: leave the
                castle after the king's order
 

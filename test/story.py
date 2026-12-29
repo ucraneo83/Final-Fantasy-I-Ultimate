@@ -367,8 +367,11 @@ class Player:
                     raise Stuck("map %d: somebody stands in the way from %s to %s for good" % (m, s.pos(), goal))
                 if not path or not s.step(path[0]):
                     g.step(16), g.hits()
-                    if waited % 40 == 39:               # (and step aside for a moment, to let them pass)
-                        s.step(("left", "up", "right", "down")[waited // 40 % 4])
+                    if waited % 20 == 19:               # (and step back a little, to let them out)
+                        back = dict(up="down", down="up", left="right", right="left")
+                        for d in (back[path[0]],) * 3 + (("left", "up", "right", "down")[waited // 20 % 4],) if path else ():
+                            s.step(d)
+                        g.step(90), g.hits()
                 continue
             if not path:
                 if beside:

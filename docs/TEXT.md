@@ -17,7 +17,7 @@ numbers and the short words of the interface only.
   (event flag of object 1), the hints of the dancer and of the sage in Cornelia, Marilith
   and Tiamat naming the Fiends already beaten, Watts and Smyth.
 - A question ends with "A: Yes  B: No": only those two count then. After a no what would follow is left out (`U_DlgAsk`).
-- The four teachers of Cornelia's inn stand in front of it (the NES has no inside); where they speak of the commands "Optimal" and "Discard"
+- The four teachers of Cornelia's inn stand in its yard (the NES has no inside); where they speak of the commands "Optimal" and "Discard"
   they name SELECT, which does that here. The Chancellor is in the throne room.
 - Pressing A in front of nothing opens no box ("Nothing here." is not in the GBA).
 - One text has no GBA message (the spring in Gaia, $F7): the NES text stays.

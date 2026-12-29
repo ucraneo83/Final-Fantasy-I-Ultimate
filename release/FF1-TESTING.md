@@ -28,6 +28,7 @@ screenshot and the save file (`.sav`) are enough.
 | A save made by build 4 itself, loaded here | 0 different |
 | Where every item, weapon and armor comes from, against the GBA ROM | 177 of 177 as there (108 without the extra dungeons) |
 | The four extra dungeons on foot from top to bottom, every riddle and chest, saving and loading on the way | 4 visits of Earthgift Shrine, 6 of Hellfire Chasm, 2 each of Lifespring Grotto and Whisperwind Cove |
+| Omega and Shinryu: 35,000 HP; a hit takes what it shows, a spell without damage nothing | 2 bosses |
 | All 17 bosses beaten; every spell and attack of the 67 new monsters in a real battle | 77 cases |
 | Maps, people, texts, monsters, pictures and music of the extra dungeons against the GBA ROM | 2701 comparisons, 0 different |
 | Late frames while walking on the 15 fullest floors | 0 |
@@ -78,6 +79,8 @@ screenshot and the save file (`.sav`) are enough.
   the bestiary of the old game.
 - **World map** (B and SELECT): left and right. Is the name easy to read, and the red mark easy to see?
 - **Config**: the colors of the windows (which do you like?), and "Cursor: Memory" in the menus.
+- **Omega and Shinryu** (Lifespring Grotto, floor 20): they have their 35,000 HP at last (up to build 28 the first hit felled them). Hard,
+  but fair with good armor, Haste, Temper and Invisira?
 - **Citadel of Trials**: the throne before and after speaking to the old man.
 - **New game**: the two lines about each class.
 - **Monsters of the extra dungeons**: 27 have new colors. Does one look wrong or hard to see?
@@ -110,7 +113,7 @@ Please look at:
    village and its train, the fair. Does everybody say something that makes sense, and does the way open afterwards?
 3. **The outdoor floors** of Hellfire Chasm: canoe, ship, and the airship that a palm brings up (Thule tells you).
 4. **Bosses**: picture, colours, music. Too hard or too easy? The numbers are the GBA's.
-5. **Cornelia**: the four teachers in front of the inn (A yes, B no), the Chancellor, and the men at the bridge when you leave the castle after the
+5. **Cornelia**: the four teachers in the yard of the inn (A yes, B no), the Chancellor, and the men at the bridge when you leave the castle after the
    king's order (only in a game where the bridge was not crossed yet).
 6. **The music** in temples, inns, some ruined castles, with the lute, at the crystals, and in boss battles.
 7. **Your save of build 20**: does it go on?

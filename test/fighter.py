@@ -19,6 +19,7 @@ class Lost(Exception):
 
 
 class Fighter:
+    astray = []                                         # commands that did not go to the one who was meant
     blow = 0, None, 0                                   # the hardest blow against a boss: HP taken, from whom, of how many
 
     def __init__(s, g, log=None):
@@ -29,6 +30,7 @@ class Fighter:
     def attach(s, g):
         s.g, s.S = g, g.sym
         s.menu = g.trap("PrepAndGetBattleMainCommand")
+        s.whom = g.trap("SelectPlayerTarget")
         a = s.S["lut_MagicData"] & 0x3FFF
         s.data = ROM[g.bk["lut_MagicData"] * 0x4000 + a:][:8 * 128]
 
@@ -41,7 +43,9 @@ class Fighter:
     on = lambda s: s.g.bank in (0x0B, 0x0C)
 
     def spells(s, c):
-        return {s.g.r(0x6300 + 64 * c + k) - 1: k for k in range(32) if s.g.r(0x6300 + 64 * c + k)}
+        """{spell: its place}.  (In battle the list has the numbers; else, as in the original, 1-8 of the level of each four)"""
+        l = [s.g.r(0x6300 + 64 * c + k) for k in range(32)]
+        return {v - 1 + (0 if max(l) > 8 else k // 4 * 8): k for k, v in enumerate(l) if v}
 
     def can(s, c, name):
         n = S_[name]
@@ -80,8 +84,17 @@ class Fighter:
 
     def one(s, c, target):
         """whom of the party"""
+        for _ in range(8):                              # (the list may not have taken the A: until the party is asked for)
+            if any(x[0] == s.whom for x in s.g.hits()):
+                break
+            s.key("a", 14)
+        s.g.step(4)                                     # (the cursor begins at the top)
         s.until(lambda: s.g.r(s.S["btlcurs_y"]) & 3, target, lambda v: "down" if v < target else "up")
         s.key("a", 10)
+        s.finish(c)
+        got = s.g.r(s.S["btl_charcmdbuf"] + 4 * c + 2)
+        if got != 0x80 | target:
+            Fighter.astray.append((c, target, got))
 
     def finish(s, c):
         for _ in range(8):
@@ -146,24 +159,23 @@ class Fighter:
                 return s.cast(c, "Healaga")
             if ratio[hurt] < .5 and s.can(c, "Curaja"):
                 return s.cast(c, "Curaja", hurt)
-            if many and have("Megalixir") and s.boss:
+            if (many or sum(live) < .7 * len(live)) and have("Megalixir") and s.boss:
                 return s.use(c, "Megalixir")
             if s.boss and s.mp(c) < 60 and have("Dry Ether"):
                 return s.use(c, "Dry Ether", c)
             if s.boss:
-                for n, t in (("NulAll", None), ("Invisira", None), ("Protera", None), ("Protera", None)):
-                    k = (n, s.done.count(n))
-                    if s.can(c, n) and s.done.count(n) < [x for x, _ in (("NulAll", 0), ("Invisira", 0), ("Protera", 0), ("Protera", 0))].count(n):
+                for n, k in (("NulAll", 1), ("Invisira", 3), ("Protera", 2)):       # (blows that miss are the best help)
+                    if s.can(c, n) and s.done.count(n) < k:
                         s.done.append(n)
-                        return s.cast(c, n, t)
+                        return s.cast(c, n)
                 if many and s.can(c, "Healaga"):
                     return s.cast(c, "Healaga")
                 if s.can(c, "Holy") and s.mp(c) > 200:
                     return s.cast(c, "Holy")
         elif kind == 5 and s.boss:
-            for n in ("Haste", "Temper"):
+            for n, k in (("Haste", 1), ("Temper", 3)):
                 for t in hitters:
-                    if (n, t) not in s.done and s.can(c, n):
+                    if s.done.count((n, t)) < k and s.can(c, n):
                         s.done.append((n, t))
                         return s.cast(c, n, t)
             if s.mp(c) < 40 and have("Dry Ether"):

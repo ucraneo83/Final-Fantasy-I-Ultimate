@@ -109,7 +109,9 @@ def window(g):
     looked[0] += 1
     ok = view(g) == bytes(T[(y + b) % H][(x + a) % W] for b in range(-8, 9) for a in range(-9, 10))
     if g.r(g.sym["big_half"]) & 0x80 and not any(g.r(g.sym["big_need"] + k) for k in range(4)):
-        ok = ok and not lost(g)
+        if ok and lost(g):                  # (after a battle they come one by one: a few frames later all have to be there)
+            g.wait(8)
+        ok = ok and (here(g) != (x, y) or not lost(g))
     if not ok:
         wrong.append((g.r(g.sym["cur_map"]), x, y, lost(g)[:2]))
     return ok

@@ -84,13 +84,14 @@ class Hero(Player):
             s.keys("down" if v < line else "up")
         return False
 
-    def who(s, c):
-        """one of the four, two by two"""
+    def who(s, c, row=False):
+        """one of the four, two by two; row: beside each other ("Use it on whom?")"""
         for _ in range(6):
             v = s.r("cursor") & 3
             if v == c:
                 break
-            s.keys("right" if (v ^ c) & 1 else "down")
+            s.keys("right" if row or (v ^ c) & 1 else "down")
+        assert s.r("cursor") & 3 == c, "the cursor is on %d, not on %d" % (s.r("cursor"), c)
         s.keys("a", 60)
 
     def close(s):
@@ -110,7 +111,7 @@ class Hero(Player):
             s.keys("down" if k // 4 > v // 4 else "up" if k // 4 < v // 4 else "right" if k > v else "left")
         s.keys("a", 60)
         if target is not None:
-            s.who(target)
+            s.who(target, row=True)
         s.keys("a", 60, "b", 40)
         s.close()
 
@@ -129,7 +130,7 @@ class Hero(Player):
         n = s.g.r(BAG + i)
         s.keys("a", 70)
         if target is not None:
-            s.who(target)
+            s.who(target, row=True)
         s.keys("a", 60)
         s.close()
         return s.g.r(BAG + i) < n

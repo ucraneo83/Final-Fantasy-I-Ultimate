@@ -80,6 +80,14 @@ def boost(p):
     g.w(p.S["respondrate"], 7)
 
 
+def armour(p):
+    """before the strongest: what one wears by then (from chests and shops), put on by the game's own "Optimal" """
+    for n in ("Dragon Mail", "Aegis Shield", "Diamond Armlet", "White Robe", "Black Robe", "Protect Cloak"):
+        p.g.w(BAG + I_[n], max(1, p.g.r(BAG + I_[n])))
+    p.best_gear()
+    log("defence, evasion: %s" % [(p.g.r(CH64(c) + 0x22), p.g.r(CH64(c) + 0x23)) for c in range(4)])
+
+
 T.boost, T.rest = boost, lambda p: p.care()
 
 
@@ -231,7 +239,7 @@ def delve(p, d, pick, all_=True):
             foes |= {x + 128 for x in f or ()}
             if n in (135, 140, 141) and walk(g, lambda x, y: tile(g, x, y) == CRATER):
                 g.wait(250)
-        if all_:
+        if all_ or boss:                                # (what lies behind another boss is for another visit)
             looted = 0
             c = [q for k, q in enumerate(floor(g)["chests"]) if g.r(S["soc_mask"]) >> k & 1 and not g.r(S["soc_open"]) >> k & 1]
             if n == 176 and c:
@@ -245,8 +253,10 @@ def delve(p, d, pick, all_=True):
                 had = g.r(S["soc_open"])
                 tap(g, "a", 140, "a", 60)
                 looted += g.r(S["soc_open"]) != had
+                while g.r(S["soc_open"]) != had and ("chest", n, q, "no way") in MISSED:
+                    MISSED.remove(("chest", n, q, "no way"))
             Hero.notes["chests"] |= {(d, depth, k) for k in range(looted)}
-            if n not in HOSTILE and n not in D.SOLVE and not boss and not world:
+            if all_ and n not in HOSTILE and n not in D.SOLVE and not boss and not world:
                 for i, q in enumerate(F["people"]):
                     if holds(g, q[5]) and not bit(g, "soc_gone", i):
                         r = D.meet(g, i)
@@ -285,6 +295,8 @@ def keep(p):
 
 def visits(d, n):
     def f(p):
+        if d >= 2:
+            armour(p)
         for k in range(n):
             p = delve(p, d, k, all_=k == 0)
         return p
@@ -372,6 +384,7 @@ if __name__ == "__main__":
             p.g.shot("%s/stuck_p%d.png" % (OUTW, n))
             notes_save()
             break
+        check(not Fighter.astray, "each command went to the one who was meant: %s" % Fighter.astray[:4])
         check(Fighter.blow[0] <= 9999, "no boss lost more than 9999 HP at once: %d of %d (%s)" % (Fighter.blow[0], Fighter.blow[2], Fighter.blow[1]))
         notes_save()
     check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))

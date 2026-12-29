@@ -163,6 +163,8 @@ The throne works when the old man has been spoken to (NES: at once, with the cro
 - B held: twice the speed in towns and dungeons. Not on the world map.
 
 ## Bugs of the original that are fixed
+More than 32,767 HP counted as less than nothing: the first hit, or any spell, felled such a monster (the NES has none;
+Omega and Shinryu, with 35,000, fell like that up to build 28);
 TMPR and SABR raise the attack; LOCK and LOK2 lower the evade; XFER takes resistances
 away; HEL2 has its strength; whole-party spells of enemies include their caster; weapons
 use their element and kind; enemies attack with their own element, not their weakness;
