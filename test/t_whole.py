@@ -17,6 +17,7 @@ from hero import *
 from walk import FIGHT, finish
 from soul import *
 import t_deep as D
+from sail import route
 
 OUTW = os.path.join(ROOT, "build/tests/whole")
 os.makedirs(OUTW, exist_ok=True)
@@ -225,7 +226,8 @@ def delve(p, d, pick, all_=True):
         Hero.notes["maps"].add(m)
         log("floor %d: map %d" % (depth, n))
         world = g.r(S["soc_set"]) == WORLD
-        if world and all_ and floor(g)["people"]:       # (some of the worlds have no Thule, and no airship)
+        # (one of the worlds has no Thule and no airship; on another the stairs are on an island, where only the airship goes)
+        if world and floor(g)["people"] and (all_ or route(g, stairs(g)[0])[0] is None):
             check(raise_airship(g), "Thule, the palm, the airship")
         F = floor(g)
         boss = [i for i, q in enumerate(F["people"]) if q[1] in (0x1C, 0x1D)] if n in (135, 140, 141, 151, 152, 170, 171, 173) else []
