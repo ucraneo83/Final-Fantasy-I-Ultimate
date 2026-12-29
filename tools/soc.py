@@ -1336,7 +1336,7 @@ def floors(g, prg):
 
 def scene(g, ev, ev_, where):
     """the bridge is built: on the left half of the map it is broken and ten men work on it, on the right half it is done and they look at it.
-    Their leader is where else the party is (LEADER: his picture).  Mark 0: the second half"""
+    Their leader is where else the party is (LEADER: his picture).  Mark 0: the second half.  An odd wait: the hammers are faster (C_Wait)"""
     men = [e for e in ev if e[0] == 2 and e[4] == 0x0D]
     o = struct.unpack_from("<I", g, 0x7788 + 4 * (0x1392 - 0x1388))[0] & 0xFFFFFF
     after = {}                                          # where they stand then: 45 08 number 00 x 00 y 00
@@ -1346,7 +1346,7 @@ def scene(g, ev, ev_, where):
         o += g[o + 1]
     say = ev_()
     people = [(e[2], e[3], e[4], False, 0, say) for e in men] + [(*after[k + 1], e[4], True, SET(0), say) for k, e in enumerate(men)]
-    enter = ev_(("if", 0, "done"), ("wait", 90), 0x260, ("wait", 250), ("wait", 250), ("mark", 0), ("place", where(SCENE), 1),
+    enter = ev_(("if", 0, "done"), ("wait", 90), 0x260, ("wait", 250), ("wait", 251), ("mark", 0), ("place", where(SCENE), 1),
                 (":", "done"), ("wait", 100), 0x265, ("wait", 60), 0x266, ("wait", 60), ("leave",))
     return [], [], people, [], enter
 

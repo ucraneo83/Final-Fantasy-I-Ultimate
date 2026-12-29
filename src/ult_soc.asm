@@ -2268,18 +2268,39 @@ C_Wait:                         ; frames: people go on walking; hammers in the f
     BEQ @Over
     LDA soc_flag
     LSR A
-    BCS :+
+    BCS @Quiet
+    LDA (soc_p), Y              ; an odd number of frames: they hurry
+    LSR A
     TXA
-    AND #$17
-    BNE :+
-      LDA #$04                  ; (a blow: two of them, a pause)
-      STA $400C
-      LDA #$04
-      STA $400E
-      LDA #$18
-      STA $400F
-  : LDA #0
+    LDY #6                      ; (4-6: a round of 32 frames; 0-3: of 64)
+    BCS :+
+      LDY #3
+      AND #$3F
+      BPL @Tap                  ; (always)
+  : AND #$1F
+    ORA #$80
+  @Tap:
+    CMP @When, Y
+    BEQ @Blow
+    DEY
+    BPL @Tap
+  @Quiet:
+    LDA #0
     RTS
+  @Blow:
+    LDA #7
+    STA sq2_sfx                 ; (so long the music leaves it alone)
+    LDA #$81
+    STA $4004
+    LDA @Pitch, Y
+    STA $4006
+    LDA #$08
+    STA $4005
+    STA $4007
+    LDA #0
+    RTS
+  @When:  .byte 60, 53, 42, 32, $80+29, $80+20, $80+13  ; the frames count down
+  @Pitch: .byte $32, $42, $32, $42, $3B, $2F, $21       ; metal: 2200 and 1670 Hz in turn; 1860, 2330 and 3300 when they hurry (as on the GBA)
   @Over:
     LDA #2
     JMP More
@@ -3207,16 +3228,18 @@ U_SocBoard:
 
 ;;  U_SocSound: sound A of the scripts.  Each: 0 = the noise ($400C-F), 1 = square 2 ($4004-7); four values; frames until it comes again
 ;;  (or the script goes on); how often
-lut_Sounds: .byte 0, $0C, $00, $0E, $30, 12, 1      ; a lock opens (the NES's door)
-            .byte 0, $0F, $00, $0D, $00, 20, 2      ; a way opens
-            .byte 1, $89, $AC, $FF, $09, 14, 2      ; healed
-            .byte 1, $84, $08, $7F, $00,  6, 2      ; a part fits
-            .byte 0, $02, $00, $08, $18, 20, 2      ; a bite: two crunches
-            .byte 0, $0E, $00, $0F, $00, 45, 1      ; a roar
-            .byte 0, $0F, $00, $0F, $00, 47, 2      ; the Titan's voice: a low rumble, a second and a half
+; Fitted to recordings of the GBA's: length, how the loudness goes, pitch.  The fourth value has $08 = the longest time of the chip's own
+; counter: with 0 (up to build 30) it cut the sounds off after 0.08 seconds, and with $18 after 0.02
+lut_Sounds: .byte 0, $02, $00, $0E, $08,  5, 2      ; a lock opens: two low clicks
+            .byte 0, $04, $00, $0D, $08, 20, 1      ; a way opens: a third of a second
+            .byte 1, $8F, $BC, $4F, $08, 42, 2      ; healed: from 1400 Hz up to 7000, two times
+            .byte 1, $8F, $08, $19, $08, 30, 1      ; a part fits: a bell of 4300 Hz
+            .byte 0, $03, $00, $08, $08,  5, 2      ; a bite: two crunches
+            .byte 0, $0F, $00, $07, $08, 45, 1      ; a roar: a second
+            .byte 0, $0F, $00, $0D, $08, 38, 2      ; the Titan's voice: a low rumble, a second and a half
             .byte 1, $81, $08, $54, $08, 10, 1      ; a dwarf hops: a short blip of 1300 Hz
-            .byte 1, $8B, $9D, $40, $08, 50, 1      ; the ruby flies: a bright tone that rises
-            .byte 0, $04, $00, $0D, $10,  8, 2      ; steps: two dull ones
+            .byte 1, $8D, $8D, $2F, $08, 50, 1      ; the ruby flies: up from 2300 Hz, and it rings
+            .byte 0, $05, $00, $0F, $08,  9, 2      ; steps: two dull ones
 U_SocSound:
     STA soc_t
     ASL A

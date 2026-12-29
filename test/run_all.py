@@ -30,7 +30,7 @@ jobs += [("t_steps", ["odds"]), ("t_steps", ["walk"])] + [("t_magic", [p]) for p
 for t in ("t_items", "t_qol", "t_rules", "t_extras", "t_audit"):
     jobs += [(t, [p]) for p in parts(t) if p != "fixes"]
 jobs += [(t, []) for t in ("t_battles", "t_names", "t_dash", "t_dialogue", "t_save", "t_rooms", "t_talk", "t_sources", "t_all", "t_rom", "t_pics", "t_scenes", "t_music", "t_maps",
-                           "t_puzzle", "t_clear", "t_settings", "t_worldmap")]
+                           "t_puzzle", "t_clear", "t_settings", "t_worldmap", "t_gear", "t_texts")]
 jobs += [("t_tunes", [p]) for p in ("mini", "boss_a", "boss_b", "last", "church", "ruined", "bridge", "restore", "depths")]
 jobs += [("t_film", [p]) for p in ("timing", "film", "logo", "crystals", "music", "start")]
 jobs += [("gba_compare", [p]) for p in ("rest", "levels", "monsters")]
@@ -40,6 +40,7 @@ if not os.environ.get("NODUNGEONS"):
     jobs += [("t_soul", [p]) for p in ["files", "door", "erest", "hrest"] + n("starts", 6) + n("hfloors", 6) + n("hfights", 8)
              + [a + str(k) for k in range(4) for a in ("efloors", "eboss", "hboss", "efights", "folk", "ewalk", "hwalk")]
              + ["world" + a + str(k) for k in range(3) for a in ("chests", "thule", "ship", "air")]]
+    jobs += [("t_squares", ["1/2"]), ("t_squares", ["2/2"]), ("t_scenesound", [])]
     jobs += [("t_deep", [p]) for p in ["m%d" % k for k in (150, 153, 161, 164, 172, 175, 176, 183, 188, 193, 200, 209)] + ["b%d" % k for k in (151, 152, 170, 171, 173)]
              + ["soldiers", "sleep", "houses", "fair", "figures", "outside", "giants"] + ["l%d-%d" % (v, k) for v in (0, 1) for k in (1, 2)]
              + ["w%d-%d" % (v, k) for v in (0, 1) for k in (1, 2, 3, 4)]]

@@ -140,7 +140,7 @@ def bridge():
     a = dict(objects(g))
     check(len(a) == 10, "ten men: %d" % len(a))
     check(playing(g) == {0x68}, "with \"Build that Bridge!\"")
-    blows = {g.r(0x4000) for _ in ()}
+    taps, tap = [], 0
     seen, moved, at_, shots = [], 0, 0, {}
     was = {k: person(g, k) for k in range(15) if g.r(S["mapobj"] + 16 * k)}
     for f in range(4000):
@@ -149,6 +149,9 @@ def bridge():
             g.shot("/tmp/scene_a.png")
         if not g.r(S["mapflags"]) & 1:
             break
+        if g.r(S["sq2_sfx"]) > max(tap, 5):
+            taps.append(f)
+        tap = g.r(S["sq2_sfx"])
         now = {k: person(g, k) for k in range(15) if g.r(S["mapobj"] + 16 * k)}
         moved += sum(now[k] != was.get(k, now[k]) for k in now)
         was = now
@@ -165,6 +168,9 @@ def bridge():
     told = [TEXTS[n][k][0] for n, k in seen]
     check(len(seen) == 3 and told[0].startswith("Orders") and told[1].startswith("What does") and told[2].startswith("The four"), "three things are said: %s" % told)
     check(moved > 20, "the men walk about: %d squares" % moved)
+    gaps = [b - a for a, b in zip(taps, taps[1:])]
+    slow, fast = (sum(gaps[k:k + 3] == want for k in range(len(gaps))) for want in ([7, 11, 10], [9, 7, 16]))
+    check(slow >= 4 and fast >= 6, "their hammers: four taps and a pause %d times, then three quick ones %d times: %s" % (slow, fast, gaps))
     check(not g.r(S["mapflags"]) & 1 and g.r(S["soc_ev"] + 1) == 0, "then the party is on the world map: %d frames" % f)
     p = g.r(S["ow_scroll_x"]) + 7, g.r(S["ow_scroll_y"]) + 7
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
