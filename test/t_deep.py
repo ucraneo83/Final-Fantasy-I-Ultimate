@@ -247,6 +247,9 @@ def dwarfs(g):
     check(stairs(g)[0] in flood(g, here(g)) and stairs(g)[0] not in flood(g, here(g), T), "the giant stands in the way")
     check(fought(meet(g, giant), []) and giant not in gone(g), "and does not move")
     folk = [i for i in range(len(F["people"])) if i != giant]
+    sound = g.trap("U_SocSound")
+    heard = lambda: [h[2] for h in g.hits() if h[0] == sound]
+    heard()
     for _ in range(10):
         a = marks(g)
         for i in folk:
@@ -254,7 +257,11 @@ def dwarfs(g):
         if marks(g) == a:
             break
     check(marks(g) >= set(range(1, 11)), "ten dwarfs have what they wanted: %s" % marks(g))
+    hops = heard()
+    check(FIGHT[0] or hops == [soc.HOP] * 9, "nine of them hop, with its sound: %s" % hops)
     check(fought(meet(g, giant), []) and giant in gone(g), "the giant eats the star ruby and goes")
+    eats = heard()
+    check(FIGHT[0] or eats == [soc.VOICE, soc.FLIES] + [soc.BITE] * 4 + [soc.VOICE] + [soc.STEPS] * 2, "his voice, the ruby flies, four bites, his voice, steps: %s" % eats)
     return down(g)
 
 

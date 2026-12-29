@@ -4,7 +4,7 @@
   NODUNGEONS=1  without the extra dungeons    NOMESEN=1  without the parts that run in Mesen (test/run.sh)
 
 Needs the user's own ROMs (README.md).  About 140 minutes of work in all.  Workers wait while the machine is busy or short of memory;
-a number in build/tests/max limits them while they run.  The whole game as one test is not among them: python3 test/t_whole.py -v"""
+a number in build/tests/max limits them while they run; WORKERS=n: so many, whatever the load.  The whole game as one test is not among them: python3 test/t_whole.py -v"""
 import glob, hashlib, json, os, re, subprocess, sys, threading, time, zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -52,6 +52,8 @@ lock, now, mesen = threading.Lock(), [0], threading.Lock()
 
 def allowed():
     """workers at the moment: one while the load is above 9, two, three below 5"""
+    if os.environ.get("WORKERS"):                       # (a machine of its own: so many, whatever the load)
+        return int(os.environ["WORKERS"])
     load = os.getloadavg()[0]
     most = 1 if load > 9 else 3 if load < 5 else 2
     try:
@@ -63,7 +65,7 @@ def allowed():
 def run(j):
     while True:
         with lock:
-            if now[0] < allowed() and memory() > 2500 and (j[0] != "mesen" or mesen.acquire(blocking=False)):      # (one Mesen at a time)
+            if now[0] < allowed() and memory() > (1000 if os.environ.get("WORKERS") else 2500) and (j[0] != "mesen" or mesen.acquire(blocking=False)):      # (one Mesen at a time)
                 now[0] += 1
                 break
         time.sleep(5)
