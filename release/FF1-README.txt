@@ -194,7 +194,7 @@ SINCE BUILD 1
 
 WHO MADE THIS
   All of this project's own code was built with Claude, from Anthropic, under the
-  maintainer's supervision. It may be used by asking for permission and quoting the source.
+  maintainer's supervision.
   It builds on Disch's disassembly, which is not covered by this. Final Fantasy belongs to
   Square Enix; this is an unofficial fan project.
 
