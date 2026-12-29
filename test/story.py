@@ -346,25 +346,30 @@ class Player:
                 todo.append(n)
         return None, None
 
-    def aside(s, n):
-        """up to n steps away from here, and a few seconds there (not onto a stair or a door)"""
+    def aside(s, n, free=lambda: False, frames=240):
+        """up to n steps away from here, and there until the way is free, or for so many frames (not onto a stair or a door).  Nobody
+        but the party goes through a door: a bat in front of one, at the end of a tunnel, gets out only while the party is not in it"""
         g = s.g
         ob = {q for q, i in objects(g).items() if g.r(s.S["game_flags"] + i) & 1}
         M, P = bytes(g.wram[0x1000:0x2000]), s.S["tileset_prop"]
-        free = [a & 0xDF in (0, 0x0A) for a in (g.r(P + 2 * k) for k in range(128))]        # ($0A: ground with battles)
+        open_ = [a & 0xDF in (0, 0x0A) for a in (g.r(P + 2 * k) for k in range(128))]        # ($0A: ground with battles)
         seen, todo, far = {s.pos(): []}, deque([s.pos()]), []
         while todo:
             q = todo.popleft()
             far = seen[q]
             for d, (dx, dy) in DIRS.items():
                 k = (q[0] + dx) & 63, (q[1] + dy) & 63
-                if k not in seen and k not in ob and free[M[64 * k[1] + k[0]] & 0x7F] and len(seen[q]) < n:
+                if k not in seen and k not in ob and open_[M[64 * k[1] + k[0]] & 0x7F] and len(seen[q]) < n:
                     seen[k] = seen[q] + [d]
                     todo.append(k)
         for d in far:
             if not s.step(d):
                 break
-        g.step(240), g.hits()
+        for _ in range(frames // 16):
+            g.step(16)
+            if frames > 240 and free():
+                break
+        g.hits()
 
     def walk_to(s, goal, beside=False):
         """to a place of this map (or beside it, facing it)"""
@@ -388,7 +393,7 @@ class Player:
                 if not path or not s.step(path[0]):
                     g.step(16), g.hits()
                     if waited % 25 == 24:               # (and go away for a moment, to let them out)
-                        s.aside(4 + waited // 25 * 2)
+                        s.aside(min(4 + waited // 25 * 2, 40), lambda: s.way(goal, beside)[0] is not None, 240 if waited < 100 else 3600)
                 continue
             if not path:
                 if beside:
