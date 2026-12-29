@@ -42,3 +42,8 @@ from Anthropic, under the maintainer's supervision.
 Not ours, and not covered by this: the disassembly it builds on, by Disch; the 16-bit xorshift random number method in
 `src/ult_steps.asm`, by George Marsaglia, with the shifts published by John Metcalf (retroprogramming.com). Final Fantasy and its data belong to Square Enix;
 this is an unofficial fan project.
+
+## Licence
+
+What this project adds is licensed under PolyForm Noncommercial 1.0.0; see [LICENSE](LICENSE).
+Other people's work keeps its own terms.
