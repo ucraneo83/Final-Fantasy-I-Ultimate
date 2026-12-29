@@ -18,6 +18,7 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 - `docs/SOUL_OF_CHAOS.md`: the four extra dungeons of Dawn of Souls (Earthgift Shrine, Hellfire Chasm, Lifespring Grotto, Whisperwind
   Cove), how their floors, people, events, bosses and music come out of your own ROM, and what is different
 - `docs/DIFFERENCES.md`: everything that is not as in Dawn of Souls
+- `docs/AUDIT.md`: what was compared with Dawn of Souls, and how
 - `docs/TEXT.md`: the names and the script, and the screens made for them
 - `src/ult_rules.asm`, `src/ult_menus.asm`, `src/ult_items.asm` (bank $10), `src/ult_dialogue.asm` (banks $11,
   $12), `src/ult_files.asm` and `src/ult_beasts.asm` ($14: save files, bestiary): the new code; the rest is the disassembly, edited
