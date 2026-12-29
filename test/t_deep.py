@@ -99,14 +99,8 @@ def meet(g, i, yes=True, stop=False):
             if not d:                               # (they walk about: again a little later)
                 g.wait(60)
                 continue
-            if FIGHT[0] and here(g) != a:           # (t_whole.py: the last step may have begun a battle: first that, then again to them)
-                for _ in range(24):
-                    g.wait(5)
-                    if g.bank in (0x0B, 0x0C):
-                        finish(g)
-                        break
-                if _ < 23:
-                    continue
+            if here(g) != a and calm(g):            # (first the battle, then again to them)
+                continue
             if person(g, who.index(i)) == ((here(g)[0] + DIRS[d][0]) % size(g)[0], (here(g)[1] + DIRS[d][1]) % size(g)[1]) and g.r(S["soc_home"] + who.index(i)) == i:
                 g.press("a"), g.wait(8)
                 if busy(g) or g.r(S["dlg_state"]):

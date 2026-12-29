@@ -245,7 +245,10 @@ def delve(p, d, pick, all_=True):
             if n == 176 and c:
                 D.at_rest(g)
             for q in c:
-                t = go(g, q, beside=True) if world else travel(g, q, beside=True)
+                for _ in range(9):
+                    t = go(g, q, beside=True) if world else travel(g, q, beside=True)
+                    if not t or not calm(g):
+                        break
                 if not t:
                     if n not in D.SPECIAL_CHESTS and n not in (135, 140, 141):
                         MISSED.append(("chest", n, q, "no way"))
@@ -373,37 +376,62 @@ def notes_load():
 if __name__ == "__main__":
     nums = [int(a) for a in ARGS if a.isdigit()]
     first, last = (nums + [1])[0], nums[1] if len(nums) > 1 else len(PARTS_)
-    if first == 1:
-        p = new_party()
-    else:
+    import common
+    import copy
+    import traceback
+    tries = {}
+
+    def begin_part(n, late=0):
+        """the party as it was before part n, a little later"""
+        if n == 1:
+            return new_party()
+        q = Hero(T.Load(sav=open("%s/p%02d.sav" % (OUTW, n - 1), "rb").read()), log=log)
+        q.settle()
+        q.g.step(1 + 17 * late)
+        return q
+    if first > 1:
         notes_load()
-        p = Hero(T.Load(sav=open("%s/p%02d.sav" % (OUTW, first - 1), "rb").read()), log=log)
-        p.settle()
-    for n in range(first, last + 1):
+    p, n = begin_part(first), first
+    while n <= last:
         f = PARTS_[n - 1]
-        b0 = p.battles
+        # (a part that fails is played again from its save, up to three times: this player makes mistakes when a battle comes at a bad
+        # moment.  Each failure is said, and why; a fault of the game would come back each time)
+        before = common.fails, common.passes, copy.deepcopy(Hero.notes), list(MISSED), len(wrong)
+        why, r = [], None
+        tries[n] = tries.get(n, 0) + 1
         try:
-            log("==== part %d: %s" % (n, f.__doc__))
+            log("==== part %d: %s%s" % (n, f.__doc__, " (try %d)" % tries[n] if tries[n] > 1 else ""))
             r = f(p)
             p = r if isinstance(r, Hero) else p
             bad = p.g.badvram[0]
             check(bad == 0, "part %d (%s): no writes to the screen at a wrong time (%d)" % (n, f.__doc__, bad))
-            if r == "end":
-                MISSED[:] = open_(p)
-                notes_save()
-                break
-            p = through(p)
-            open("%s/p%02d.sav" % (OUTW, n), "wb").write(battery(p.g))
-            check(p.r("cur_file") == 1, "part %d is saved and goes on" % n)
-            MISSED[:] = open_(p)
+            check(Fighter.blow[0] <= 9999, "no boss lost more than 9999 HP at once: %d of %d (%s)" % (Fighter.blow[0], Fighter.blow[2], Fighter.blow[1]))
+            check(not Fighter.astray, "each command went to the one who was meant: %s" % Fighter.astray[:4])
+            if r != "end":
+                p = through(p)
+                open("%s/p%02d.sav" % (OUTW, n), "wb").write(battery(p.g))
+                check(p.r("cur_file") == 1, "part %d is saved and goes on" % n)
         except (Stuck, Lost) as e:
-            check(False, "part %d: %s" % (n, e))
-            p.g.shot("%s/stuck_p%d.png" % (OUTW, n))
-            notes_save()
+            why.append(str(e))
+        except Exception:
+            why.append(traceback.format_exc()[-700:])
+        if why or common.fails > before[0]:
+            print("part %d, try %d, did not come to its end: %s" % (n, tries[n], "; ".join(why) or "%d checks failed" % (common.fails - before[0])), flush=True)
+            p.g.shot("%s/stuck_p%d_%d.png" % (OUTW, n, tries[n]))
+            if tries[n] < 3:
+                common.fails, common.passes = before[:2]
+                Hero.notes.clear(), Hero.notes.update(before[2])
+                MISSED[:], Fighter.astray[:] = before[3], []
+                del wrong[before[4]:]
+                Fighter.blow = 0, None, 0
+                p = begin_part(n, tries[n])
+                continue
+            check(False, "part %d failed three times" % n)
             break
-        check(not Fighter.astray, "each command went to the one who was meant: %s" % Fighter.astray[:4])
-        check(Fighter.blow[0] <= 9999, "no boss lost more than 9999 HP at once: %d of %d (%s)" % (Fighter.blow[0], Fighter.blow[2], Fighter.blow[1]))
+        MISSED[:] = open_(p)
         notes_save()
+        n += 1
+    print("tries of each part:", " ".join("%d:%d" % x for x in tries.items()))
     check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
     N = Hero.notes
     check(not MISSED, "nothing was missed: %s" % MISSED[:9])

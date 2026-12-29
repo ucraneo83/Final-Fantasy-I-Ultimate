@@ -131,8 +131,11 @@ def down(g):
 def raise_airship(g):
     """on a world: Thule tells of it, the palm brings it up"""
     for p in [q[2:4] for q in floor(g)["people"]]:
-        if sail(g, tuple(p), beside=True) is None:
-            return False
+        for _ in range(9):
+            if sail(g, tuple(p), beside=True) is None:
+                return False
+            if not calm(g):
+                break
         tap(g, "a", 110)
         for _ in range(9):
             tap(g, "a", 60)

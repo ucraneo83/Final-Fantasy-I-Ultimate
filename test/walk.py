@@ -241,6 +241,16 @@ def finish(g, yes=True):
     return fought
 
 
+def calm(g):
+    """t_whole.py: the last step may have begun a battle, which shows about a second later.  It is fought.  True = there was one"""
+    for _ in range(24 if FIGHT[0] else 0):
+        g.wait(5)
+        if g.bank in (0x0B, 0x0C):
+            finish(g)
+            return True
+    return False
+
+
 def fight_through(g, goal, beside):
     """a soldier of the forest (map 138), a guard of the castle (174) stands in the only way: he is spoken to, and beaten"""
     path, p, ob, (W, H) = way(g, goal, beside, True)[0], here(g), objects(g), size(g)
@@ -298,6 +308,14 @@ def aside(g, n):
     g.wait(360)
 
 
+def face(g, d):
+    """turns to somebody who stands there (right after a battle the first press may come too early)"""
+    for _ in range(6):
+        g.press(d, hold=2), g.wait(20)
+        if g.r(g.sym["facing"]) == dict(right=1, left=2, down=4, up=8)[d]:
+            break
+
+
 def walk(g, goal, beside=False, quiet=True):
     """goes there. False = no way.  quiet = no battles on the way"""
     m, (W, H) = g.r(g.sym["cur_map"]), size(g)
@@ -350,6 +368,6 @@ def walk(g, goal, beside=False, quiet=True):
             if not beside and i == len(path) - 1:
                 return True
         else:
-            g.press(last, hold=2), g.wait(20)
+            face(g, last)
             return last
     return False
