@@ -3213,10 +3213,10 @@ lut_Sounds: .byte 0, $0C, $00, $0E, $30, 12, 1      ; a lock opens (the NES's do
             .byte 1, $84, $08, $7F, $00,  6, 2      ; a part fits
             .byte 0, $02, $00, $08, $18, 20, 2      ; a bite: two crunches
             .byte 0, $0E, $00, $0F, $00, 45, 1      ; a roar
-            .byte 0, $0F, $00, $0E, $00, 47, 2      ; the Titan's voice: a low rumble, a second and a half
+            .byte 0, $0F, $00, $0F, $00, 47, 2      ; the Titan's voice: a low rumble, a second and a half
             .byte 1, $81, $08, $54, $08, 10, 1      ; a dwarf hops: a short blip of 1300 Hz
-            .byte 1, $8B, $9D, $70, $08, 50, 1      ; the ruby flies: a bright tone that rises
-            .byte 0, $04, $00, $0C, $10,  8, 2      ; steps: two dull ones
+            .byte 1, $8B, $9D, $40, $08, 50, 1      ; the ruby flies: a bright tone that rises
+            .byte 0, $04, $00, $0D, $10,  8, 2      ; steps: two dull ones
 U_SocSound:
     STA soc_t
     ASL A
