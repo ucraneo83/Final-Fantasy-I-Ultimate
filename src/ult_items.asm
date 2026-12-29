@@ -11,7 +11,7 @@
 .export U_TurnOrder, U_AutoName, U_Forget
 .export U_EqSlots, U_EqGear, U_EqPut, U_EqAfter
 
-.import FarJsr, U_SocMore
+.import FarJsr, U_SocMore, G_Boost
 .import Roll, CharIndex, Div16, U_Recalc, U_ItemSpell, U_BagAdd
 .import AddMaxHP, AddMaxMP, u_enemyagi, u_enemyint, u_names
 .import u_chest, u_items, u_drops, BuildList, PutOn, SlotItem
@@ -506,12 +506,7 @@ U_ItemFx:
     BEQ @MaxHP
     DEY
     BEQ @MaxMP
-      LDA u_defhit
-      CLC
-      ADC btlmag_effectivity
-      BCC :+
-        LDA #255
-    : STA u_defhit
+      FARJSR G_Boost            ; (the Speed Drink)
       SEC
       RTS
   @Both:
@@ -789,36 +784,16 @@ U_EqGear:                       ; u_list = what can go to slot u_cur
     STA u_kind
     JMP BuildList
 
-;;  entry u_cur goes on.  What spells and tonics have done to the numbers in battle is
-;;  kept in u_stats (U_EqAfter puts it on the new numbers).  C set = no room in the bag
+;;  entry u_cur goes on.  What spells have done to the defense, the resistance and the number of hits is kept in
+;;  u_stats (U_EqAfter puts it on the new numbers); accuracy, attack and evade: bon_acc... (ult_gear.inc).
+;;  C set = no room in the bag
 U_EqPut:
     LDX EQ_CHAR
-    LDA #0
-    STA u_stats+6               ; a bit for each: the difference (9 bits) is not below 0
-    LDY #btlch_dmg
-    LDA (btl_ib_charstat_ptr), Y
-    SEC
-    SBC ch_dmg, X
-    STA u_stats
-    ROL u_stats+6
-    LDY #btlch_hitrate
-    LDA (btl_ib_charstat_ptr), Y
-    SEC
-    SBC ch_hitrate, X
-    STA u_stats+1
-    ROL u_stats+6
     LDY #btlch_absorb
     LDA (btl_ib_charstat_ptr), Y
     SEC
     SBC ch_absorb, X
     STA u_stats+2
-    ROL u_stats+6
-    LDY #btlch_evade
-    LDA (btl_ib_charstat_ptr), Y
-    SEC
-    SBC ch_evade, X
-    STA u_stats+3
-    ROL u_stats+6
     LDY #btlch_elemresist
     LDA ch_resist, X
     EOR #$FF
@@ -830,70 +805,27 @@ U_EqPut:
     JMP PutOn
 
 U_EqAfter:
-    LDA u_stats+6               ; the four bits to the top: @Add takes one each time
-    ASL A
-    ASL A
-    ASL A
-    ASL A
-    STA u_stats+6
-    LDY #btlch_dmg
-    LDA u_stats
-    JSR @Add
-    LDY #btlch_hitrate
-    LDA u_stats+1
-    JSR @Add
     LDY #btlch_absorb
-    LDA u_stats+2
-    JSR @Add
-    LDY #btlch_evade
-    LDA u_stats+3
-    JSR @Add
-    LDX EQ_CHAR                 ; the hits that the higher accuracy gave (as BtlMag_SavePlayerDefenderStats)
-    LDA ch_hitrate, X
-    JSR @By32
-    STA u_t
-    LDY #btlch_hitrate
     LDA (btl_ib_charstat_ptr), Y
-    JSR @By32
-    SEC
-    SBC u_t
-    BCC :+                      ; (never fewer)
-      LDY #btlch_numhits
-      CLC
-      ADC (btl_ib_charstat_ptr), Y
-      STA (btl_ib_charstat_ptr), Y
-  :
+    CLC
+    ADC u_stats+2
+    BCC :+
+      LDA #255
+  : STA (btl_ib_charstat_ptr), Y
     LDY #btlch_elemresist
-    LDA (btl_ib_charstat_ptr), Y
+    LDX btlcmd_curchar
+    LDA bon_open+9, X           ; (Dispel: nothing any more)
+    BEQ :+
+      LDA #0
+      BEQ :++
+  : LDA (btl_ib_charstat_ptr), Y
     ORA u_stats+4
-    STA (btl_ib_charstat_ptr), Y
+  : STA (btl_ib_charstat_ptr), Y
     LDY #btlch_numhitsmult
     LDA u_stats+5
     STA (btl_ib_charstat_ptr), Y
     RTS
-  @By32:
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    RTS
-  @Add:                         ; the byte at Y += A (with its sign in u_stats+6), 0-255
-    ASL u_stats+6
-    BCC @Less
-      CLC
-      ADC (btl_ib_charstat_ptr), Y
-      BCC :+
-        LDA #255
-    : STA (btl_ib_charstat_ptr), Y
-      RTS
-  @Less:
-      CLC
-      ADC (btl_ib_charstat_ptr), Y
-      BCS :+
-        LDA #0
-    : STA (btl_ib_charstat_ptr), Y
-      RTS
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_TurnOrder: who acts first in a round (0x79D34): agility + 0-39, up to 255; the
 ;;  highest first, the party before the monsters if they are equal.  Fills btl_turnorder

@@ -386,8 +386,7 @@ def equip():
             slot = random.randrange(5)
             tap(g, "down", "down", "down", "a", 60)
             if step == 1:                               # as if TMPR had worked
-                q = g.r16(S["btl_ib_charstat_ptr"]) + S["btlch_dmg"]
-                g.w(q, min(255, g.r(q) + 14)); buff = 14
+                g.w(S["bon_atk"] + 9, 14); buff = 14
             for _ in range(slot):
                 tap(g, "down")
             tap(g, "a", 60)
@@ -399,8 +398,7 @@ def equip():
                 q = g.r16(S["btl_ib_charstat_ptr"])
                 now = [g.r(q + S[k]) for k in keys]
                 want = ob()
-                want[0] = min(255, want[0] + buff)
-                check(now == want, "equip in battle: attack, accuracy, defense, evade %s, not %s (%s before)" % (now, want, old))
+                check(now == want and added(g, 9) == dict(acc=0, atk=buff, eva=0), "equip in battle: attack, accuracy, defense, evade %s, not %s (%s before)" % (now, want, old))
                 w = g.r(CH(0) + 0x18) & 0x7F
                 gfx = load("weapons.bin")[8 * w - 2] if w else 0
                 check(g.r(q + S["btlch_wepgfx"]) == gfx and g.r(q + S["btlch_critrate"]) == w, "the new weapon is in the hand")

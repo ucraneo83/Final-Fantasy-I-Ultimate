@@ -34,12 +34,17 @@ def who_is_in(f):
 
 def enemy(g, k):
     d = {n: g.r(EN(k, f)) for n, f in (("def", "defense"), ("mult", "numhitsmult"), ("ail", "ailments"), ("morale", "morale"), ("eva", "evade"), ("atk", "strength"))}
-    d.update(hp=g.r16(EN(k, "hp")), acc=g.r(S["u_enhit"] + k), res=g.r(S["u_enres"] + k), there=g.r(S["btl_enemyIDs"] + k) != 255)
+    d["acc"] = g.r(S["u_enhit"] + k)
+    for n, v in added(g, k).items():
+        d[n] += v
+    d.update(hp=g.r16(EN(k, "hp")), res=g.r(S["u_enres"] + k), there=g.r(S["btl_enemyIDs"] + k) != 255)
     return d
 
 
 def player(g, c):
     d = {n: g.r(IB(c, f)) for n, f in (("def", "absorb"), ("mult", "numhitsmult"), ("eva", "evade"), ("atk", "dmg"), ("acc", "hitrate"), ("res", "elemresist"))}
+    for n, v in added(g, c + 9).items():
+        d[n] += v
     d.update(ail=g.r(CH(c) + 1), hp=g.r16(CH(c) + 0xA), top=g.r16(CH(c) + 0xC), topmp=g.r16(S["ch_maxmp16"] + 64 * c), morale=0, there=True)
     return d
 
@@ -169,17 +174,17 @@ def expected(t, m, n, kind, mdef, weak, cat, roll):
     if fx == 10:
         q["res"] |= pw
     if fx == 11:
-        q["acc"], q["atk"] = min(255, t["acc"] + acc), min(255, t["atk"] + pw)
+        q["acc"], q["atk"] = t["acc"] + acc, t["atk"] + pw
     if fx == 12:
         q["mult"] = min(2, t["mult"] + 1)
     if fx == 13:
-        q["atk"] = min(255, t["atk"] + pw)
+        q["atk"] = t["atk"] + pw
     if fx == 14 and (took or n == 0x17):
-        q["eva"] = max(0, t["eva"] - pw)
+        q["eva"] = t["eva"] - pw
     if fx == 15 and not t["ail"] & 3:
         q["ail"], q["hp"] = 0, None                # (all: the maximum)
     if fx == 16:
-        q["eva"] = min(255, t["eva"] + pw)
+        q["eva"] = t["eva"] + pw
     if fx == 17 and took:
         q["res"] = 0
     if fx == 25:                                   # (Excalipur)

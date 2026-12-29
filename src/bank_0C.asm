@@ -15,7 +15,7 @@
 BANK_THIS = $0C
 
 .import FarJsr
-.import U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
+.import G_Setup, G_Hits, G_Boost, G_Wall, G_Dispel, U_Ring, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit, U_Twentieth
 .import U_CanCast, U_PayMP, U_ItemSpell, U_BattleItems, U_ItemAttack, U_ItemFx, U_BattleEnd, U_EqSlots, U_EqGear, U_EqPut, U_EqAfter, U_TurnOrder, U_DrawBattleList, U_BattleMagicList, U_NewAilment, U_RoundAil, U_Surprise, U_TryRun, U_EnemyPlan
 
 .import U_SocStats
@@ -3204,6 +3204,7 @@ ApplyRegenToAllEnemies:         ; 1/20 of the maximum HP, as in Dawn of Souls
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ApplyEndOfRoundEffects:
+    FARJSR U_Ring               ; Ultimate: the Angel's Ring
     LDA #$00                    ; apply poison to all 4 players
     JSR ApplyPoisonToPlayer
     LDA #$01
@@ -4060,7 +4061,7 @@ DoPhysicalAttack:
     LDX #$00
     JSR PrepareAndDrawSimpleCombatBox
     
-    FARJSR U_PhysSetup
+    FARJSR G_Setup
     LDA btl_attacker_varplt     ; palette to use (unimportant/unused for enemy attacks)
     LDX #$00                    ; 0 for physical/weapon attacks, nonzero for magic attacks
     JSR UpdateVariablePalette
@@ -4110,7 +4111,7 @@ DoPhysicalAttack:
       LDA #BTLMSG_INEFFECTIVE           ; draw the "Ineffective" battle message, clear all combat boxes, and exit
       JMP DrawBtlMsg_ClearCombatBoxes
       
-  : FARJSR U_PhysHits
+  : FARJSR G_Hits
     LDA u_ail
     BEQ :+
       LDA btl_defender_ailments ; Do some bit trickery to get only the ailments that
@@ -4148,7 +4149,7 @@ DoPhysicalAttack:
     BNE :+                              ; if there is zero damage....
       LDA #$0F                          ; print format code for "Missed!" into unformatted buffer
       STA btl_unfmtcbtbox_buffer + $30
-      LDA #BTLMSG_MISSED
+      LDA u_none                        ; (Ultimate: or another one, ult_gear.inc)
       STA btl_unfmtcbtbox_buffer + $31
       LDA #$00
       STA btl_unfmtcbtbox_buffer + $32
@@ -4177,6 +4178,11 @@ DoPhysicalAttack:
     LDA battle_critsconnected
     BEQ :+                              ; if any criticals connected...
       LDA #BTLMSG_CRITICALHIT           ; print the Critical Hit!! combat message box
+      JSR DrawBattleMessageCombatBox
+      JSR RespondDelay
+
+  : LDA u_note                          ; Ultimate: "HP up!" (Orichalcum)
+    BEQ :+
       JSR DrawBattleMessageCombatBox
       JSR RespondDelay
       
@@ -5701,7 +5707,7 @@ LoadEnemyStats:
     STA $6C8E           ; 6C8E is used as an index to lut_RomRamMapping, and is also the loop counter
   :   JSR @MoveOneByte
       LDA $6C8E
-      CMP #$0C * 2      ; Loop until all C bytes have been copied (*2 because the loop counter increases by 2 for
+      CMP #$0D * 2      ; Loop until all D bytes have been copied (*2 because the loop counter increases by 2 for
       BNE :-            ;    each byte)
       
     JMP @Part2  ; Jump ahead over these small subroutines
@@ -5746,6 +5752,7 @@ LoadEnemyStats:
     .BYTE ENROMSTAT_GP,         en_gp
     .BYTE ENROMSTAT_GP+1,       en_gp+1
     .BYTE ENROMSTAT_HPMAX,      en_unknown12     ; <- ?  is this BUGGED?  Why is HP duplicated here?  And why just the low byte?
+    .BYTE ENROMSTAT_HPMAX+1,    en_unknown13     ; (Ultimate: the most that it can have, for ult_gear.inc)
 ;          ^                       ^
 ;          |                       |
 ;          |                      dest RAM offset
@@ -7429,30 +7436,6 @@ BtlMag_SavePlayerDefenderStats:
     LDA btlmag_defender_strength
     STA (btl_entityptr_ibram), Y
 
-    LDY #btlch_hitrate          ; accuracy; the number of hits follows it
-    LDA (btl_entityptr_ibram), Y
-    CMP u_defhit
-    BEQ @Done
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    STA btl_mathbuf
-    LDA u_defhit
-    STA (btl_entityptr_ibram), Y
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    LSR A
-    SEC
-    SBC btl_mathbuf             ; more hits of the weapon
-    LDY #btlch_numhits
-    CLC
-    ADC (btl_entityptr_ibram), Y
-    STA (btl_entityptr_ibram), Y
-  @Done:
     RTS
     
     
@@ -7582,8 +7565,11 @@ BtlMag_Effect_FixedDamage:
 ;;  Effect 01: damage
 
 BtlMag_Effect_Damage:
-    JSR BtlMag_MarkSpellConnected       ; damage spells always connect
     FARJSR U_SpellDamage
+    LDA math_basedamage
+    ORA math_basedamage+1
+    BEQ BtlMag_Miss                     ; (Ultimate: the Red Jacket against fire)
+    JSR BtlMag_MarkSpellConnected       ; damage spells always connect
     ; <- flow into
   ; JMP BtlMag_ApplyDamage                  ; <- Flow into
 
@@ -7715,10 +7701,39 @@ BtlMag_SetHPToMax:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;;  back from death or stone: what spells had done to a character is gone, as on the GBA (0x7028C)
+BtlMag_Fresh:
+    LDA btl_defender
+    BPL @Done
+    AND #3
+    TAY
+    JSR CharIndexToX
+    LDA ch_absorb, X
+    STA btlmag_defender_absorb
+    LDA ch_resist, X
+    STA btlmag_defender_elemresist
+    TYA
+    TAX
+    LDA #0
+    STA bon_acc+9, X
+    STA bon_atk+9, X
+    STA bon_eva+9, X
+    STA bon_neg+9, X
+    STA bon_open+9, X
+    LDA #1
+    STA btlmag_defender_numhitsmult
+  @Done:
+    RTS
+
 BtlMag_Effect_CureAilment:
     LDA btlmag_defender_ailments        ; Get the defender's ailments
     AND btlmag_effectivity              ; See if they have any of the ailments we're trying to cure
     BEQ BtlMag_Effect_CureAil_RTS       ;  If not, no effect, just exit
+    PHA
+    AND #AIL_DEAD | AIL_STONE
+    BEQ :+
+      JSR BtlMag_Fresh                  ; Ultimate: what spells had done is gone
+  : PLA
     LSR A
     BCC :+                              ; back from death: 1 HP, or all of them
       LDA #1
@@ -7764,9 +7779,7 @@ BtlMag_Effect_AbsorbUp:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BtlMag_Effect_ElemResist:
-    LDA btlmag_effectivity          ; pretty straight forward...
-    ORA btlmag_defender_elemresist
-    STA btlmag_defender_elemresist
+    FARJSR G_Wall
     JMP BtlMag_MarkSpellConnected
     
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -7776,20 +7789,9 @@ BtlMag_Effect_ElemResist:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 BtlMag_Effect_AttackUp:                 ; 0B: accuracy and attack (SABR)
-    LDA u_defhit
-    ADC btlmag_hitrate
-    BCC :+
-      LDA #$FF
-  : STA u_defhit
-    ; <- flow into
-
 BtlMag_Effect_AttackUp2:                ; 0D: attack (TMPR)
-    LDA btlmag_effectivity
-    CLC
-    ADC btlmag_defender_strength
-    BCC :+
-      LDA #$FF
-  : STA btlmag_defender_strength
+BtlMag_Effect_EvadeUp:                  ; 10: evade
+    FARJSR G_Boost                      ; (Ultimate: kept apart, above 255 too: ult_gear.inc)
     JMP BtlMag_MarkSpellConnected
 
     
@@ -7822,13 +7824,7 @@ BtlMag_Effect_EvadeDown:
     BEQ :+
       FARJSR U_SpellHit
       BCC @Done
-  : LDA btlmag_defender_evade
-    SEC
-    SBC btlmag_effectivity
-    BCS :+
-      LDA #0                            ; clip at 0
-  : STA btlmag_defender_evade
-    JMP BtlMag_MarkSpellConnected
+  : JMP BtlMag_Effect_EvadeUp
   @Done:
     RTS
 
@@ -7849,13 +7845,6 @@ BtlMag_Effect_CureAll:
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-BtlMag_Effect_EvadeUp:
-    LDA btlmag_defender_evade           ; Same as BtlMag_Effect_AttackUp, but increases evade instead
-    ADC btlmag_effectivity
-    BCC :+
-      LDA #$FF
-  : STA btlmag_defender_evade
-    JMP BtlMag_MarkSpellConnected
 
 
 ;;  Effect 11: no resistances any more (XFER)
@@ -7863,8 +7852,7 @@ BtlMag_Effect_EvadeUp:
 BtlMag_Effect_RemoveResist:
     FARJSR U_SpellHit
     BCC BtlMag_Effect_RemRst_RTS
-    LDA #0
-    STA btlmag_defender_elemresist
+    FARJSR G_Dispel
     JMP BtlMag_MarkSpellConnected
 BtlMag_Effect_RemRst_RTS:
     RTS

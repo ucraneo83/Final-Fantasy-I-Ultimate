@@ -18,6 +18,11 @@ def check(ok, text):
         print(("ok    " if ok else "FAIL  ") + text, flush=True)
     return ok
 
+def added(g, k):
+    """what spells and tonics have added to the numbers of fighter k in a battle (0-8 the monsters, 9-12 the party): accuracy, attack, evade (src/ult_gear.inc)"""
+    S = g.sym
+    return dict(acc=g.r(S["bon_acc"] + k), atk=g.r(S["bon_atk"] + k), eva=g.r(S["bon_eva"] + k) - (256 if g.r(S["bon_neg"] + k) else 0))
+
 def battery(g):
     """only the three save files: what a load has to work with"""
     b = bytearray(0x2000)

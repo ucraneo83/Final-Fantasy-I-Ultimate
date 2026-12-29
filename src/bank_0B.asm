@@ -14,6 +14,8 @@
 .import DrawCombatBox_L, BattleRNG_L, BattleCrossPageJump_L, BankC_CrossBankJumpList
 
 .import FarJsr
+.import U_PhysSetup, U_PhysHits, Roll
+.export G_Setup, G_Hits, G_Boost, G_Wall, G_Dispel
 .import U_BattleEnd, U_Drops, ItemName
 .import U_LevelUp, U_CheckLevel, U_NextExp
 
@@ -60,6 +62,8 @@ data_BattleMessages:
 ;; $8FEC - "Nothing happens" string
   .BYTE $97, $B2, $B7, $AB, $AC, $B1, $AA, $FF, $AB, $A4, $B3, $B3, $A8, $B1, $B6, $00
   .BYTE $00, $00, $00, $00
+
+  .include "ult_gear.inc"
 
   ; (the enemy names below have their own addresses inside: they stay at $94E0. The
   ;  tables of the original's EXP and level-ups were here.)
@@ -171,9 +175,7 @@ DoCrossPageJump:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 PrepBattleVarsAndEnterBattle:
-    LDA #$00
-    STA btl_soft2000            ; clear soft PPU regs
-    STA btl_soft2001
+    JSR G_Start                 ; clear soft PPU regs (Ultimate: and what spells have added)
     
     FARJSR U_BattleTrack        ; (Ultimate: some battles have music of their own; A = $50, or that)
     STA a:music_track           ; set music track and followup

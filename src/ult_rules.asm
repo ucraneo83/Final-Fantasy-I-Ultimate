@@ -12,7 +12,7 @@
 .import U_NewRecords
 .export Roll, U_Recalc, U_LevelUp, U_CheckLevel, U_NextExp, U_NewGame, U_Convert, U_BagAdd
 .export U_NewAilment, U_RoundAil, EffInt, EffAgi
-.export U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
+.export U_Ring, U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
 .export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
 .export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
 
@@ -1235,11 +1235,46 @@ U_PayMP:
 ;;  U_PhysSetup: u_hit, u_atk, u_crit and u_hits from the btl_attacker_ and
 ;;  btl_defender_ values
 U_PhysSetup:
+    LDA btl_attacker
+    JSR Fighter
     LDA #0
     STA u_hit+1
-    STA u_atk+1
-    LDA btl_attacker_strength
+    TAY
+    LDA btl_attacker_strength   ; the attack, with what spells add
+    CLC
+    ADC bon_atk, X
     STA u_atk
+    STA u_full
+    BCC :+
+      INY
+  : STY u_atk+1
+    STY u_full+1
+    LDA btl_attacker            ; the hits of a character follow the accuracy: /32 + 1, two times as many without a
+    BPL @HitsDone               ;  weapon (Monk, Master: btl_attacker_numhits says so)
+      LDA btl_attacker_hitrate
+      CLC
+      ADC bon_acc, X
+      ROR A
+      LDY #4
+    : LSR A
+      DEY
+      BNE :-
+      STA u_t
+      INC u_t
+      LDA btl_attacker_hitrate
+      LDY #5
+    : LSR A
+      DEY
+      BNE :-
+      CMP btl_attacker_numhits
+      BCS @HitsDone             ; (never)
+      ADC #1
+      CMP btl_attacker_numhits
+      BEQ :+
+        ASL u_t
+    : LDA u_t
+      STA btl_attacker_numhits
+  @HitsDone:
     LDA #205
     STA u_hit
     LDA btl_attacker_ailments
@@ -1284,14 +1319,25 @@ U_PhysSetup:
     LDA u_hit
     CLC
     ADC btl_attacker_hitrate
-    STA u_hit
+    BCC :+
+      INC u_hit+1
+      CLC
+  : ADC bon_acc, X
     BCC :+
       INC u_hit+1
   : SEC
     SBC btl_defender_evade
+    BCS :+
+      DEC u_hit+1
+  : STA u_hit
+    LDA btl_defender
+    JSR Fighter
+    SEC
+    LDA u_hit
+    SBC bon_eva, X
     STA u_hit
     LDA u_hit+1
-    SBC #0
+    SBC bon_neg, X
     STA u_hit+1
     BMI @Least
   @HitDone:
@@ -1385,11 +1431,12 @@ U_PhysHits:
     CMP u_crit
     BCS @NoCrit
       LDA u_dmg                 ; critical: + attack
-      ADC btl_attacker_strength
+      ADC u_full
       STA u_dmg
-      BCC :+
-        INC u_dmg+1
-    : INC battle_critsconnected
+      LDA #0
+      ADC u_full+1
+      STA u_dmg+1
+      INC battle_critsconnected
   @NoCrit:
     CLC
     LDA battle_totaldamage
@@ -1481,6 +1528,55 @@ Stats:
     STA u_int
     LDA u_enluck, X
     STA u_luck
+    RTS
+
+;;  the end of a round: the Angel's Ring, 1/10 of the maximum HP (before the poison)
+U_Ring:
+    LDX #0
+  @Next:
+    LDA ch_ailments, X
+    AND #AIL_DEAD | AIL_STONE
+    BNE @Skip
+    LDA ch_armor+3, X
+    CMP #$80 | 69
+    BNE @Skip
+    LDA ch_maxhp, X
+    STA u_t
+    LDA ch_maxhp+1, X
+    STA u_t+1
+  @Ten:
+    SEC
+    LDA u_t
+    SBC #10
+    STA u_t
+    LDA u_t+1
+    SBC #0
+    STA u_t+1
+    BCC @Skip
+    LDA ch_curhp, X
+    CMP ch_maxhp, X
+    LDA ch_curhp+1, X
+    SBC ch_maxhp+1, X
+    BCS @Skip
+    INC ch_curhp, X
+    BNE @Ten
+    INC ch_curhp+1, X
+    BNE @Ten                    ; (always)
+  @Skip:
+    TXA
+    CLC
+    ADC #$40
+    TAX
+    BNE @Next
+    RTS
+
+;;  X = the fighter in A: 0-8 the monsters, 9-12 the party ($80-$83)
+Fighter:
+    ASL A
+    BCC :+
+      ADC #9*2-1
+  : LSR A
+    TAX
     RTS
 
 ;;  X, A = character index (00,40,80,C0) of character A (0-3)
@@ -1611,17 +1707,7 @@ U_SpellDamage:
   : LDA btlmag_element
     AND btlmag_defender_elemweakness
     BEQ :+
-      LDA u_dmg+1
-      LSR A
-      STA u_t+1
-      LDA u_dmg
-      ROR A
-      CLC
-      ADC u_dmg
-      STA u_dmg
-      LDA u_t+1
-      ADC u_dmg+1
-      STA u_dmg+1
+      JSR @HalfMore
   : JSR SpellHitRoll            ; a full hit: + intelligence/5
     BCC @NoFull
       LDX #0
@@ -1638,7 +1724,17 @@ U_SpellDamage:
       BCC @NoFull
       INC u_dmg+1
   @NoFull:
-    LDA btl_defender            ; the party's magic defense takes 1/8, 1/4 or 1/2 away
+    LDA btl_attacker            ; Holy with the Sage's Staff: half more (0x7CE04)
+    BPL :+
+      JSR CharIndex
+      LDA ch_weapons, X
+      CMP #$80 | 64
+      BNE :+
+      LDA btl_attackid
+      CMP #MG_FADE - MG_START
+      BNE :+
+      JSR @HalfMore
+  : LDA btl_defender            ; the party's magic defense takes 1/8, 1/4 or 1/2 away
     BPL @Done
       LDY #3
       LDA btlmag_defender_magdef
@@ -1649,11 +1745,36 @@ U_SpellDamage:
         BCC :+
         DEY
     : JSR @TakePart
+      LDA btl_defender          ; the Red Jacket: fire does nothing (0x7CD74)
+      JSR CharIndex
+      LDA ch_armor, X
+      CMP #$80 | 22
+      BNE @Done
+      LDA btlmag_element
+      AND #$10
+      BEQ @Done
+        LDA #0
+        STA u_dmg
+        STA u_dmg+1
   @Done:
     LDA u_dmg
     STA math_basedamage
     LDA u_dmg+1
     STA math_basedamage+1
+    RTS
+
+  @HalfMore:                    ; u_dmg += u_dmg / 2
+    LDA u_dmg+1
+    LSR A
+    STA u_t+1
+    LDA u_dmg
+    ROR A
+    CLC
+    ADC u_dmg
+    STA u_dmg
+    LDA u_t+1
+    ADC u_dmg+1
+    STA u_dmg+1
     RTS
 
   @TakePart:                    ; u_dmg -= u_dmg >> Y

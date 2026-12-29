@@ -952,6 +952,16 @@ sh_char         = $034C
 ch_bonus        = ch_stats + $30        ; str, agi, int, vit that the gear adds (signed)
 ch_orighp       = ch_stats + $34        ; max HP and MP before the tonics of this battle,
 ch_origmp       = ch_stats + $36        ;  0 = no tonic. MP: bit 7 of the high byte says so (0 MP is a real maximum)
+  ; battle, one for each fighter (0-8 the monsters, 9-12 the party): what spells and tonics add to the numbers (ult_gear.inc).
+  ;  Below the stack, like the next one
+bon_acc         = $0113     ; 13  accuracy
+bon_atk         = $0120     ; 13  attack
+bon_eva         = $012D     ; 13  evade: with bon_neg -255 to 255
+bon_neg         = $013A     ; 13  $FF = below 0
+bon_open        = $0147     ; 13  not 0 = Dispel: no wall holds any more
+u_full          = $0154     ; 2: the attacker's attack with all of it
+u_note          = $0156     ; a message after the damage, 0 = none
+u_none          = $0157     ;  and the one if there is no damage
 bt_ids          = $0101         ; 9: the monsters the battle started with (below the stack)
 
   ; shop: what the characters could do with the item at the cursor

@@ -342,13 +342,13 @@ def fixes():
     N = lambda n: n
     new = lambda: Game.clone(base)
     g = new(); a = ib(g, 2, 9); order(g, 0, 0x40, 0x0E, 0x82)
-    check(ib(g, 2, 9) == a + 14, f"TMPR: attack {a} -> {ib(g, 2, 9)}")
+    check(ib(g, 2, 9) == a and added(g, 11) == dict(acc=0, atk=14, eva=0), f"TMPR: attack {a} + {added(g, 11)['atk']}")
     g = new(); a, h = ib(g, 0, 9), ib(g, 0, 5); order(g, 0, 0x40, 0x36, 0x80)
-    check((ib(g, 0, 9), ib(g, 0, 5)) == (a + 16, h + 10), f"SABR: attack {a} -> {ib(g, 0, 9)}, accuracy {h} -> {ib(g, 0, 5)}")
-    g = new(); e = g.r(en(g, 0, 10)); order(g, 0, 0x40, 0x17, 0xFF)
-    check(all(g.r(en(g, i, 10)) == max(0, x - 20) for i, x in ((i, base.r(en(g, i, 10))) for i in range(9)) if base.r(S["btl_enemyIDs"] + i) != 255), f"LOK2: evade {e} -> {g.r(en(g, 0, 10))}")
+    check((ib(g, 0, 9), ib(g, 0, 5)) == (a, h) and added(g, 9) == dict(acc=10, atk=16, eva=0), f"SABR: attack and accuracy {a}, {h} + {added(g, 9)}")
+    g = new(); order(g, 0, 0x40, 0x17, 0xFF)
+    check(all(added(g, i)["eva"] == -20 for i in range(9) if base.r(S["btl_enemyIDs"] + i) != 255), f"LOK2: evade {added(g, 0)['eva']}")
     g = new(); g.dice([0] * 50); order(g, 0, 0x40, 0x06, 1)
-    check(g.r(en(g, 1, 10)) == max(0, base.r(en(g, 1, 10)) - 20), "LOCK: evade down")
+    check(added(g, 1)["eva"] == -20 and added(g, 0)["eva"] == 0, "LOCK: evade down")
     g = new()
     for i in range(9):
         g.w(S["u_enres"] + i, 0xFF)

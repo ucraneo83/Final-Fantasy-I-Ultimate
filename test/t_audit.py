@@ -110,28 +110,38 @@ def buffs():
         if not check(g.menu(0), "battle: the commands"):
             return
         base = {k: IB(g, k) for k in ("dmg", "hitrate", "absorb", "evade")}
-        want = {}
-        for k in base:
-            g.w(S["btl_chstats"] + S["btlch_" + k], min(255, base[k] + boost))
+        g.w(S["btl_chstats"] + S["btlch_absorb"], min(255, base["absorb"] + boost))
+        for k in ("acc", "atk", "eva"):
+            g.w(S["bon_" + k] + 9, boost)
         tap(g, "down", "down", "down", "a", 40, "a", 40, "down", "a", 60)    # Equip, the weapon, another one
         ob = {"dmg": g.r(CH(0) + 0x20), "hitrate": g.r(CH(0) + 0x21), "absorb": g.r(CH(0) + 0x22), "evade": g.r(CH(0) + 0x23)}
         got = {k: IB(g, k) for k in base}
-        want = {k: min(255, ob[k] + min(255, base[k] + boost) - base[k]) for k in base}
-        check(ob["dmg"] != base["dmg"] and got == want, "gear changed with +%d on all four: %s (expected %s)" % (boost, got, want))
+        want = dict(ob, absorb=min(255, ob["absorb"] + min(255, base["absorb"] + boost) - base["absorb"]))
+        check(ob["dmg"] != base["dmg"] and got == want and added(g, 9) == dict(acc=boost, atk=boost, eva=boost), "gear changed with +%d on all four: %s, %s (expected %s)" % (boost, got, added(g, 9), want))
     g = battle(weapons="0:3*,1:2*", armor="0:1*,1:1*")
     g.w(BAG + 0x38, 3)                                                       # Speed Drink
     g.menu(0)
-    a = IB(g, "hitrate"), IB(g, "numhits")
-    tap(g, "down", "down", "a", 60, "a", 40, "a", 40)
-    for c in (1, 2, 3):
-        g.menu(c), tap(g, "a", 30, "a", 20)
+    acc = IB(g, "hitrate")
+    for turn, more in ((1, 0), (2, None)):
+        tap(g, "down", "down", "a", 60, "a", 40, "a", 40)
+        for c in (1, 2, 3):
+            g.menu(c), tap(g, "a", 30, "a", 20)
+        g.menu(0)
+        check(added(g, 9)["acc"] > more if more is not None else added(g, 9)["acc"] > one, "Speed Drink %d: accuracy %d + %d" % (turn, acc, added(g, 9)["acc"]))
+        one = added(g, 9)["acc"]
+    tap(g, "down", "down", "down", "a", 60, "down", "a", 60, "a", 60, "b", 40, "b", 40)        # Equip: the armor off
+    check(added(g, 9)["acc"] == one, "after a change of gear it is still there")
     g.menu(0)
-    b = IB(g, "hitrate"), IB(g, "numhits")
-    check(b[0] > a[0] and b[1] == a[1] + (b[0] >> 5) - (a[0] >> 5) > a[1], "Speed Drink: accuracy %d -> %d, hits %d -> %d" % (a[0], b[0], a[1], b[1]))
-    tap(g, "down", "down", "down", "a", 60, "down", "a", 60, "a", 60)        # Equip: the armor off
-    c = IB(g, "hitrate"), IB(g, "numhits")
-    check(g.r(CH(0) + 0x19) & 0x80 == 0 or True, "the armor is off") if False else None
-    check(c[1] == 1 + (g.r(CH(0) + 0x21) >> 5) + (c[0] >> 5) - (g.r(CH(0) + 0x21) >> 5) and c[1] >= b[1], "after a change of gear the hits are still there: %d, accuracy %d" % (c[1], c[0]))
+    t = g.trap("U_PhysHits")
+    g.hits()
+    for c in range(4):
+        g.menu(c), tap(g, "a", 30, "a", 20)
+    for _ in range(3000):
+        g.step()
+        if any(h[0] == t for h in g.hits()) and g.r(S["btl_attacker"]) == 0x80:
+            break
+    acc = g.r(CH(0) + 0x21)
+    check(g.r(S["btl_attacker"]) == 0x80 and g.r(S["btl_attacker_numhits"]) == (acc + one) // 32 + 1 > acc // 32 + 1, "and gives more hits: %d with accuracy %d + %d" % (g.r(S["btl_attacker_numhits"]), acc, one))
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
 
 

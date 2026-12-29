@@ -17,6 +17,7 @@ T.gba_new.argtypes = [C.c_char_p, u32]
 T.gba_ew.argtypes = T.gba_dpos.argtypes = T.gba_r0.argtypes = T.gba_err.argtypes = T.gba_errpc.argtypes = [C.c_void_p]
 T.gba_call.argtypes = [C.c_void_p, u32, u32, u32, u32, u32, C.c_int]
 T.gba_hook.argtypes = [C.c_void_p, u32, C.c_int]
+T.gba_unhook.argtypes = [C.c_void_p, u32]
 T.gba_dice.argtypes = [C.c_void_p, C.POINTER(u16), C.c_int]
 T.gba_err.restype, T.gba_errpc.restype, T.gba_r0.restype = C.c_char_p, u32, u32
 ROM = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
@@ -439,7 +440,31 @@ def step_dungeon():
     seen_["map"] = seen_.get("map", set()) | {m}
     same("step in a dungeon", r, q, (m, k, y, info))
 
-# ---- physical attacks
+# ---- physical attacks, with the gear that has rules of its own and with what spells have added (above 255 too)
+ULTIMA, RUNEAXE, ORICHALCUM, STAFF, JACKET, CLOAK, RING = 41, 54, 61, 64, 22, 41, 69
+def bonus(i, acc, atk, eva, none=0):
+    """what spells have added to fighter i (GBA number): ours apart, the GBA's in its own fields"""
+    k = i + 9 if i < 4 else i - 4
+    for n, v in (("bon_acc", acc), ("bon_atk", atk), ("bon_eva", eva & 255), ("bon_neg", 255 if eva < 0 else 0), ("bon_open", none)):
+        g.w(S[n] + k, v)
+    pk(UNIT(i) + 38, "hh", atk, acc), pk(UNIT(i) + 44, "h", eva)
+def bonuses(i):
+    k = i + 9 if i < 4 else i - 4
+    return dict(acc=g.r(S["bon_acc"] + k), atk=g.r(S["bon_atk"] + k), eva=g.r(S["bon_eva"] + k) - (256 if g.r(S["bon_neg"] + k) else 0))
+def gear(c, wep=0, body=0, shield=0, gloves=0, st=(30, 30, 30, 30, 30), hp=(500, 999), mp=(500, 999)):
+    """character c wears it, on both sides"""
+    b, p = 0x6100 + 0x40 * c, CHARS + 72 * c
+    for k in range(0x40):
+        g.w(b + k, 0)
+    g.w16(b + 0xA, hp[0]), g.w16(b + 0xC, hp[1]), g.w16(0x6320 + 0x40 * c, mp[0]), g.w16(0x6322 + 0x40 * c, mp[1])
+    for k in range(5):
+        g.w(b + 0x10 + k, st[k])
+    for o, v in ((0x18, wep), (0x1C, body), (0x1D, shield), (0x1F, gloves)):
+        g.w(b + o, v and v | 0x80)
+    g.call("U_Recalc", x=0x40 * c)
+    pk(p, "72x"), pk(p + 20, "4H", *hp, *mp), pk(p + 28, "6B", 1, *st), pk(p + 40, "5B", wep, shield, 0, body, gloves)
+    pk(UNIT(c) + 8, "4H", *hp, *mp)
+met = {}
 def physical(confused=False):
     clear()
     enemy = confused or random.random() < .6       # an enemy attacks (confused: another enemy)
@@ -449,28 +474,99 @@ def physical(confused=False):
     D = dict(eva=random.choice((r(70), r(256))), df=random.choice((r(40), r(256))), mdef=random.choice((r(100), r(256))), weak=r(256) if r(2) else 0, res=r(256) if r(2) else 0,
              cat=random.choice((0, r(256))), ail=random.choice((0, 0, 0, 8, 16, 32, 64)))
     a, d = (4, 5) if confused else (4, 0) if enemy else (0, 4)
+    mhp = random.choice((9, r(999) + 1, 999))
+    H = dict(st=[r(100) for _ in range(5)], hp=(1 + r(mhp), mhp), mp=(random.choice((r(60), r(1000))), 999))
+    if enemy:                                      # (what a character is hit with: the Red Jacket, the Elven Cloak)
+        H.update(body=random.choice((0, JACKET)), shield=random.choice((0, 5, CLOAK)))
+        A["el"] = random.choice((A["el"], 16))
+        D["cat"] = 0 if not confused else D["cat"]
+    else:
+        H["wep"] = random.choice((0, 1, ULTIMA, RUNEAXE, ORICHALCUM))
+    gear(0, **H)
     for i, u in ((a, A), (d, D)):
         pk(UNIT(i), "H", u["ail"])
-        pk(UNIT(i) + 8, "HH", 999, 999)
+        if i > 3:
+            pk(UNIT(i) + 8, "HH", 999, 999)
+    more = lambda n: random.choice((0, 0, r(60), r(256)))
+    Ba, Bd = dict(acc=more(0), atk=more(0), eva=0), dict(acc=0, atk=0, eva=random.choice((0, 0, r(100), r(256), -r(256))))
+    bonus(a, **Ba), bonus(d, **Bd)
+    if not enemy:                                  # (a character's hits follow the accuracy: 0x71FF8, twice as many for the Monk's fists)
+        k = 1 + r(2)
+        A["hits"] = (A["acc"] // 32 + 1) * k
     u = UNIT(a)
-    pk(u + 7, "B", A["mult"]), pk(u + 20, "4H", A["hits"], A["acc"], A["atk"], A["crit"]), pk(u + 28, "HH", A["el"], A["cat"]), pk(u + 32, "B", A["aa"]), pk(u + 58, "B", d)
+    pk(u + 7, "B", A["mult"]), pk(u + 20, "4H", A["hits"] if enemy else ((A["acc"] + Ba["acc"]) // 32 + 1) * k, A["acc"] + Ba["acc"], A["atk"] + Ba["atk"], A["crit"])
+    pk(u + 28, "HH", A["el"], A["cat"]), pk(u + 32, "B", A["aa"]), pk(u + 58, "B", d)
     u = UNIT(d)
-    pk(u + 16, "HH", D["eva"], D["df"]), pk(u + 33, "B", D["cat"]), pk(u + 34, "HH", D["weak"], D["res"]), pk(u + 50, "H", D["mdef"])
+    pk(u + 16, "hH", D["eva"] + Bd["eva"], D["df"]), pk(u + 33, "B", D["cat"]), pk(u + 34, "HH", D["weak"], D["res"]), pk(u + 50, "H", D["mdef"])
     dice(300)
+    pk(CTL + 72, "I", UNIT(a)), pk(CTL + 80, "B", a)      # (whose turn it is)
     gba(0x7B18C, CTL, a)
     rec = BASE + 0x51E0
-    q = [gt(rec + 4, "I")[0] & 0xFFFF, *gt(rec + 8, "B"), *gt(rec + 16, "H")]
+    total, hits, ail = gt(rec + 4, "I")[0] & 0xFFFF, *gt(rec + 8, "B"), *gt(rec + 16, "H")
+    back, how = gt(rec + 24, "I")[0], gt(rec + 32, "H")[0]             # (Orichalcum: the second record is the attacker's; bit 8 = HP come back)
+    turned = gt(rec + 12, "H")[0] & 0x100
+    q = [0 if turned else total, hits, ail]
     for k, v in dict(attacker_strength=A["atk"], attacker_hitrate=A["acc"], attacker_critrate=A["crit"], attacker_numhits=A["hits"], attacker_numhitsmult=A["mult"], attacker_element=A["el"],
                      attacker_category=A["cat"], attacker_ailments=A["ail"], attacker_attackailment=A["aa"], defender_evade=D["eva"], defender_absorb=D["df"], defender_magdef=D["mdef"],
                      defender_elemweakness=D["weak"], defender_elemresist=D["res"], defender_category=D["cat"], defender_ailments=D["ail"]).items():
         g.w(S["btl_" + k], v)
     g.w(S["battle_defenderisplayer"], enemy and not confused)
-    g.call("U_PhysSetup"), g.call("U_PhysHits")
-    same("physical", [g.r16(S["battle_totaldamage"]), g.r(S["battle_hitsconnected"]), g.r(S["u_ail"])], q, (A, D, enemy))
+    g.w(S["btl_attacker"], 0x80 if a < 4 else a - 4), g.w(S["btl_defender"], 0x80 if d < 4 else d - 4)
+    g.w16(0x84, S["btl_enemystats"]), g.w16(S["btl_enemystats"] + S["en_unknown12"], 999), g.w16(S["btl_defender_hp"], 700)
+    g.call("G_Setup"), g.call("G_Hits")
+    n = [g.r16(S["battle_totaldamage"]), g.r(S["battle_hitsconnected"]), g.r(S["u_ail"])]
+    if not enemy:                                  # what it costs and gives the one who attacks
+        hp, mp = H["hp"][0], gt(UNIT(0) + 12, "H")[0]
+        q += [min(H["hp"][1], hp + back) if how & 0x100 else max(0, hp - back), mp, min(999, 700 + total) if turned else 700]
+        n += [g.r16(0x610A), g.r16(0x6320), g.r16(S["btl_defender_hp"])]
+    w = H.get("wep") or (H.get("body"), H.get("shield"))
+    met[w] = met.get(w, 0) + (n[1] > 0)
+    same("physical", n, q, (A, D, Ba, Bd, H, enemy))
+
+def ring():
+    """the end of a round: 1/10 of the maximum HP for those who wear the Angel's Ring and are neither dead nor stone"""
+    clear()
+    H = []
+    for c in range(4):
+        mhp = 1 + random.randrange(999)
+        H.append(dict(gloves=random.choice((0, 5, RING, RING)), hp=(1 + random.randrange(mhp), mhp)))
+        gear(c, **H[c])
+        ail = random.choice((0, 0, 4, 32, 1, 2))
+        pk(UNIT(c), "H", ail), g.w(0x6101 + 0x40 * c, ail)
+    gba(0x7CBA8, CTL)
+    q = [min(h["hp"][1], h["hp"][0] + gt(BASE + 0x51E0 + 20 * c + 4, "I")[0]) for c, h in enumerate(H)]
+    g.call("U_Ring")
+    same("ring", [g.r16(0x610A + 0x40 * c) for c in range(4)], q, H)
+
+def death():
+    """who dies or turns to stone loses what spells have done; ours: when the character comes back"""
+    clear()
+    c, ail = random.randrange(4), random.choice((1, 2))
+    gear(c, body=random.randrange(1, 28))
+    u, r = UNIT(c), lambda: random.randrange(1, 256)
+    bonus(c, r(), r(), random.choice((r(), -r())), 1)
+    pk(u, "HHH", ail, 0, 0), pk(u + 7, "B", random.choice((0, 2))), pk(u + 38, "6H", r(), r(), r(), r(), r(), 0xFFFF)
+    T.gba_unhook(G, 0x0807028C)                    # (this once: elsewhere it is left out, it also draws)
+    for a in (0x080728CC, 0x0803AE08):
+        T.gba_hook(G, a, 0)
+    gba(0x7028C, BASE, c)
+    for a in (0x080728CC, 0x0803AE08):
+        T.gba_unhook(G, a)
+    T.gba_hook(G, 0x0807028C, 0)
+    check_ = [*gt(u + 7, "B"), *gt(u + 38, "6H")]
+    g.w(S["btl_defender"], 0x80 | c)
+    for k, v in dict(defender_ailments=ail, effectivity=ail, hitrate=0, effect=8, defender_numhitsmult=2, defender_absorb=255, defender_elemresist=255).items():
+        g.w(S["btlmag_" + k], v)
+    g.call("BtlMag_Effect_CureAilment")
+    b = bonuses(c)
+    n = [g.r(S["btlmag_defender_numhitsmult"]), b["atk"], b["acc"], g.r(S["btlmag_defender_absorb"]) - g.r(0x6122 + 0x40 * c), b["eva"],
+         g.r(S["btlmag_defender_elemresist"]) ^ g.r(0x6124 + 0x40 * c), g.r(S["bon_open"] + 9 + c)]
+    same("back from death or stone: hits, attack, accuracy, defense, evade, walls, Dispel", n, check_, (c, ail))
 
 # ---- spells
 gid = lambda n: (n // 8) * 4 + n % 8 + 1 + (28 if n % 8 >= 4 else 0) if n < 64 else n - 1
 MAG = lambda n: [g.rom(0x0C, S["lut_MagicData"] + n * 8 + k) for k in range(5)]
+HOLY = 57
 STAT = ("hp", "ail", "mult", "morale", "eva", "df", "atk", "acc", "res")
 def spell(n=None, fx=None):
     clear()
@@ -481,6 +577,8 @@ def spell(n=None, fx=None):
         if n not in (64, 65) and m[4] and (fx is None or m[4] in fx):
             break
         n = None
+    if fx and 2 in fx and r(4) == 0:
+        n, m = HOLY, MAG(HOLY)                      # (the Sage's Staff)
     caster_enemy = n >= 66 or r(3) == 0
     # who is hit follows from the spell: 1,2 = the other side; 4 = itself; 8,10 = its own side
     other = m[3] in (1, 2)
@@ -499,6 +597,11 @@ def spell(n=None, fx=None):
     if m[4] == 5 and not target_enemy:
         return
     wide = lambda e: e & 0xFF | (0x3E00 if e & 1 else 0) | (0x100 if e & 2 else 0)
+    for i in {cu, tu}:                             # (the Sage's Staff, the Red Jacket)
+        if i < 4:
+            gear(i, wep=random.choice((0, STAFF)), body=random.choice((0, JACKET)))
+    if U["ail"] & 3 and tu < 4:                    # (dead or stone: nothing that spells have done is left)
+        U.update(mult=1, df=g.r(0x6122 + 0x40 * tu), res=g.r(0x6124 + 0x40 * tu))
     u = UNIT(cu)
     pk(u + 8, "HH", 500, 999), pk(u + 54, "BBB", it, 10, lk), pk(u + 60, "HHH", 1, gid(n), 0), pk(u + 58, "B", tu)
     t = UNIT(tu)
@@ -512,6 +615,14 @@ def spell(n=None, fx=None):
     for i in range(4):
         if i not in (cu, tu):
             pk(UNIT(i), "H", 1)
+    # what earlier spells have done: added numbers, and Dispel (then nothing is resisted)
+    B = dict(acc=random.choice((0, r(256))), atk=random.choice((0, r(256))), eva=random.choice((0, r(256), -r(256))), none=random.choice((0, 0, 1)))
+    if U["ail"] & 3:
+        B = dict(acc=0, atk=0, eva=0, none=0)
+    bonus(tu, **B)
+    if B["none"]:
+        U["res"] = 0
+        pk(t + 36, "H", 0), pk(t + 48, "H", 0xFFFF)
     pk(CTL + 72, "I", UNIT(cu)), pk(CTL + 80, "B", cu)
     dice(200)
     gba(0x7B568, CTL)
@@ -558,10 +669,10 @@ def spell(n=None, fx=None):
     g.call("BtlMag_Effect_" + names[m[4]])
     b = lambda o: gt(t + o, "h")[0]
     cap = lambda x: max(0, min(255, x))
-    q = dict(hp=gt(t + 8, "H")[0], ail=gt(t, "H")[0], mult=gt(t + 7, "B")[0], morale=gt(t + 6, "B")[0], eva=cap(U["eva"] + b(44)), df=cap(U["df"] + b(42)), atk=cap(U["atk"] + b(38)), acc=cap(U["acc"] + b(40)),
+    q = dict(hp=gt(t + 8, "H")[0], ail=gt(t, "H")[0], mult=gt(t + 7, "B")[0], morale=gt(t + 6, "B")[0], eva=b(44), df=cap(U["df"] + b(42)), atk=b(38), acc=b(40),
              res=0 if b(48) else U["res"] | el8(gt(t + 46, "H")[0]))
-    e = dict(hp=g.r16(S["btlmag_defender_hp"]), ail=g.r(S["btlmag_defender_ailments"]), mult=g.r(S["btlmag_defender_numhitsmult"]), morale=g.r(S["btlmag_defender_morale"]), eva=g.r(S["btlmag_defender_evade"]),
-             df=g.r(S["btlmag_defender_absorb"]), atk=g.r(S["btlmag_defender_strength"]), acc=g.r(S["u_defhit"]), res=g.r(S["btlmag_defender_elemresist"]))
+    e = dict(hp=g.r16(S["btlmag_defender_hp"]), ail=g.r(S["btlmag_defender_ailments"]), mult=g.r(S["btlmag_defender_numhitsmult"]), morale=g.r(S["btlmag_defender_morale"]),
+             df=g.r(S["btlmag_defender_absorb"]), res=g.r(S["btlmag_defender_elemresist"]), **bonuses(tu))
     if e["ail"] & 1 and not U["ail"] & 1:          # a death spell: the NES sets the HP to 0 later
         e["hp"] = q["hp"]
     diff = {k: (e[k], q[k]) for k in e if e[k] != q[k]}
@@ -582,7 +693,10 @@ if "monsters" not in ARGS and "levels" not in ARGS:
     section("attack, accuracy, defense, evade", derived, N)
     section("the numbers of a character in battle: hits, accuracy, attack, criticals, evade, defense, resistances", into_battle, 2 * N)
     section("level up", level, N)
-    section("physical attacks", physical, N)
+    section("physical attacks", physical, 3 * N)
+    check(all(met.get(w, 0) >= N // 25 for w in (ULTIMA, RUNEAXE, ORICHALCUM, (JACKET, 0), (0, CLOAK))), "Ultima Weapon, Rune Axe, Orichalcum, Red Jacket and Elven Cloak were met: %s" % met)
+    section("the Angel's Ring", ring, N // 4)
+    section("back from death or stone", death, N // 4)
     section("who acts first", order, N)
     section("sleep and paralysis at the end of a round", wake, N)
     section("damage spells", lambda: spell(fx=(1, 2)), N)
@@ -601,4 +715,7 @@ if "monsters" not in ARGS and "levels" not in ARGS:
 if "rest" not in ARGS and "monsters" not in ARGS:
     section("level up: all 12 classes x 98 levels (rounds)", every_level, 2)
     section("24 careers from level 1 to 99, with and without the class change (rounds)", careers, 2)
+if os.environ.get("COVER"):                        # (which of the GBA's code these comparisons have run: test/gba_cover.py)
+    T.gba_cov.restype, T.gba_cov.argtypes = C.POINTER(C.c_uint8 * 0x100000), [C.c_void_p]
+    open(os.environ["COVER"], "wb").write(bytes(T.gba_cov(G).contents))
 done()

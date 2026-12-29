@@ -10,6 +10,7 @@ struct Gba {
   u32 r[16]; bool n, z, c, v; const char *err; u32 errpc;
   struct Hook { u32 pc; int kind; } hooks[64]; int nhooks;
   const u16 *dice; int ndice, dpos;
+  u8 cov[0x100000];                                        // which code has run (one byte for each instruction, 0x08000000-0x081FFFFF)
   u8 *at(u32 a, bool wr) {
     switch (a >> 24) {
       case 8: case 9: if (!wr && (a & 0x1FFFFFF) + 4 <= romsize) return rom + (a & 0x1FFFFFF); break;
@@ -54,6 +55,7 @@ struct Gba {
         else r[0] = hooks[h].kind >= 256 ? hooks[h].kind - 256 : 0;                                         // (a fixed answer)
         p = r[14] & ~1u; goto next; }
       { u16 o = r16(p); if (err) { errpc = p; return -1; }
+      if (p >> 21 == 0x40) cov[p >> 1 & 0xFFFFF] = 1;
       u32 nx = p + 2; r[15] = p + 4;
       int rd = o & 7, rs = o >> 3 & 7, rn = o >> 6 & 7;
       switch (o >> 13) {
@@ -101,7 +103,9 @@ Gba *gba_new(const u8 *rom, u32 n) { Gba *g = (Gba *)calloc(1, sizeof(Gba)); g->
 u8 *gba_ew(Gba *g) { return g->ew; }
 int gba_call(Gba *g, u32 pc, u32 a, u32 b, u32 c, u32 d, int max) { return g->call(pc, a, b, c, d, max); }
 u32 gba_r0(Gba *g) { return g->r[0]; }
+u8 *gba_cov(Gba *g) { return g->cov; }
 void gba_hook(Gba *g, u32 pc, int kind) { g->hooks[g->nhooks++] = {pc & ~1u, kind}; }
+void gba_unhook(Gba *g, u32 pc) { for (int i = 0; i < g->nhooks; i++) if (g->hooks[i].pc == (pc & ~1u)) g->hooks[i--] = g->hooks[--g->nhooks]; }
 void gba_dice(Gba *g, const u16 *d, int n) { g->dice = d; g->ndice = n; g->dpos = 0; }
 int gba_dpos(Gba *g) { return g->dpos; }
 const char *gba_err(Gba *g) { return g->err ? g->err : ""; }
