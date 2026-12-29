@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 31 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `XXXXXXXX`
+Build 31 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `253AAE29`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 

@@ -828,8 +828,9 @@ LOCK, WAY, FITS, BITE, ROAR, VOICE, NOTE, RUBY, SPARKLE, HEALED, HARMED = range(
 RIGHT_, UP_, LEFT_ = range(3)       # ("walk", direction, squares): who spoke walks; 0 squares: turns there
 
 
-# the Titan of 183 gets his ruby: it rises from the party to him and sparkles; he turns away for four bites, turns back, and walks off
-TITAN = {0x2AFC: [("sound", RUBY)], 0x2B0C: [("walk", UP_, 0)], 0x2B20: [("wait", 30)], 0x2B2C: [("wait", 30)], 0x2B38: [("wait", 30)], 0x2B44: [("wait", 65)],
+# the Titan of 183 gets his ruby: it rises from the party to him and sparkles; he turns away for four bites (to the right:
+# the figure of the NES has no back), turns back, and walks off
+TITAN = {0x2AFC: [("sound", RUBY)], 0x2B0C: [("walk", RIGHT_, 0)], 0x2B20: [("wait", 30)], 0x2B2C: [("wait", 30)], 0x2B38: [("wait", 30)], 0x2B44: [("wait", 65)],
          0x2B54: [("walk", LEFT_, 0)], 0x2B58: [("wait", 40)], 0x2B70: [], 0x2B78: [("walk", RIGHT_, 2)], 0x2B88: [], 0x2BA0: [("walk", UP_, 8)], 0x2BB0: [],
          0x2BE8: [("gone", 0)]}         # (the GBA notes at once that he is gone, but his figure stays until it has walked off)
 MAP = [None]                # (the map whose scripts are read)
@@ -1529,8 +1530,8 @@ def ways(f, prop):
 
 
 # where there is room for floors, sets and pictures: bank, bytes (the assembler says if it was too much)
-ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6200, 0x05: 6055, 0x13: 6290, 0x16: 5850, 0x14: 0, 0x2A: 1190, 0x1C: 7300, 0x0A: 0x1B00, 0x10: 1750,
-           0x1D: 3980, 0x1E: 3520, 0x19: 12700, 0x18: 3290, 0x12: 1700, 0x0C: 1130, 0x0F: 1130, 0x0B: 1220, 0x17: 840, 0x04: 480, 0x0E: 660}
+ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6040, 0x05: 6055, 0x13: 6290, 0x16: 5800, 0x14: 0, 0x2A: 1190, 0x1C: 7300, 0x0A: 0x1B00, 0x10: 1750,
+           0x1D: 3780, 0x1E: 3520, 0x19: 12700, 0x18: 7900, 0x12: 1440, 0x0C: 1130, 0x0F: 1130, 0x0B: 1220, 0x17: 840, 0x04: 480, 0x0E: 660}
 
 
 def rows(plane):

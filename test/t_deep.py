@@ -139,7 +139,8 @@ def steps_of(g, i, do):
         k = next((k for k in range(15) if g.r(S["soc_home"] + k) == i and g.r(S["mapobj"] + 16 * k)), None)
         return None if k is None else (g.r(S["mapobj"] + 16 * k + 2), g.r(S["mapobj"] + 16 * k + 3))
     r, p = watched(g, place, do)
-    p = p[:p.index(None)] if None in p else p
+    p = p[:-1] if p and p[-1] is None else p
+    p = p[len(p) - p[::-1].index(None):] if None in p else p        # (before that they were too far away to be there)
     turn = lambda a, b: (b - a + 32 & 63) - 32
     return r, [(turn(a[0], b[0]), turn(a[1], b[1])) for a, b in zip(p, p[1:])]
 

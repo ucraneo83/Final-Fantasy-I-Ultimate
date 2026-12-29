@@ -84,6 +84,7 @@ EXTRA = [
     ("ITEMS", [0x22A]), ("ASK_ITEMS", [0x229]), ("MONSTERS", [0x22C]), ("ASK_MONSTERS", [0x22B]),
     ("ASK_BARREL", [0x173]), ("SAGE_TRIALS", [0x254]), ("PERMISSION", [0x100]),
     ("PRINCE_SLEEPS", [0x012]),                 # (0x10 is what everybody else says who sleeps)
+    ("SPARE", [0x010]),                         # (not used: with an odd number of them the two banks of the texts are about equally full)
 ]
 # the teachers speak of commands that are a button here
 OUR_WAY = [('Selecting "Optimal" will', 'Pressing SELECT there will'), ('You can use the "Discard" command to', 'You can press SELECT there to')]
