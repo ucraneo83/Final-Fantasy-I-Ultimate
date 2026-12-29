@@ -212,6 +212,12 @@ def cave(m, ox, oy, size, style):
         else:
             continue
         put(x, y, t)
+    # the row above a room and the corners of odd ones stay black: a wall where a corridor runs beside them (builds 21 to 30 had
+    # none: one could step out into the black there)
+    at = lambda x, y: out[(y + oy) % size[1]][(x + ox) % size[0]]
+    for x, y in {(x + a, y + b) for x, y in F for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} - F:
+        if at(x, y) == VOID:
+            put(x, y, WALL if (x, y + 1) in F or (x, y - 1) in F else LEFT if (x + 1, y) in F else RIGHT)
     return out, rooms, F
 
 
@@ -1345,6 +1351,22 @@ def scene(g, ev, ev_, where):
     return [], [], people, [], enter
 
 
+def outside(m, places):
+    """the squares that can be walked on but not be reached from these places, and that look like none of those that can: the sky around the
+    Flying Fortress, the black around the Chaos Shrine"""
+    ok = lambda x, y: 0 <= x < m.w and 0 <= y < m.h and walkable(m, x, y)
+    near = lambda x, y: [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    seen = {q for p in places for q in [tuple(p), *near(*p)] if ok(*q)}
+    todo = list(seen)
+    while todo:
+        for q in near(*todo.pop()):
+            if q not in seen and ok(*q):
+                seen.add(q)
+                todo.append(q)
+    look = {m.t[y][x] for x, y in seen}
+    return {(x, y) for y in range(m.h) for x in range(m.w) if (x, y) not in seen and ok(x, y) and m.t[y][x] not in look}
+
+
 def other(g, prg, f, m, n, ev, ev_, where):
     """a floor of Lifespring Grotto or Whisperwind Cove; returns its tiles"""
     d = next((i for i, q in enumerate(DUNGEONS) if n in q["maps"]), 0)
@@ -1380,6 +1402,10 @@ def other(g, prg, f, m, n, ev, ev_, where):
         void = Counter(m.t[y][x] for y in range(m.h) for x in range(m.w) if not m.a[y][x])
         void = max(void, key=void.get)
         m.a = [[3 if not a and v != void else a for a, v in zip(r, q)] for r, q in zip(m.a, m.t)]
+        # (what a person or a chest stands on is not floor in the GBA's words: with the squares beside it)
+        sky = outside(m, f["starts"] + [e[:2] for e in f["exits"]] + [e[3:5] for e in f["exits"] if e[2] == GOTO] + f["chests"] + [p[:2] for p in people]
+                      + [q[1:3] for q in squares] + [q[:2] for q in f["looks"]])
+        m.a = [[0 if (x, y) in sky else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
         size = room(m.w + 4, m.h + 4)
         ox, oy = 2, 2
         t, f["rooms"], _ = cave(m, ox, oy, size, style)
