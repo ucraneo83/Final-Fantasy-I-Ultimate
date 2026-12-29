@@ -1873,6 +1873,10 @@ PowerOn:
     STA $0700, X
     INX
     BNE :-
+    LDX #$7F                    ; and what is below the stack: where the cursors were (mem_menu) and the monsters of a battle
+  : STA $0100, X
+    DEX
+    BPL :-
     LDX #<startintrocheck-1     ; ($F9 says that this was done)
   : STA $00, X
     DEX

@@ -109,9 +109,14 @@ def window(g):
     looked[0] += 1
     ok = view(g) == bytes(T[(y + b) % H][(x + a) % W] for b in range(-8, 9) for a in range(-9, 10))
     if g.r(g.sym["big_half"]) & 0x80 and not any(g.r(g.sym["big_need"] + k) for k in range(4)):
-        if ok and lost(g):                  # (after a battle they come one by one: a few frames later all have to be there)
-            g.wait(8)
-        ok = ok and (here(g) != (x, y) or not lost(g))
+        if ok and lost(g):                  # (after a battle they come one by one; and when all 15 places were taken, whoever had none
+            h = g.clone()                   #  comes in the first 24 of each 128 frames, once a place is free: then all have to be there)
+            for _ in range(20):
+                h.wait(8)
+                if here(h) != (x, y) or not lost(h):
+                    break
+            else:
+                ok = False
     if not ok:
         wrong.append((g.r(g.sym["cur_map"]), x, y, lost(g)[:2]))
     return ok
