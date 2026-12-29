@@ -1242,7 +1242,8 @@ Talk_ElfPrince:
     LDY #OBJID_ELFPRINCE    ; check the prince's event flag to see if he's sleeping
     JSR CheckGameEventFlag
     BCS @Awake              ; if he's still sleeping...
-      LDA tmp+3             ;  .. then just print [3]
+      INC dlg_hi            ;  .. then just print this
+      LDA #DLGX_PRINCE_SLEEPS
       RTS
 
   @Awake:               ; if prince is awake...

@@ -97,5 +97,14 @@ check("Matoya, with the crystal eye", r, (0x19,))
 check("  the dancer knows it", (g.r(GF + S["OBJID_MATOYA"]) & 2,), (2,))
 check("Watts, the earth is dying", talk(0x74, orb_earth=0)[0], (0x8B,))
 check("Watts, the earth lives", talk(0x74, orb_earth=1)[0], (0x9D,))
+# who sleeps says the same but for the prince; three people of Cornelia before and after Sarah's rescue; a dwarf who knows of the crystal eye
+check("the prince of the elves, asleep", talk(6, done_elfprince=0)[0], (x("PRINCE_SLEEPS"),))
+check("the man who sleeps all day", talk(0x81, orb_fire=0)[0], (0x10,))
+check("  when fire burns again", talk(0x81, orb_fire=1)[0], (0x9F,))
+for obj, before, after in ((0x22, 0x33, 0x39), (0x37, 0x38, 0x49), (0x38, 0x3A, 0x4A), (0x20, 0x31, 0x32), (0x25, 0x37, 0x34), (0x30, 0x31, 0x34)):
+    for back, want in ((0, before), (1, after)):
+        check("Cornelia, person %02X, Sarah is %s" % (obj, "back" if back else "gone"), talk(obj, seen_princess_2=back)[0], (want,))
+for eye in (0, 1):
+    check("a dwarf about the crystal eye", talk(0x5C, item_crystal=eye)[0], (0x71,))
 print("%s  t_talk.py: %d checks, %d failed" % ("FAIL" if bad else "PASS", n, bad))
 sys.exit(bad > 0)
