@@ -169,7 +169,7 @@ for v in (0x5A, 0xFF):
 g = Game(level=20, classes="0,3,4,5")
 for k in range(25):
     g.w(S["bestiary"] + k, 0xFF)
-press(g, "start", 90, "up", "up", "a", 70, "down", "down", "down", "a", 90)
+press(g, "start", 90, "up", "up", "a", 70, *["down"] * 4, "a", 90)
 check("195 of 195" in text(g, 2), "the list: %s" % text(g, 2).strip(" #"))
 press(g, *["right"] * 7, *["down"] * 15, "a", 90)
 page = " ".join(text(g, r) for r in range(30))

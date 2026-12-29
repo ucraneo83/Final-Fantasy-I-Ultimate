@@ -58,8 +58,8 @@ def at(g, tiles):
     return [(x, y) for y, r in enumerate(squares(g)) for x, t in enumerate(r) if t in tiles]
 
 
-def flood(g, a, T=None):
-    """all squares one can walk to from a; people are no hindrance"""
+def flood(g, a, T=None, block=()):
+    """all squares one can walk to from a; people are no hindrance, but for those on the squares block"""
     W, H = size(g)
     T, P = T or squares(g), g.sym["tileset_prop"]
     P = [g.r(P + 2 * k) for k in range(128)]
@@ -70,10 +70,15 @@ def flood(g, a, T=None):
         x, y = todo.pop()
         for dx, dy in DIRS.values():
             q = (x + dx) % W, (y + dy) % H
-            if q not in seen and free[T[q[1]][q[0]]]:
+            if q not in seen and q not in block and free[T[q[1]][q[0]]]:
                 seen.add(q)
                 todo.append(q)
     return seen
+
+
+def still(g):
+    """where on this floor somebody is who stays there"""
+    return {tuple(p[2:4]) for i, p in enumerate(floor(g)["people"]) if p[4] & 0x40 and holds(g, p[5]) and not bit(g, "soc_gone", i)}
 
 
 def travel(g, goal, beside=False):
@@ -82,21 +87,22 @@ def travel(g, goal, beside=False):
     if beside:
         near = ok
         ok = lambda x, y: any(near(x + a, y + b) for a, b in DIRS.values())
-    T, seen, todo = squares(g), {}, [(here(g), [])]
-    jumps = [e for e in floor(g)["exits"] if e[2] in (2, 5)]
-    while todo:
-        p, path = todo.pop(0)
-        part = flood(g, p, T)
-        if any(ok(*q) for q in part):
-            for e in path:
-                if not walk(g, e[:2]):
-                    return False
-                g.wait(200)
-            return walk(g, goal, beside)
-        for e in jumps:
-            if e[:2] in part and e[:2] not in seen:
-                seen[e[:2]] = 1
-                todo.append((e[3:5], path + [e]))
+    T, jumps = squares(g), [e for e in floor(g)["exits"] if e[2] in (2, 5)]
+    for block in (still(g), ()) if jumps else ((),):        # (first the ways where nobody stands)
+        seen, todo = {}, [(here(g), [])]
+        while todo:
+            p, path = todo.pop(0)
+            part = flood(g, p, T, block)
+            if any(ok(*q) for q in part):
+                for e in path:
+                    if not walk(g, e[:2]):
+                        return False
+                    g.wait(200)
+                return walk(g, goal, beside)
+            for e in jumps:
+                if e[:2] in part and e[:2] not in seen:
+                    seen[e[:2]] = 1
+                    todo.append((e[3:5], path + [e]))
     return False
 
 

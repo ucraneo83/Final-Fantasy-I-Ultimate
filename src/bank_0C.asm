@@ -3674,22 +3674,6 @@ CapXYAtFF:
       LDY #$FF
   : RTS
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;
-;;  ZeroXYIfNegative [$A4B2 :: 0x324C2]
-;;
-;;  XY contains a 16-bit signed value.  If that value is negative, replace it with zero.
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-ZeroXYIfNegative:
-    TXA             ; check high byte
-    BPL :+          ; if positive, just exit.  Otherwise
-      LDX #$00      ; XY = 0
-      LDY #$00
-  : RTS
-    
-    
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  PlayerAttackEnemy_Physical  [$A4BA :: 0x324CA]
@@ -4199,13 +4183,8 @@ DoPhysicalAttack:
   : LDA #MATHBUF_DEFENDERHP
     LDX #MATHBUF_DEFENDERHP
     LDY #MATHBUF_TOTALDAMAGE
-    JSR MathBuf_Sub16           ; defender_hp -= totaldamage
-    LDY btl_defender_hp
-    LDX btl_defender_hp+1
-    JSR ZeroXYIfNegative
-    STY btl_defender_hp
-    STX btl_defender_hp+1
-    
+    JSR MathBuf_Sub16           ; defender_hp -= totaldamage, 0 at the least (Ultimate: the NES set it to 0 as "negative"
+                                ;  from 32768 on as well: Omega and Shinryu, with 35000 HP, fell at the first hit)
     LDA #MATHBUF_DEFENDERHP
     JSR MathBuf_NZ
     BNE DoPhysicalAttack_Exit           ; done if HP is > 0
@@ -7507,10 +7486,8 @@ BtlMag_PerformSpellEffect:
     JSR BtlMag_PrintMagicMessage    ; print appropriate battle message for this spell effect
     
     LDA #MATHBUF_MAGDEFENDERHP      ; if the spell reduced their HP to or below 0, add the 'DEAD' ailment
-    JSR MathBuf_NZ
-    BEQ @AddDeadAilment
-    BMI @AddDeadAilment
-    BPL :+                          ; HP > 0, so jump ahead to HandleAilmentChanges
+    JSR MathBuf_NZ                  ; (Ultimate: no more "negative" HP: 35000 are 35000)
+    BNE :+                          ; HP > 0, so jump ahead to HandleAilmentChanges
     
   @AddDeadAilment:
       LDA btlmag_defender_ailments

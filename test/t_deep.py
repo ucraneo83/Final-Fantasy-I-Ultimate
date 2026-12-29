@@ -620,6 +620,39 @@ def bosses(n):
             check(out, "a way out: %s" % [e[:3] for e in out])
 
 
+def giants():
+    """Omega and Shinryu have 35000 HP: a blow takes what it shows and no more, and a spell without damage takes nothing (up to
+    build 28 more than 32767 HP counted as less than nothing: they fell at the first hit, and at any spell)"""
+    from fighter import Fighter
+    for m in (10, 11):
+        g = visit(2, seed=77, classes="6,8,10,11", level=99, spells="all")
+        S, name, hp = g.sym, NAMES["M%02X" % (128 + m)], 0x6BD3 + 2
+        i = next(i for i in range(STARTS[3] - STARTS[2]) if FORMS[28 * (STARTS[2] + i) + 2] == m and FORMS[28 * (STARTS[2] + i) + 6])
+        g.w(S["btlformation"], i), g.w(S["tileprop"], 0x20)
+        f, seen, plan = Fighter(g), [], {}
+        class Enough(Exception):
+            pass
+        def act(c):
+            now = g.r16(hp)
+            if not seen or seen[-1] != now:
+                seen.append(now)
+            plan[c] = plan.get(c, 0) + 1
+            if plan[c] > 2:                         # (round 1: only the black mage's Slow and the white mage's Fear; round 2: blows)
+                raise Enough
+            if plan[c] == 1:
+                return f.cast(c, "Slow") if c == 3 else f.cast(c, "Fear") if c == 2 else f.use(c, "Potion", c)
+            return f.attack(c)
+        f.act = act
+        try:
+            f.fight()
+            check(False, "%s fell in the first two rounds: %s" % (name, seen))
+            continue
+        except Enough:
+            pass
+        check(len(seen) == 2 and seen[0] == 35000, "%s: 35000 HP, and as many after Slow and Fear: %s" % (name, seen))
+        check(20000 < seen[-1] < 35000, "after four blows %d are left" % seen[-1])
+
+
 SPECIAL_CHESTS = {172, 153}                 # (in parts of the floor where one does not come on every visit)
 
 
@@ -669,6 +702,8 @@ def main():
             visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))
         elif part == "sleep":
             sleep()
+        elif part == "giants":
+            giants()
         elif part == "outside":
             outside()
         elif part == "houses":

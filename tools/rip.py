@@ -88,8 +88,9 @@ def open_chests(bank):
 
 
 # people of Dawn of Souls that the NES does not have, with unused numbers: (map, number, x, y, flags, picture).  Four teachers, whom
-# the GBA has inside of Cornelia's inn, stand in front of it; the Chancellor is beside the king
-PEOPLE = [(0, 0x21, 23, 6, 0x40, 11), (0, 0x24, 24, 6, 0x40, 11), (0, 0x27, 25, 6, 0x40, 11), (0, 0x28, 26, 5, 0x40, 11), (24, 0x2D, 13, 5, 0xC0, 12)]
+# the GBA has inside of Cornelia's inn, stand in its yard (two beside the door, two at the wall: nobody is in a way, and never more
+# than three with the party in a line, as the NES shows eight sprites there); the Chancellor is beside the king
+PEOPLE = [(0, 0x21, 10, 19, 0x40, 11), (0, 0x24, 12, 19, 0x40, 11), (0, 0x27, 9, 22, 0x40, 11), (0, 0x28, 13, 22, 0x40, 11), (24, 0x2D, 13, 5, 0xC0, 12)]
 
 
 def more_people(bank):

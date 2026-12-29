@@ -149,7 +149,7 @@ def puzzle(p):
     import t_puzzle_play as Z
     g, S = p.g, p.S
     p.leave() if p.on_map() else None
-    p.ow_go({(x, y) for x in range(256) for y in range(256) if not p.w.owprop[p.w.ow[y][x]][0] & 4 and 90 < x < 130}, any_vehicle=SHIP)
+    p.ow_go({(x, y) for x in range(256) for y in range(256) if p.w.owprop[p.w.ow[y][x]][0] & 7 == 3 and 105 < x < 130}, any_vehicle=SHIP)
     check(p.r("vehicle") == SHIP, "on the ship")
     Z.keys(g)
     check(Z.asked(g), "the puzzle")
@@ -327,7 +327,7 @@ def past(p):
     return "end"
 
 
-PARTS_ = [a1, a2, puzzle, a3, visits(0, 4), a4, visits(1, 2), a5, a6, visits(2, 2), a7, visits(3, 1), past]
+PARTS_ = [a1, a2, puzzle, a3, visits(0, 4), a4, a5, visits(1, 2), a6, visits(2, 2), a7, visits(3, 1), past]
 
 
 def notes_save():
@@ -372,6 +372,7 @@ if __name__ == "__main__":
             p.g.shot("%s/stuck_p%d.png" % (OUTW, n))
             notes_save()
             break
+        check(Fighter.blow[0] <= 9999, "no boss lost more than 9999 HP at once: %d of %d (%s)" % (Fighter.blow[0], Fighter.blow[2], Fighter.blow[1]))
         notes_save()
     check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
     N = Hero.notes

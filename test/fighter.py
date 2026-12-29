@@ -19,10 +19,12 @@ class Lost(Exception):
 
 
 class Fighter:
+    blow = 0, None, 0                                   # the hardest blow against a boss: HP taken, from whom, of how many
+
     def __init__(s, g, log=None):
         s.attach(g)
         s.log = log or (lambda *a: None)
-        s.fought, s.rounds, s.low, s.used, s.worst = 0, 0, 1.0, {}, None      # battles, rounds, the lowest HP, spells and items used
+        s.fought, s.rounds, s.low, s.used = 0, 0, 1.0, {}       # battles, rounds, the lowest HP, spells and items used
 
     def attach(s, g):
         s.g, s.S = g, g.sym
@@ -178,9 +180,14 @@ class Fighter:
         """from the first frame of a battle until it is over and the messages are read.  Returns who was fought"""
         g, S = s.g, s.S
         s.boss, s.done, ids, last, r0, quiet = False, [], [], None, s.rounds, 0
-        begun = False
+        begun, result, had = False, 0, 0
         for i in range(limit):
             g.step()
+            if s.boss and s.on() and not result:        # (the first enemy's HP: what one blow took)
+                now = g.r16(0x6BD5)
+                if now < had and had - now > s.blow[0]:
+                    Fighter.blow = had - now, ids[0], had
+                had = now
             h = [x for x in g.hits() if x[0] == s.menu]
             if h and s.on():
                 begun, quiet = True, 0
@@ -197,7 +204,8 @@ class Fighter:
                 continue
             if s.on():
                 quiet = 0
-            if begun and g.r(S["btl_result"]) == 1:
+            result = result or begun and g.r(S["btl_result"])       # (its first value: later it counts frames down)
+            if result == 1:
                 raise Lost("the party lost against %s after %d rounds" % (ids, s.rounds - r0))
             if not s.on():                              # the map comes back (or it was no battle at all: this bank has other things too)
                 quiet += 1

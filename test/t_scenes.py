@@ -1,5 +1,5 @@
 """What the normal game of Dawn of Souls has besides: the four teachers and the Chancellor, the men who build the bridge, the music of the
-lute and the crystals.   python3 test/t_scenes.py [-v] [teachers|bridge|songs|barrel|trials|sage]"""
+lute and the crystals.   python3 test/t_scenes.py [-v] [ways|teachers|bridge|songs|barrel|trials|sage]"""
 import sys
 from common import *
 from soul import *
@@ -60,6 +60,35 @@ def go_out(g):
     doors = {(x, y) for y, r in enumerate(T) for x, t in enumerate(r) if g.r(prop + 2 * t) & 0xC0 in (0x40, 0xC0)}
     walk(g, lambda x, y: (x, y) in doors)
     g.wait(150)
+
+
+def ways():
+    """whoever was put on a map of the NES stands in nobody's way: each square that could be reached still can, and so can everybody there"""
+    import story
+    g = Game(level=50)
+    w, F = story.World(g), g.sym["game_flags"]
+    old = {(m, P[0x3400 + 48 * m + 3 * k]) for m in range(61) for k in range(15)}
+    for m in range(61):
+        new = [q for q in w.objs[m] if (m, q[0]) not in old]
+        if not new:
+            continue
+        free = lambda q: not w.p(m, *q)[0] & 1 or w.p(m, *q)[0] & 0x1E in (2, 4)
+        def reach(stand, start):
+            seen, todo = {start}, [start]
+            while todo:
+                x, y = todo.pop()
+                for q in ((x + 1 & 63, y), (x - 1 & 63, y), (x, y + 1 & 63), (x, y - 1 & 63)):
+                    if q not in seen and free(q) and q not in stand:
+                        seen.add(q), todo.append(q)
+            return seen
+        at = {(x, y) for _, x, y, _ in new}
+        start = {0: (16, 23), 24: (12, 17)}.get(m)
+        check(start and free(start), "map %d has a start" % m)
+        a, b = reach(set(), start), reach(at, start)
+        check(len(a) > 40 and a - b <= at, "map %d: %d squares can be reached, with the %d new people %d; lost: %s" % (m, len(a), len(new), len(b), sorted(a - b - at)[:6]))
+        for o, x, y, _ in w.objs[m]:
+            beside = {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}
+            check(beside & b or not beside & a, "map %d: %02X at %s can be spoken to" % (m, o, (x, y)))
 
 
 def teachers():
@@ -280,6 +309,6 @@ def n_of(g):
     return floor(g)["n"] if floor(g) else 0
 
 
-for p in [q for q in PARTS if q != "short"] or ("teachers", "bridge", "songs", "barrel", "trials", "sage"):
+for p in [q for q in PARTS if q != "short"] or ("ways", "teachers", "bridge", "songs", "barrel", "trials", "sage"):
     globals()[p]()
 done()

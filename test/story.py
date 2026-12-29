@@ -567,8 +567,10 @@ class Player:
         """sleep at the inn of this town; the battery as it is then"""
         s.shop_door(range(51, 61))
         s.raw_step("up", 220)
-        s.keys("a", 500)
+        old, gil = battery(s.g), s.g.r24(0x601C)
+        s.keys("a", 120, "a", 500)                      # (rest and save?  50 gil, OK?)
         sav = battery(s.g)
+        check(sav != old and s.g.r24(0x601C) < gil, "the inn is paid and saves")
         s.keys("a", 150, "b", 150)
         s.settle()
         return sav
