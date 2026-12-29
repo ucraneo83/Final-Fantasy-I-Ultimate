@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 29 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `@@CRC@@`
+Build 29 (2026-12-28), `Final Fantasy - Ultimate.nes` CRC32 `B7D6C669`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`) are enough.
 
@@ -43,6 +43,7 @@ screenshot and the save file (`.sav`) are enough.
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 24 parties: no crash, no lost gear |
 | The whole game, played by a script: New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | 10,750 steps, 239 battles, 60 checks |
+| **Everything in one game, played by a script** (build 29): the story, every map, every chest, everybody and every shop of the world, the 15 Puzzle, the four extra dungeons with every boss and riddle, Chaos, THE END; every battle through the menus, healing only with spells, items and beds | 141 maps, 435 chests, 331 people, 51 shops, 171 kinds of monsters; nothing missed |
 | Sleep and paralysis at the end of a round, against the real GBA routine on the same dice | 500 rounds of 13 fighters, 0 different |
 | The same in battles: a real Sleep spell, who acts in the next rounds, the chances, a character asleep | 13 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
