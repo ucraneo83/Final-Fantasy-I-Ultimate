@@ -60,11 +60,14 @@ in_gba = {m for n in range(0x180) for m in who(n)}
 for m in range(128, 195):
     check(m in seen or m not in in_gba, "%s can be met" % NAME["M%02X" % m])
 ai = RD("soc_ai.bin")
+# the GBA's number of a spell of ours: 1-32 white, 33-64 black, four of each on a level (gba_compare.py: the same accuracy, power and effect)
+gba_number = lambda n: 255 if n == 255 else 1 + n // 8 * 4 + n % 8 if n % 8 < 4 else 33 + n // 8 * 4 + n % 8 - 4
 for m in range(128, 195):
     i = G[soc_monsters.G_AIOF + m]
     if i >= 44:
         a, b = G[soc_monsters.G_AI + 16 * i:][:16], ai[16 * (i - 44):][:16]
-        check([x == 0xFF for x in a[2:10]] == [x == 0xFF for x in b[2:10]] and a[11:15] == b[11:15], "%s: all spells and attacks" % NAME["M%02X" % m])
+        check(a[0] == b[0] and (a[1] == b[1] or set(a[11:15]) == {255}) and list(a[2:10]) == [gba_number(x) for x in b[2:10]] and a[11:15] == b[11:15],
+              "%s: the same spells and attacks, as often" % NAME["M%02X" % m])
 beast = RD("soc_beast.bin")
 for k in range(67):
     check(beast[4 * k] != 0xFF, "%s has a picture in the bestiary" % NAME["M%02X" % (128 + k)])
