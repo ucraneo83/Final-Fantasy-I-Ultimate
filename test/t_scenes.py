@@ -104,8 +104,11 @@ def teachers():
             check(said == (pages("ASK_" + n, n) if key == "a" else pages("ASK_" + n)), "%s after %s: %d pages" % (n, "yes" if key == "a" else "no", len(said)))
             check(h.badvram[0] == 0, "no writes to the screen at a wrong time")
             if key == "b":                              # nothing of it is left: the next talk is no question
-                old = person_(h, 0x39)
-                if old and walk(h, old, beside=True):
+                for _ in range(20):                     # (who walks about there)
+                    old = person_(h, 0x36)
+                    if old and walk(h, old, beside=True) and person_(h, 0x36) == old:
+                        break
+                if old:
                     h.press("a"), h.wait(110)
                     check(h.r(h.sym["soc_ask"]) == 0 and shown(h), "the next one only talks")
     # the Chancellor

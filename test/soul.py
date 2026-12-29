@@ -38,13 +38,15 @@ def tap(g, *keys):
 
 
 def visit(d, orb=1, seed=None, **k):
-    """on foot into the cave of dungeon d"""
+    """into the cave of dungeon d, by what brings one there"""
     g = Game(**dict(dict(classes="0,0,3,4", level=99, gold=5000, items="heal:5", weapons="0:39*,1:39*,2:39*,3:39*", spells="all"), **k))
     S = g.sym
     for i, o in enumerate(ORBS):
         g.w(S[o], orb if i == d else 1)
     g.w(S["item_canoe"], 1), g.w(S["item_floater"], 1)
     g.w(S["ow_scroll_x"], CAVE[d][0] - 7), g.w(S["ow_scroll_y"], CAVE[d][1] + 1 - 7)
+    if d == 3:                          # (up the river, by canoe: there is no other way)
+        g.w(S["has_canoe"], 1), g.w(S["vehicle"], 2), g.w(S["vehicle_next"], 2)
     if d == 2:                          # (by ship)
         g.w(S["vehicle"], 4), g.w(S["vehicle_next"], 4), g.w(S["ship_vis"], 1), g.w(S["ship_x"], CAVE[d][0]), g.w(S["ship_y"], CAVE[d][1] + 1)
     tap(g, "start", 80, "b", 120)

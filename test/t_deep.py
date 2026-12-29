@@ -252,7 +252,7 @@ def fairies(g):
     for i in range(1, len(F["people"])):
         a = [(g.r16(S["ch_curhp"] + 64 * c), g.r16(S["ch_curmp16"] + 64 * c)) for c in range(4)], marks(g)
         r = meet(g, i)
-        check(r == [], "fairy %d" % i)
+        check(r == [] or FIGHT[0] and r, "fairy %d" % i)     # (t_whole.py: a battle on the way there)
         if 0 in marks(g):
             break
     if 0 not in marks(g):

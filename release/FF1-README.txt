@@ -29,6 +29,8 @@ NEW IN BUILD 29 (WHAT WAS STILL MISSING FROM DAWN OF SOULS)
   Correction   weapons and armor used as items in battle cast the right spells: Mage's Staff
                Fira, Light Axe Diara, Healing Staff Heal... (before: Stona, Silence, Invis).
                White Fang casts Blizzara and Red Fang Fira, as they say
+  Correction   Whisperwind Cove, the fourth extra dungeon, can be entered: from the canoe the
+               party stepped onto the cave and nothing happened (builds 21 to 28)
   Correction   Omega and Shinryu have their 35,000 HP: up to build 28 the first hit, or any
                spell, felled them. They are now the hardest battles of the game
   Cornelia     the four teachers stand in the yard of the inn. They stood in the gate of the

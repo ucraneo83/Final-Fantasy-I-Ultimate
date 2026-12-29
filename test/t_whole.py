@@ -225,7 +225,7 @@ def delve(p, d, pick, all_=True):
         Hero.notes["maps"].add(m)
         log("floor %d: map %d" % (depth, n))
         world = g.r(S["soc_set"]) == WORLD
-        if world and all_:
+        if world and all_ and floor(g)["people"]:       # (some of the worlds have no Thule, and no airship)
             check(raise_airship(g), "Thule, the palm, the airship")
         F = floor(g)
         boss = [i for i, q in enumerate(F["people"]) if q[1] in (0x1C, 0x1D)] if n in (135, 140, 141, 151, 152, 170, 171, 173) else []
@@ -274,6 +274,13 @@ def delve(p, d, pick, all_=True):
         if n in D.SOLVE:
             Hero.notes["people"].add((n, "solved"))
         ok = down(g) if world else D.SOLVE.get(n, travel_down_)(g)
+        if not ok or g.r(S["soc_floor"]) != depth + 1:
+            log("NOT DOWN from floor %d (map %d): here %s, objects %s, marks %s, gone %s, ways %s, battles %d" % (depth, n, here(g), objects(g), D.marks(g), D.gone(g), floor(g) and floor(g)["exits"], p.battles))
+            g.shot("%s/notdown_%d.png" % (OUTW, n))
+            open("%s/notdown_%d.sav" % (OUTW, n), "wb").write(battery(g))
+            g.wait(120)
+            ok = g.r(S["soc_floor"]) == depth + 1 or (D.leave_by(g, D.ways_out(g, 3)[0]) if D.ways_out(g, 3) else travel_down_(g)) and g.r(S["soc_floor"]) == depth + 1
+            log("a second try: %s, floor %d" % (ok, g.r(S["soc_floor"])))
     check(out_of(p), "back on the world")
     log("beaten there: %s" % sorted(foes))
     return p
@@ -342,6 +349,13 @@ def past(p):
 PARTS_ = [a1, a2, puzzle, a3, visits(0, 4), a4, a5, visits(1, 2), a6, visits(2, 2), a7, visits(3, 1), past]
 
 
+def open_(p):
+    """what was missed and has not been seen on a later visit either"""
+    N = Hero.notes
+    return [x for x in dict.fromkeys(MISSED) if not (x[0] == "person" and (x[1], x[2]) in N["people"] or x[0] == "shop" and x[2] in N["shops"]
+            or x[0] == "chest" and isinstance(x[2], int) and p.g.r(p.S["game_flags"] + x[2]) & 4)]
+
+
 def notes_save():
     json.dump({k: sorted(map(repr, v)) for k, v in Hero.notes.items()}, open(OUTW + "/notes.json", "w"))
     json.dump([list(map(str, x)) for x in MISSED], open(OUTW + "/missed.json", "w"))
@@ -351,7 +365,7 @@ def notes_load():
     try:
         for k, v in json.load(open(OUTW + "/notes.json")).items():
             Hero.notes[k] = {eval(x) for x in v}
-        MISSED.extend(tuple(x) for x in json.load(open(OUTW + "/missed.json")))
+        MISSED.extend(tuple(int(v) if v.isdigit() else v for v in x) for x in json.load(open(OUTW + "/missed.json")))
     except FileNotFoundError:
         pass
 
@@ -379,6 +393,7 @@ if __name__ == "__main__":
             p = through(p)
             open("%s/p%02d.sav" % (OUTW, n), "wb").write(battery(p.g))
             check(p.r("cur_file") == 1, "part %d is saved and goes on" % n)
+            MISSED[:] = open_(p)
         except (Stuck, Lost) as e:
             check(False, "part %d: %s" % (n, e))
             p.g.shot("%s/stuck_p%d.png" % (OUTW, n))

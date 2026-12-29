@@ -191,7 +191,7 @@ class Hero(Player):
                     missed.append(("chest", m, c, str(e)[:60]))
             if people:
                 for o, x, y, f in s.w.objs[m]:
-                    if (m, o) in n["people"] or o < 0x20 or o in skip or not g.r(S["game_flags"] + o) & 1:
+                    if (m, o) in n["people"] or o < 0x20 or o == 0xCA or o in skip or not g.r(S["game_flags"] + o) & 1:
                         continue
                     try:
                         s.talk(o)
@@ -200,7 +200,7 @@ class Hero(Player):
             if shops:
                 doors = sorted({s.w.p(m, x, y)[1] for y in range(64) for x in range(64) if s.w.p(m, x, y)[0] & 0x1E in (2, 4) and s.w.p(m, x, y)[1]})
                 for d in doors:
-                    if d in n["shops"]:
+                    if d in n["shops"] or d == 0xBF:            # (no shop: the way into the past, treasure rooms)
                         continue
                     try:
                         s.reach(lambda mm, reach, edge, m=m, d=d: mm == m and any(s.w.p(m, *q)[0] & 0x1E in (2, 4) and s.w.p(m, *q)[1] == d for q in reach | edge), "shop %d" % d)

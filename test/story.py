@@ -346,6 +346,26 @@ class Player:
                 todo.append(n)
         return None, None
 
+    def aside(s, n):
+        """up to n steps away from here, and a few seconds there (not onto a stair or a door)"""
+        g = s.g
+        ob = {q for q, i in objects(g).items() if g.r(s.S["game_flags"] + i) & 1}
+        M, P = bytes(g.wram[0x1000:0x2000]), s.S["tileset_prop"]
+        free = [a & 0xDF in (0, 0x0A) for a in (g.r(P + 2 * k) for k in range(128))]        # ($0A: ground with battles)
+        seen, todo, far = {s.pos(): []}, deque([s.pos()]), []
+        while todo:
+            q = todo.popleft()
+            far = seen[q]
+            for d, (dx, dy) in DIRS.items():
+                k = (q[0] + dx) & 63, (q[1] + dy) & 63
+                if k not in seen and k not in ob and free[M[64 * k[1] + k[0]] & 0x7F] and len(seen[q]) < n:
+                    seen[k] = seen[q] + [d]
+                    todo.append(k)
+        for d in far:
+            if not s.step(d):
+                break
+        g.step(240), g.hits()
+
     def walk_to(s, goal, beside=False):
         """to a place of this map (or beside it, facing it)"""
         g, m, goal = s.g, s.r("cur_map"), tuple(goal)
@@ -367,11 +387,8 @@ class Player:
                     raise Stuck("map %d: somebody stands in the way from %s to %s for good" % (m, s.pos(), goal))
                 if not path or not s.step(path[0]):
                     g.step(16), g.hits()
-                    if waited % 20 == 19:               # (and step back a little, to let them out)
-                        back = dict(up="down", down="up", left="right", right="left")
-                        for d in (back[path[0]],) * 3 + (("left", "up", "right", "down")[waited // 20 % 4],) if path else ():
-                            s.step(d)
-                        g.step(90), g.hits()
+                    if waited % 25 == 24:               # (and go away for a moment, to let them out)
+                        s.aside(4 + waited // 25 * 2)
                 continue
             if not path:
                 if beside:
@@ -430,10 +447,9 @@ class Player:
         s.go(lambda m, reach, edge: m == "ow", "the world map")
 
     def find(s, obj):
-        for (x, y), i in objects(s.g).items():
-            if i == obj:
-                return x, y
-        return None
+        """where that person is (of several with the same number: one to whom there is a way)"""
+        all_ = [q for q, i in objects(s.g).items() if i == obj]
+        return next((q for q in all_ if len(all_) > 1 and s.way(q, beside=True)[0] is not None), all_[0] if all_ else None)
 
     def talk(s, obj, what="", settle=True):
         """to the person with this number, wherever on this floor or behind stairs"""

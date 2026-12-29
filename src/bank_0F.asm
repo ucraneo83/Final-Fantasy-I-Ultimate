@@ -1320,6 +1320,13 @@ MapPalettes:                    ; the colours of a map, and its windows
     STA inroom_pal+$E
     RTS
 
+NoBattle:                       ; out of the canoe or the ship: no battle, but a teleport stays
+    BIT tileprop+1
+    BMI :+
+      LDX #0
+      STX tileprop+1
+  : RTS
+
     .RES 207 - (* - StepCode), $FF       ; (the code behind stays where it is)
 
 
@@ -1366,8 +1373,8 @@ UnboardBoat_Abs:
     STX vehicle_next     ; set next vehicle to foot
     STX vehicle          ; and current vehicle (so we don't sail onto the land before going on foot)
 
-    LDX #0
-    STX tileprop+1       ; kill tileprop+1 to prevent a battle from occuring
+    JSR NoBattle         ; kill tileprop+1 to prevent a battle from occuring (Ultimate: but a cave is entered: the
+    NOP                  ;  original has none that one steps into out of the canoe, and Whisperwind Cove is one)
 
     CMP #$04             ; check old vehicle (previously put in A)
     BEQ DockShip         ; if we were previously in the ship... dock the ship here

@@ -175,7 +175,7 @@ def way(g, goal, beside=False, alone=False):
             q = (p[0] + dx) % W, (p[1] + dy) % H
             if q in seen:
                 continue
-            if ok(*q):
+            if ok(*q) and (beside or q not in ob):      # (somebody right on the goal is in the way as well)
                 path = [] if beside else [d]
                 last = d
                 while seen[p]:
@@ -233,7 +233,7 @@ def finish(g, yes=True):
             g.wait(1)
             after, inside = after - 1, 0
         else:
-            g.press("a" if yes or not g.r(S["soc_ask"]) else "b", hold=2, after=1)
+            g.press("b" if FIGHT[0] and g.bank == 0x0E else "a" if yes or not g.r(S["soc_ask"]) else "b", hold=2, after=1)     # (B: out of a shop)
             for _ in range(10):                     # (not once more when it is over: that would be the next talk)
                 g.wait(1)
                 if over():
@@ -275,6 +275,29 @@ def up_to(g, goal, beside):
     return here(g) != first
 
 
+def aside(g, n):
+    """goes up to n steps away, not onto a stair or a door, and stays there for a few seconds: whoever stood in a dead end can leave"""
+    ob, (W, H), M, P = objects(g), size(g), squares(g), g.sym["tileset_prop"]
+    free = [g.r(P + 2 * k) & 0xDF in (0, 0x0A) for k in range(128)]             # ($0A: ground with battles)
+    ways = {tuple(e[:2]) for e in floor(g)["exits"]} if floor(g) else set()
+    seen, todo, far = {here(g): []}, deque([here(g)]), []
+    while todo:
+        q = todo.popleft()
+        far = seen[q]
+        for d, (dx, dy) in DIRS.items():
+            k = (q[0] + dx) % W, (q[1] + dy) % H
+            if k not in seen and k not in ob and k not in ways and free[M[k[1]][k[0]]] and len(seen[q]) < n:
+                seen[k] = seen[q] + [d]
+                todo.append(k)
+    for d in far:
+        a = here(g)
+        g.press(d, hold=4), g.wait(24)
+        window(g)
+        if g.bank in (0x0B, 0x0C) or here(g) == a:
+            return
+    g.wait(360)
+
+
 def walk(g, goal, beside=False, quiet=True):
     """goes there. False = no way.  quiet = no battles on the way"""
     m, (W, H) = g.r(g.sym["cur_map"]), size(g)
@@ -291,17 +314,22 @@ def walk(g, goal, beside=False, quiet=True):
         if path is None and floor(g) and floor(g)["n"] in (138, 174) and fight_through(g, goal, beside):
             continue
         waited = 0                          # (somebody may stand in the way, and walks on)
-        while path is None and objects(g) and waited < 90:
+        while path is None and objects(g) and waited < (12 if ups < 4 else 90):      # (first closer, then with patience)
             g.wait(30)
             waited += 1
             if waited % 6 == 0:             # (in a dead end he cannot leave while one stands there)
                 for d in ("left", "up", "right", "down")[waited // 6 % 4:][:1] * 3:
                     g.press(d, hold=4), g.wait(20)
+            if ups >= 4 and waited % 9 == 0:        # (nor in a long one: right away from there, and some patience)
+                aside(g, 6 + waited // 6)
             path, last = way(g, goal, beside)
         longest[0] = max(longest[0], waited / 2)
         if path is None:                    # (a crowd: the whole way is never free at once.  Up to the next one, and past them)
             if ups < 40 and up_to(g, goal, beside):
                 ups += 1
+                continue
+            if ups < 4:
+                ups = 4
                 continue
             return False
         for i, d in enumerate(path):

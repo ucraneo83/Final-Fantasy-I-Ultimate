@@ -245,7 +245,7 @@ def walk_(d, part):
         for w in (False, True) if g.r(S["soc_set"]) == WORLD else (False,):
             row = ROWOF[m & 0x7F] + (w if g.r(S["soc_set"]) == WORLD else depth - 1)
             can = ENC[8 * row:8 * row + 8]
-            for _ in range(3):
+            for _ in range(3 if d else 8):          # (few floors of the first dungeon have battles: three times the same is chance)
                 h = g.clone()
                 if w:
                     rate = h.r(S["battlerate"])         # (sail() switches the battles off)

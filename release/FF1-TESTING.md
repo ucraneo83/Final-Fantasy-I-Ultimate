@@ -79,6 +79,7 @@ screenshot and the save file (`.sav`) are enough.
   the bestiary of the old game.
 - **World map** (B and SELECT): left and right. Is the name easy to read, and the red mark easy to see?
 - **Config**: the colors of the windows (which do you like?), and "Cursor: Memory" in the menus.
+- **Whisperwind Cove**: up the river by canoe and into the cave. Up to build 28 nobody could get in: everything in it is new for you.
 - **Omega and Shinryu** (Lifespring Grotto, floor 20): they have their 35,000 HP at last (up to build 28 the first hit felled them). Hard,
   but fair with good armor, Haste, Temper and Invisira?
 - **Citadel of Trials**: the throne before and after speaking to the old man.
