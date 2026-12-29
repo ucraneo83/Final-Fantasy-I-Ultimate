@@ -389,6 +389,8 @@ if __name__ == "__main__":
             bad = p.g.badvram[0]
             check(bad == 0, "part %d (%s): no writes to the screen at a wrong time (%d)" % (n, f.__doc__, bad))
             if r == "end":
+                MISSED[:] = open_(p)
+                notes_save()
                 break
             p = through(p)
             open("%s/p%02d.sav" % (OUTW, n), "wb").write(battery(p.g))
@@ -404,5 +406,6 @@ if __name__ == "__main__":
         notes_save()
     check(not wrong, "the memory of the map is the floor, everywhere (%d times); wrong: %s" % (looked[0], wrong[:4]))
     N = Hero.notes
+    check(not MISSED, "nothing was missed: %s" % MISSED[:9])
     print("maps %d, chests %d, people %d, shops %d, monsters %d, missed %d" % (len(N["maps"]), len(N["chests"]), len(N["people"]), len(N["shops"]), len(N["foes"]), len(MISSED)))
     done()

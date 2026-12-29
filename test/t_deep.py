@@ -94,11 +94,19 @@ def meet(g, i, yes=True, stop=False):
     for _ in range(60):
         who = [g.r(S["soc_home"] + k) for k in range(15)]
         if i in who:
-            p = person(g, who.index(i))
+            p, a = person(g, who.index(i)), here(g)
             d = travel(g, p, beside=True)
             if not d:                               # (they walk about: again a little later)
                 g.wait(60)
                 continue
+            if FIGHT[0] and here(g) != a:           # (t_whole.py: the last step may have begun a battle: first that, then again to them)
+                for _ in range(24):
+                    g.wait(5)
+                    if g.bank in (0x0B, 0x0C):
+                        finish(g)
+                        break
+                if _ < 23:
+                    continue
             if person(g, who.index(i)) == ((here(g)[0] + DIRS[d][0]) % size(g)[0], (here(g)[1] + DIRS[d][1]) % size(g)[1]) and g.r(S["soc_home"] + who.index(i)) == i:
                 g.press("a"), g.wait(8)
                 if busy(g) or g.r(S["dlg_state"]):
@@ -110,6 +118,11 @@ def meet(g, i, yes=True, stop=False):
             g.wait(20)
     print("no way to person %d: here %s, there %s, gone %s" % (i, here(g), {g.r(S["soc_home"] + k): person(g, k) for k in range(15)}, sorted(gone(g))))
     return False
+
+
+def fought(f, who):
+    """is it these who were fought?  (t_whole.py: and perhaps others, who came by themselves on the way)"""
+    return f == who or bool(FIGHT[0]) and f is not False and set(who) <= set(f)
 
 
 def leave_by(g, p):
@@ -139,12 +152,12 @@ def gilgamesh(g):
     elif k == 1:
         check(marks(g) == {4, 5, 6}, "he is locked in")
         helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x0C + 2, 0x1A + 2))
-        check(meet(g, helper, yes=False) == [] and 1 not in marks(g), "no: the mermaid does not open")
-        check(meet(g, helper) == [] and marks(g) == {1, 5, 6}, "yes: she opens the door")
+        check(fought(meet(g, helper, yes=False), []) and 1 not in marks(g), "no: the mermaid does not open")
+        check(fought(meet(g, helper), []) and marks(g) == {1, 5, 6}, "yes: she opens the door")
         i = next(i for i, p in enumerate(F["people"]) if p[5] == 0x51)
     else:
         helper = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x30 + 2, 0x19 + 2))
-        check(meet(g, helper) == [] and marks(g) == {1, 6}, "the mermaid opens the door")
+        check(fought(meet(g, helper), []) and marks(g) == {1, 6}, "the mermaid opens the door")
         i = None
     if i is None:
         check(walk(g, (0x3D + 2, 0x16 + 2)), "a way to where he wants to leave")
@@ -152,7 +165,7 @@ def gilgamesh(g):
         f = finish(g)
     else:
         f = meet(g, i)
-    check(f == [9] and 0 in marks(g) and not {4, 5, 6} & marks(g), "Gilgamesh is beaten, the doors are open: %s %s" % (f, marks(g)))
+    check(fought(f, [9]) and 0 in marks(g) and not {4, 5, 6} & marks(g), "Gilgamesh is beaten, the doors are open: %s %s" % (f, marks(g)))
     return down(g)
 
 
@@ -186,8 +199,8 @@ def bahamut(g):
     row = lambda name, n: list(RD(name)[3 * n:3 * n + 3])
     kinds, counts = row("soc_kindrows.bin", die(g, 10)), row("soc_countrows.bin", die(g, 11) % 10 if die(g, 11) != 10 else 0)
     check(way(g, stairs(g)[0])[0] is None, "the door is shut")
-    check(meet(g, 0) == [] and not gone(g), "before that a dragon only talks")
-    check(meet(g, boss) == [] and marks(g) == {14}, "Bahamut names the task: %s x %s" % (kinds, counts))
+    check(fought(meet(g, 0), []) and not gone(g), "before that a dragon only talks")
+    check(fought(meet(g, boss), []) and marks(g) == {14}, "Bahamut names the task: %s x %s" % (kinds, counts))
     names = [g.r(S["dlg_item"] + k) for k in range(3)]
     left = {}
     for k, n in zip(kinds, counts):
@@ -200,8 +213,8 @@ def bahamut(g):
             check(f and f[0] == foes[k] and 3 * k + j in gone(g), "dragon %d is beaten: %s" % (3 * k + j, f))
             if not half and sum(left.values()) > 1:
                 half = True
-                check(meet(g, boss) == [] and 15 not in marks(g), "there are others left")
-    check(meet(g, boss) == [] and 15 in marks(g), "Bahamut opens the door")
+                check(fought(meet(g, boss), []) and 15 not in marks(g), "there are others left")
+    check(fought(meet(g, boss), []) and 15 in marks(g), "Bahamut opens the door")
     return down(g)
 
 
@@ -210,7 +223,7 @@ def at_rest(g):
     d = g.r(g.sym["soc_floor"])
     for i in range(20):
         f = meet(g, i)
-        check(f == {18: [60], 19: [113]}.get(i, []) and i in gone(g), "ghost %d has found its rest %s" % (i, f))
+        check(fought(f, {18: [60], 19: [113]}.get(i, [])) and i in gone(g), "ghost %d has found its rest %s" % (i, f))
         if i == 9:
             leave_by(g, ways_out(g, 3)[0])
             check(g.r(g.sym["soc_floor"]) == d, "too early for the stairs")
@@ -220,7 +233,7 @@ def ghosts(g):
     d = g.r(g.sym["soc_floor"])
     if not gone(g):                             # (a whole visit has done it, for the chests)
         at_rest(g)
-    check(meet(g, 20) == [], "the old one thanks")
+    check(fought(meet(g, 20), []), "the old one thanks")
     leave_by(g, ways_out(g, 3)[0])
     return g.r(g.sym["soc_floor"]) == d + 1
 
@@ -232,7 +245,7 @@ def dwarfs(g):
     T = [bytearray(r) for r in squares(g)]
     T[F["people"][giant][3]][F["people"][giant][2]] = next(k for k in range(128) if g.r(g.sym["tileset_prop"] + 2 * k) & 0xDF == 1)     # (a wall)
     check(stairs(g)[0] in flood(g, here(g)) and stairs(g)[0] not in flood(g, here(g), T), "the giant stands in the way")
-    check(meet(g, giant) == [] and giant not in gone(g), "and does not move")
+    check(fought(meet(g, giant), []) and giant not in gone(g), "and does not move")
     folk = [i for i in range(len(F["people"])) if i != giant]
     for _ in range(10):
         a = marks(g)
@@ -241,7 +254,7 @@ def dwarfs(g):
         if marks(g) == a:
             break
     check(marks(g) >= set(range(1, 11)), "ten dwarfs have what they wanted: %s" % marks(g))
-    check(meet(g, giant) == [] and giant in gone(g), "the giant eats the star ruby and goes")
+    check(fought(meet(g, giant), []) and giant in gone(g), "the giant eats the star ruby and goes")
     return down(g)
 
 
@@ -252,7 +265,7 @@ def fairies(g):
     for i in range(1, len(F["people"])):
         a = [(g.r16(S["ch_curhp"] + 64 * c), g.r16(S["ch_curmp16"] + 64 * c)) for c in range(4)], marks(g)
         r = meet(g, i)
-        check(r == [] or FIGHT[0] and r, "fairy %d" % i)     # (t_whole.py: a battle on the way there)
+        check(fought(r, []), "fairy %d" % i)
         if 0 in marks(g):
             break
     if 0 not in marks(g):
@@ -266,16 +279,16 @@ def robots(g):
     F, S = floor(g), g.sym
     d = g.r(S["soc_floor"])
     friend = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x15, 0x12))
-    check(meet(g, friend) == [] and marks(g) == {1}, "the robot lacks two parts")
+    check(fought(meet(g, friend), []) and marks(g) == {1}, "the robot lacks two parts")
     for i in range(len(F["people"])):
         if {4, 5} <= marks(g) | {4 + k - 2 for k in marks(g) if k in (2, 3)}:
             break
         if i not in (friend, friend + 1):
             meet(g, i)
             if len(marks(g) & {4, 5}) == 1 and not marks(g) & {2, 3}:
-                check(meet(g, friend) == [] and marks(g) & {2, 3}, "the first part is given")
+                check(fought(meet(g, friend), []) and marks(g) & {2, 3}, "the first part is given")
     check(marks(g) & {4, 5} != set(), "the other part")
-    check(meet(g, friend) == [] and {0, 2, 3} <= marks(g), "it works again")
+    check(fought(meet(g, friend), []) and {0, 2, 3} <= marks(g), "it works again")
     leave_by(g, ways_out(g, 3)[0])
     return g.r(S["soc_floor"]) == d + 1
 
@@ -285,7 +298,7 @@ def beavers(g):
     d = g.r(S["soc_floor"])
     man = len(F["people"]) - 1
     n = [die(g, 20) % 10 + 1 if die(g, 20) < 20 else 1, die(g, 21) % 10 + 1]
-    check(meet(g, man) == [] and marks(g) == {14}, "the task")
+    check(fought(meet(g, man), []) and marks(g) == {14}, "the task")
     left, right = lines_(g)[1], lines_(g)[0]
     check(1 <= left <= 10 and 1 <= right <= 10, "%d to the right, %d to the left" % (right, left))
     side = {}
@@ -296,9 +309,9 @@ def beavers(g):
             check(meet(g, i, yes=yes) == [] and bit(g, "soc_side", i), "beaver %d goes %s" % (i, "right" if yes else "left"))
             i += 1
             if i == 1 and right + left > 1:
-                check(meet(g, man) == [] and marks(g) == {14} and not bit(g, "soc_side", 0), "too few: all come back")
+                check(fought(meet(g, man), []) and marks(g) == {14} and not bit(g, "soc_side", 0), "too few: all come back")
                 check(meet(g, 0, yes=yes) == [], "once more")
-    check(meet(g, man) == [] and 15 in marks(g), "well done")
+    check(fought(meet(g, man), []) and 15 in marks(g), "well done")
     leave_by(g, ways_out(g, 3)[0])
     return g.r(S["soc_floor"]) == d + 1
 
@@ -322,7 +335,7 @@ F_ = floor
 def children(g):
     S = g.sym
     d = g.r(S["soc_floor"])
-    check(meet(g, 0) == [] and marks(g) == {1}, "a boy looks for his friend")
+    check(fought(meet(g, 0), []) and marks(g) == {1}, "a boy looks for his friend")
     out = ways_out(g, 4)[0]
     walk(g, out[:2]), g.wait(200)
     check(n_of(g) == 131, "in the town")
@@ -338,12 +351,12 @@ def children(g):
     check([hair[i] for i in (13, 19, 17)] == ["black", "blue", "red"] and hair.count("fair") == len(hair) - 3, "one with black hair, one with blue, one with red: %s" % hair)
     k = (13, 19, 17)[die(g, 3)]
     other_ = (13, 19, 17)[(die(g, 3) + 1) % 3]
-    check(meet(g, other_) == [] and marks(g) == {1}, "not that one")
-    check(meet(g, k) == [] and marks(g) == {1, 2}, "there he is")
+    check(fought(meet(g, other_), []) and marks(g) == {1}, "not that one")
+    check(fought(meet(g, k), []) and marks(g) == {1, 2}, "there he is")
     back = [e for e in ways_out(g, 4) if maps_(e[3]) == 209]
     check(back and travel(g, back[0][:2]), "back to the house")
     g.wait(200)
-    check(n_of(g) == 209 and meet(g, 0) == [] and 3 in marks(g), "the boy knows of a stair")
+    check(n_of(g) == 209 and fought(meet(g, 0), []) and 3 in marks(g), "the boy knows of a stair")
     leave_by(g, ways_out(g, 3)[0])
     return g.r(S["soc_floor"]) == d + 1
 
@@ -358,16 +371,16 @@ def train(g):
     elder = next(i for i, p in enumerate(F["people"]) if p[2:4] == (0x1B, 0x28))
     bridge = next(e for e in ways_out(g, 4) if maps_(e[3]) == 127)
     check(bridge[:2] not in flood(g, here(g)), "no way over the bridge yet")
-    check(meet(g, elder) == [] and marks(g) == {0}, "the undead ask for help")
+    check(fought(meet(g, elder), []) and marks(g) == {0}, "the undead ask for help")
     check(walk(g, bridge[:2]), "over the bridge"), g.wait(200)
     check(n_of(g) == 127, "where the train is")
     f = meet(g, 0)
-    check(f == [15] and 1 in marks(g), "the Phantom Train is beaten: %s" % f)
+    check(fought(f, [15]) and 1 in marks(g), "the Phantom Train is beaten: %s" % f)
     check(way(g, stairs(g)[0], alone=True)[0] is None, "from here there is no way on")
     x, y = floor(g)["starts"][0]                            # (another door there asks whether one wants to leave the dungeon)
     leave_by(g, next(e for e in floor(g)["exits"] if e[2] == 3 and abs(e[0] - x) + abs(e[1] - y) < 2))
     check(n_of(g) == 128, "back in the village, it is alive: %d" % n_of(g))
-    check(meet(g, 0) == [], "they thank")
+    check(fought(meet(g, 0), []), "they thank")
     gate = max((e for e in ways_out(g, 4) if maps_(e[3]) == 127), key=lambda e: abs(e[1] - here(g)[1]))
     check(walk(g, gate[:2]), "out by the north gate"), g.wait(200)
     check(n_of(g) == 127, "where the way on is: %d" % n_of(g))
@@ -387,7 +400,7 @@ def giant_boss(k, foe):
     def f(g):
         i = 0
         if way(g, stairs(g)[0])[0] is None if stairs(g) else False:
-            check(meet(g, i) == [foe], "beaten")
+            check(fought(meet(g, i), [foe]), "beaten")
         return down(g) if stairs(g) else True
     return f
 
