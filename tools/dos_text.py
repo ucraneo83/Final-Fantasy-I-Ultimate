@@ -407,9 +407,9 @@ MENU = {
     0x1D: "[D26]", 0x1E: "HP and MP restored.\nSave the game?\nA: Yes   B: No", 0x1F: "[D27]",
     0x20: "Use it on whom?", 0x21: "Use it on whom?", 0x22: "Use it on whom?",
     0x23: "<10><00>", 0x24: "   <10><01>", 0x25: "Lv <10><03>",
-    0x26: " HP       <10><05>/<10><06>\r MP       <10><2C>/<10><2D>\r EXP          <10><04>\r Next         <10><42>",
-    0x27: " STR   <10><07>\r AGL   <10><08>\r INT   <10><09>\r STA   <10><0A>\r LCK   <10><0B>",
-    0x28: " Attack    <10><3C>\r Accuracy  <10><3D>\r Defense   <10><3E>\r Evasion   <10><3F>",
+    0x26: " HP          <10><05>/<10><06>\r MP          <10><2C>/<10><2D>\r EXP          <10><04>\r Next          <10><42>",
+    0x27: " STR  <10><07>\r AGL  <10><08>\r INT  <10><09>\r STA  <10><0A>\r LCK  <10><0B>",
+    0x28: " Attack      <10><3C>\r Accuracy    <10><3D>\r Defense     <10><3E>\r Evasion     <10><3F>",
     0x29: "<10><00>",
     0x2B: "Cast it on whom?", 0x2C: "Cast it on the whole party?\nA: Yes   B: No", 0x2D: "Cast it on whom?", 0x2E: "Cast it on whom?",
     0x2F: "[S26]", 0x30: "Cast it on whom?", 0x31: "[S29]", 0x32: "Not enough MP.", 0x33: "It has no effect here.",
@@ -636,7 +636,7 @@ PLACES = [58, 98, 7, 106, 47, 71, 17, 112, 56, 6, 88, 77, 31, 1, 41, 66, 85, 85,
 def menus(rom, put):
     st = Strings(rom)
     st.add("places", [rom.z(rom.ptr(G_PLACE + 32 * n - (4 if n == 0 else 0))).replace("\n", " ") for n in PLACES] + [d["name"] for d in soc.DUNGEONS], 21, 1)
-    st.add("shoptext", SHOP, 7, 10)
+    st.add("shoptext", SHOP, 8, 10)
     st.add("menutext", [MENU.get(i, "") for i in range(0x40)], 28)
     d = lambda o: rom.z(rom.ptr(o + 8))         # the descriptions, for the menu and the shops
     # (always 4 lines of 20 letters: the next one covers it)

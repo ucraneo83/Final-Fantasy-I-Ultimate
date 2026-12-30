@@ -6,7 +6,7 @@
 .include "Constants.inc"
 .include "text.inc"
 
-.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc, U_ClassText
+.export U_EquipMenu, U_DrawMagicMenu, CanEquip, U_ItemList, U_DrawItemPage, U_ShopAmount, U_ShopLook, U_ShopTiles, U_ItemDesc, U_ClassText, U_PartyLook
 
 .import FarJsr, ItemName, SpellName
 .import DrawComplexString, DrawBox, DrawCursor, DrawOBSprite, ClearOAM, PlaySFX_Error
@@ -975,6 +975,32 @@ U_DrawItemPage:
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;  U_PartyLook: the party of a new game: the lines that are in no box (1, 14, 15 and 27) stand on black, not on strips in
+;;  the colour of the windows: they get palette 1.  Screen off, after ClearNT
+
+U_PartyLook:
+    LDA cur_pal+$F
+    STA cur_pal+7
+    LDA #$0F
+    STA cur_pal+6
+    LDX #<$23C0                 ; lines 0-3
+    LDA #$55
+    JSR @Line
+    LDX #<$23D8                 ; 14 and 15 of 12-15
+    LDA #$5F
+    JSR @Line
+    LDX #<$23F0                 ; 26 and 27 of 24-27
+  @Line:
+    LDY #>$23C0
+    STY $2006
+    STX $2006
+    LDX #8
+  : STA $2007
+    DEX
+    BNE :-
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  U_ClassText: the party of a new game: what the class of character char_index is good at, as in Dawn of Souls
 
 U_ClassText:
@@ -1083,7 +1109,7 @@ U_ShopAmount:
       LDX #27
       LDY #24
       JSR DrawNumber
-  : TEXTAT 10, 25, ShMany
+  : TEXTAT 10, 26, ShMany
     LDA joy
     AND #$0F
     STA joy_prevdir
@@ -1099,7 +1125,7 @@ U_ShopAmount:
     BNE :-
     LDA u_count
     LDX #10
-    LDY #26
+    LDY #27
     JSR DrawNumber
     LDA sh_total
     STA tmp
@@ -1109,12 +1135,12 @@ U_ShopAmount:
     STA tmp+2
     FARJSR PrintNumber_6Digit
     LDX #16
-    LDY #26
+    LDY #27
     JSR DrawAt
-    TEXTAT 22, 26, ShGil
+    TEXTAT 22, 27, ShGil
     LDA #$40
     STA shopcurs_x
-    LDA #$D0
+    LDA #$D8
     STA shopcurs_y
   @Loop:
     LDA #0
@@ -1296,7 +1322,7 @@ CountWorn:                      ; A = how many of sh_item are worn
 ;;  U_ItemDesc: what item sh_item is, in the box that has just been drawn
 U_ItemDesc:
     LDX #2
-    LDY #23
+    LDY #24                     ; (as the texts that come when it is used)
 DrawDesc:                       ; at column X, row Y
     STX dest_x
     STY dest_y

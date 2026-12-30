@@ -18,7 +18,7 @@
 .import FadeInBatSprPalettes, FadeOutBatSprPalettes, EraseBox
 .import LoadShopCHRPal, DrawSimple2x3Sprite, lutClassBatSprPalette, LoadNewGameCHRPal
 .import DrawOBSprite, DrawCursor, WaitForVBlank_L, DrawBox, LoadMenuCHRPal, LoadPrice
-.import WindowColor, U_ClassText
+.import WindowColor, U_ClassText, U_PartyLook
 
 .import FarJsr, SpellName, LoadSpellPrice
 .import U_Recalc, U_SpellOK, U_CanCast, U_PayMP, U_MenuHeal, U_EquipMenu, U_DrawMagicMenu, U_ItemList, U_DrawItemPage, U_ShopAmount, U_Config, U_AnyFile, U_FileScreen, U_FileSaved, U_SaveCurrent, SMBack, U_ShopLook, U_ShopTiles, U_UseItem, U_ItemDesc, U_AutoName, U_Forget
@@ -2944,6 +2944,7 @@ PtyGen_DrawScreen:              ; Ultimate: A = the text at the top
     STA joy_prevdir
 
     JSR ClearNT             ; wipe the screen clean
+    FARJSR U_PartyLook
     LDA #0                  ; (ClearNT leaves something else in A)
     STA joy_select
     STA joy_start
@@ -3634,11 +3635,11 @@ DrawNameInputScreen:
     
     LDA #$0D                ; Draw the small top box containing the player's name
     STA box_x
-    LDA #$02
+    LDA #$03                ; (Ultimate: one line inside)
     STA box_y
     LDA #$06
     STA box_wd
-    LDA #$04
+    LDA #$03
     STA box_ht
     JSR DrawBox
     
@@ -7197,10 +7198,10 @@ ResumeItemMenu:
     JSR DrawMainItemBox    ; Draw the item box
     FARJSR U_ItemList      ; what there is, and the first page
     BCC :+                 ; Ultimate: nothing of this kind: the other one
-      LDA il_mode
-      EOR #1
-      STA il_mode
+      JSR @Other
       FARJSR U_ItemList
+      BCC :+                 ; (nothing at all: as it was)
+        JSR @Other
   : PHP                    ; C will be set if there was no inventory -- push it to stack for use later
     LDA #$0A
     JSR DrawMainItemBox
@@ -7223,6 +7224,11 @@ ResumeItemMenu:
       LDA #$04
       JSR DrawItemDescBox     ; draw the "You have nothing" description text
       JMP MenuWaitForBtn_SFX  ; then just wait for A or B to be pressed -- then exit
+  @Other:
+      LDA il_mode
+      EOR #1
+      STA il_mode
+      RTS
 
     ; otherwise (player has at least 1 item in inventory)
 :   JSR RecallItem     ; the first one, or where the cursor was

@@ -129,10 +129,10 @@ U_Config:
     FARJSR ClearNT
     BOXAT 1, 2, 10, 3
     BOXAT 1, 5, 30, 13
-    BOXAT 1, 18, 30, 6
+    BOXAT 1, 18, 30, 9
     TEXTAT 2, 3, CfTitle
     TEXTAT 4, 7, CfNames
-    TEXTAT 3, 20, CfHelp
+    TEXTAT 4, 20, CfHelp
     JSR DrawConfig
     FARJSR TurnMenuScreenOn_ClearOAM
     LDA #1
@@ -301,7 +301,7 @@ CfHold:   .byte "Hold B", 0
 CfAlways: .byte "Always", 0
 CfReset:  .byte "Default", 0
 CfMemory: .byte "Memory ", 0
-CfHelp:   .byte "Left and right: change", 5, "A on Bestiary: open it", 5, "B: back", 0
+CfHelp:   .byte "Left and right: change", 1, "A on Bestiary: open it", 1, "B: back", 0
 
 U_Bestiary:
     LDA #0
@@ -330,9 +330,9 @@ U_Bestiary:
     LDA #0
     STA tmp+1
     LDX #17
-    LDY #2
+    LDY #3
     JSR DrawNum
-    TEXTAT 22, 2, TxOf
+    TEXTAT 22, 3, TxOf
     LDA bs_cur
     AND #$F0
     STA bs_i
