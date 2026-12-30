@@ -30,6 +30,32 @@ T.run(function()
   if d == 3 then T.w(S.vehicle, 4); T.w(S.vehicle_next, 4); T.w(S.ship_vis, 1); T.w(S.ship_x, CAVE[d][1]); T.w(S.ship_y, CAVE[d][2] + 1) end
   T.press("start"); T.wait(80); T.press("b"); T.wait(120); T.press("up", 10); T.wait(220)
   T.check(T.r(S.cur_map) >= 0x80, "in cave %d: map %02X", d - 1, T.r(S.cur_map)); shot("entrance")
+  if part == "scenes" then                      -- DWARFS, FAIRIES: numbers of the floors 183 and 188
+    local pal = function(i) return emu.read(i, emu.memType.nesPaletteRam) & 63 end
+    local function all(v) for i = 0, 31 do if (i < 16 or i % 4 ~= 0) and pal(i) ~= v then return false end end return true end
+    local function floor(f) T.w(S.soc_floor, 3); script(12, f, 0); T.wait(260); T.w(S.battlerate, 0); T.check(T.r(S.cur_map) == 0x80 + f, "floor %d", f) end
+    floor(tonumber(os.getenv("DWARFS")))
+    local slot; for k = 0, 14 do if T.r(S.soc_home + k) ~= 0xFF and not slot then slot = k end end
+    T.check(slot, "somebody is there")
+    local m = S.mapobj + 16 * slot
+    T.w(m + 1, T.r(m + 1) | 0x40); T.wait(80)     -- (he stands still)
+    local function say(...) T.w(S.soc_evobj, T.r(S.soc_home + slot)); script(...) end
+    say(33, 6); T.wait(14); T.check(T.r(0x2F1) == 0xF0 and T.r(0x2F0) < 0xF0, "the ! over his head"); shot("note"); T.wait(60)
+    say(33, 7, 33, 8); T.wait(20); T.check(T.r(0x2F1) == 0xF2, "the ruby"); shot("ruby1"); T.wait(50); shot("ruby2"); T.wait(80)
+    T.check(T.r(S.soc_ev + 1) == 0, "it goes on afterwards")
+    local x, y = T.r(m + 2), T.r(m + 3)
+    say(35, 0, 1, 35, 1, 1); T.wait(24); shot("walk"); T.wait(120)
+    T.check(T.r(m + 2) == ((x + 1) & 63) and T.r(m + 3) == ((y - 1) & 63) and T.r(S.soc_ev + 1) == 0, "a step to the right, one up")
+    floor(tonumber(os.getenv("FAIRIES")))
+    local before = {}; for i = 0, 31 do before[i] = pal(i) end
+    for k, v in ipairs({0x30, 0x0F}) do
+      local hit = false
+      script(33, 8 + k); for i = 1, 100 do T.wait(1); if all(v) then hit = true end; if i == 14 then shot("fade" .. k) end end
+      local same = true; for i = 0, 31 do if pal(i) ~= before[i] then same = false end end
+      T.check(hit and same, "the screen goes %s and comes back", k == 1 and "white" or "dark"); T.wait(30)
+    end
+    return
+  end
   for f in os.getenv("FLOORS"):gmatch("%d+") do
     f = tonumber(f)
     T.w(S.soc_floor, 3); script(12, f, 0); T.wait(260); live(); T.w(S.battlerate, 0)       -- (no battles by chance)
