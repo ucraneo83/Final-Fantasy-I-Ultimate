@@ -18,6 +18,10 @@ PLAY
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
 
+AI DISCLOSURE
+  What this project adds was written with Claude, an AI model from Anthropic, under the
+  maintainer's supervision.
+
 NEW IN BUILD 33
   Title        the ribbon with the word ULTIMATE is gone; the logo stands alone and
                the whole crystal can be seen. The lines at the foot come three seconds
