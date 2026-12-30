@@ -488,11 +488,11 @@ def odds():
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import soc
     M = {}
-    for ground in (6, 2, 3, 12, 13, 14, 9, 15):               # (1, 16 and more: no battles on such squares: t_squares)
+    for ground in (6, 2, 3, 13, 14, 9, 15):          # (1, 16 and more: no battles on such squares: t_squares; 12, some edges of marshes: docs/DIFFERENCES.md)
         G3 = T.gba_new(ROM, len(ROM))
         T.gba_hook(G3, 0x080696AC, 2), T.gba_hook(G3, 0x0806858C, 0), T.gba_hook(G3, 0x080692CC, 256 + ground)
         M[ground] = G3, C.cast(T.gba_ew(G3), C.POINTER(C.c_uint8 * 0x40000)).contents
-    KIND = {6: "wood", 2: "grass", 3: "grass", 12: "marsh", 13: "marsh", 14: "sand", 9: "river", 15: "sea"}
+    KIND = {6: "wood", 2: "grass", 3: "grass", 13: "marsh", 14: "sand", 9: "river", 15: "sea"}
     kinds = [k & 15 for k in open(os.path.join(ROOT, "src/gba/soc_kinds.bin"), "rb").read()]
     maps = [(d, m) for d, D in enumerate(soc.DUNGEONS) for m in D["maps"]]
     for i, (d, m) in enumerate(maps):
