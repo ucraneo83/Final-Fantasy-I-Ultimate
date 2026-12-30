@@ -482,6 +482,46 @@ def floors():
                         seen_["floors"] = seen_.get("floors", set()) | {m}
     g.dice(None)
 
+def odds():
+    """how often battles come on every floor of the extra dungeons, those without any included: the same dice and steps on both sides, the odds too
+    (0x5B534 whole; our U_SocRate as when the floor is entered, then U_StepSM)"""
+    import soc
+    M = {}
+    for ground in (6, 1, 2, 3, 12, 13, 14, 9, 16, 15):
+        G3 = T.gba_new(ROM, len(ROM))
+        T.gba_hook(G3, 0x080696AC, 2), T.gba_hook(G3, 0x0806858C, 0), T.gba_hook(G3, 0x080692CC, 256 + ground)
+        M[ground] = G3, C.cast(T.gba_ew(G3), C.POINTER(C.c_uint8 * 0x40000)).contents
+    KIND = {6: "wood", 1: "grass", 2: "grass", 3: "grass", 12: "marsh", 13: "marsh", 14: "sand", 9: "river", 16: "river", 15: "sea"}
+    kinds = [k & 15 for k in open(os.path.join(ROOT, "src/gba/soc_kinds.bin"), "rb").read()]
+    maps = [(d, m) for d, D in enumerate(soc.DUNGEONS) for m in D["maps"]]
+    for i, (d, m) in enumerate(maps):
+        world = m in soc.WORLDS or m == soc.LONE
+        for ground in M if world else (6,):
+            for _ in range(6 if world else 24):
+                G3, EW3 = M[ground]
+                C.memset(EW3, 0, 0x40000)
+                n, depth = random.choice((0, 3, 7, 11, 13, 14, 15)), random.randrange(1, soc.DEPTH(soc.DUNGEONS[d]) + 1)
+                veh = {9: 2, 16: 2, 15: 4}.get(ground, 0) if world else 0
+                for a_, f_, v in ((0x02000584, "I", 0x02030000), (FIELD + 0xBE0 + 12, "I", m), (FIELD + 0xBE0 + 48, "I", 0 if world else 1), (0x02030599, "B", depth - 1), (FIELD + 0x3826, "B", n)):
+                    b = struct.pack("<" + f_, v)
+                    EW3[a_ & 0x3FFFF:(a_ & 0x3FFFF) + len(b)] = b
+                dice = [random.choice((random.randrange(65536), random.randrange(8192), random.randrange(16384))), random.randrange(65536)]
+                T.gba_dice(G3, (u16 * 2)(*dice), 2)
+                if T.gba_call(G3, 0x0805B534, FIELD, 0, 0, 0, 400000) < 0:
+                    raise RuntimeError("gba odds: " + T.gba_err(G3).decode())
+                q = T.gba_r0(G3) & 1 and (EW3[0x10BDC] | EW3[0x10BDD] << 8) != 0, EW3[0x13826]
+                g.w(S["cur_map"], 0x80 | i), g.w(S["soc_floor"], depth), g.w(S["soc_set"], 2 if world else 9), g.w(S["soc_vnext"], veh), g.w(S["battlecounter"], n)
+                g.w(S["tmp"] + 4, 0), g.w(S["tmp"] + 5, 0), g.w(S["mapdata"], kinds.index(soc.W_KIND[KIND[ground]]))
+                L.nes_dice(g.h, S["StepRoll"], g.bk["StepRoll"], (u16 * 2)(dice[0] >> 6, dice[1] >> 10), 2)
+                g.call("U_SocRate")
+                g.w(S["battlerate"], g.a)
+                g.call("U_StepSM")
+                none = not g.r(S["battlerate"])                     # (nobody counts the steps where there are no battles)
+                same("the odds on the floors", (bool(g.p & 1), q[1] if none and not q[0] else g.r(S["battlecounter"])), (bool(q[0]), q[1]), (m, "depth", depth, "ground", ground, "steps", n, dice))
+                k = "hits" if q[0] else "calm"
+                seen_.setdefault(k, set()).add(m)
+    g.dice(None)
+
 # ---- physical attacks, with the gear that has rules of its own and with what spells have added (above 255 too)
 ULTIMA, RUNEAXE, ORICHALCUM, STAFF, JACKET, CLOAK, RING = 41, 54, 61, 64, 22, 41, 69
 def bonus(i, acc, atk, eva, none=0):
@@ -778,6 +818,8 @@ if "rest" not in ARGS and "levels" not in ARGS:    # (three parts, to run side b
     check(len(seen_["map"]) >= 41, "%d floors with groups compared" % len(seen_["map"]))
     section("the battles of the extra dungeons' floors, by depth and ground", floors, 1)
     check(len(seen_["floors"]) > 50, "%d floors with battles" % len(seen_["floors"]))
+    section("how often battles come on those floors", odds, 1)
+    check(len(seen_["hits"]) > 50 and len(seen_["calm"] - seen_["hits"]) > 25, "%d floors where battles came, %d without any" % (len(seen_["hits"]), len(seen_["calm"] - seen_["hits"])))
     section("a confused monster attacks another one", lambda: physical(True), N)
     for w, (n, ok) in wrapped.items():
         check(n == ok, f"{w}: {n} cases (the GBA's number wraps around: docs/RULES.md), {n - ok} not as meant")

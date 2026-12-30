@@ -16,7 +16,9 @@ import soc
 
 G = open(os.path.expanduser("~/ff1-roms/ff12dos.gba"), "rb").read()
 WAYS = (0x60, 0x61, 0x62, 0x63)                    # stairs, gates, craters, ways out
-CUT = {154: 9, 138: 1}                             # squares that are cut off: dead ends behind a railing, nothing is there; the grave in the wood
+CUT = {154: 9}                                     # squares that are cut off: dead ends behind a railing, nothing is there
+
+MIXED = {}
 
 
 def flood(starts, step, ends=()):
@@ -61,7 +63,19 @@ def compare(f, P):
     # ours has the back row of a room as floor (on the GBA it is the wall behind it), and the front row beside the door
     here = [p for p in N - Q - aside - ends if not (0 <= p[0] < m.w and 0 <= p[1] < m.h and m.a[p[1]][p[0]] >> 12 == 0xF or tile(p) == 0x07)]
     there = [p for p in Q - N - aside - ends if not (p[0] < m.w and p[1] < m.h and rail(*p))]
-    return (ox, oy), len(N), len(Q), len(N - Q) - len(here), here, there, tile, m
+    return (ox, oy), len(N), len(Q), len(N - Q) - len(here), here, there, tile, m, (N & Q) - aside - ends
+
+
+FIGHT = lambda P, t: P[t][0] & 2 and P[t][1] & 0x80            # a tile on which battles come
+STEPS = open(os.path.join(ROOT, "src/gba/soc_steps.bin"), "rb").read()
+NUM = [m for d in soc.DUNGEONS for m in d["maps"]]
+def fights(f, P, tile, m, squares):
+    """battles come where the GBA has them: on squares with the attributes 2 to 15 (0x5B6A0, 0x5B79A)"""
+    if not STEPS[NUM.index(f["n"])]:
+        return
+    bad = [p for p in squares if bool(FIGHT(P, tile(p))) != (2 <= m.a[p[1]][p[0]] & 0xFF <= 15)]
+    check(len(bad) <= MIXED.get(f["n"], 0), "map %d: battles on the same squares as there, but for %d of %d %s" % (f["n"], len(bad), len(squares),
+          Counter("%02X/%04X" % (tile(p), m.at(*p)) for p in bad).most_common(5)))
 
 
 k, n = map(int, part.split("/"))
@@ -77,10 +91,17 @@ for s in sorted(sets)[k - 1::n]:
         D.go_to(g, first)
     P = [(g.r(g.sym["tileset_prop"] + 2 * t), g.r(g.sym["tileset_prop"] + 2 * t + 1)) for t in range(128)]
     for f in sets[s]:
-        shift, a, b, back, here, there, tile, m = compare(f, P)
+        shift, a, b, back, here, there, tile, m, both = compare(f, P)
         maps += 1
         word = lambda l: Counter("%02X/%04X" % (tile(p), m.at(*p)) for p in l).most_common(4)
         check(len(here) == 0 and len(there) == CUT.get(f["n"], 0),
               "map %d (shift %s): %d squares, the GBA %d (rooms: %d more); only here %d %s, only there %d %s %s" % (f["n"], shift, a, b, back, len(here), word(here), len(there), word(there), sorted(there)[:4]))
+        fights(f, P, tile, m, both)
+if k == 1:                                         # the worlds: no floor of rooms, but the same rule
+    for f in FLOORS:
+        if f["n"] in soc.WORLDS or f["n"] == 198:
+            g, m = D.jump(f["n"]), soc.Map(G, f["n"])
+            P = [(g.r(g.sym["tileset_prop"] + 2 * t), g.r(g.sym["tileset_prop"] + 2 * t + 1)) for t in range(128)]
+            fights(f, P, lambda p: f["tiles"][p[1]][p[0]], m, [(x, y) for y in range(m.h) for x in range(m.w) if m.a[y][x] < 0xF000])
 print("%d maps" % maps)
 done()

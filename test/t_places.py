@@ -98,6 +98,20 @@ for m in range(61):
     lost = ["%02X" % o for x, y, o in pe if not any((ours(o) - {THANKS} or ours(o)) & s for n in near for _, _, s in says[n])]
     check(not lost, "map %d: all %d people say what those of map %s say there%s" % (m, len(pe), near, " - NOT %s" % lost if lost else ""))
 
+# the extra dungeons: every message in the scripts of their people, squares and things is among the texts of ours
+import pickle
+have = {i for k, _ in pickle.load(open(os.path.join(ROOT, "src/gba/soc_texts.pkl"), "rb")) for i in k}
+OTHER = {0: "a number, no text", 549: "a stand-in: the next command (9B) puts what this person says there", 259: "inn", 261: "inn", 262: "inn", 626: "inn",
+         257: "healer", 260: "healer", 263: "healer", 264: "healer", 265: "healer"}       # (inns and healers have the texts of the shops)
+asked, gone = set(), {}
+for n in {m for d in soc.DUNGEONS for m in d["maps"]} | {soc.SCENE}:
+    for e in soc.events(G, n):
+        for k in msgs(e[1]) if e[0] in (1, 2, 4) else ():
+            asked.add(k)
+            if k not in have and k not in OTHER:
+                gone.setdefault(k, (n, e[2], e[3]))
+check(len(asked) > 200 and not gone, "the extra dungeons: %d messages in the scripts there, none is missing here %s" % (len(asked), gone or ""))
+
 # shops: which ones a town has, and their goods
 def rooms(n):
     p = u32(soc.G_WARPS + 8 * n) & 0xFFFFFF

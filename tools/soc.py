@@ -510,6 +510,18 @@ def world_tiles(K):
     return out
 
 
+QUIET = 0x100                   # added to a tile: the same one without battles
+
+
+def quiet(m, K, t):
+    """where battles come on a world is up to the attribute there: only on 2 to 15 (0x5B6A0).  The others: entrances, houses, banks of rivers, harbours"""
+    for y in range(m.h):
+        for x in range(m.w):
+            if m.a[y][x] < 0xF000 and not 2 <= m.a[y][x] & 0xFF <= 15 and K[y][x] in ("grass", "sand", "marsh", "wood", "river"):
+                t[y][x] |= QUIET
+    return t
+
+
 def world_set(prg, tiles):
     """the tileset for them.  Returns the set, its pictures, the new numbers of the tiles, and the kinds by new number"""
     ow, cave = prg[0x8000:0x9000], prg[0xD000:0xD800]
@@ -525,6 +537,7 @@ def world_set(prg, tiles):
     kinds = bytearray([W_KIND["other"]] * 128)
     for k in sorted({k for f in tiles for r in f for k in r}):
         new[k] = n = free.pop(0)
+        k, calm = k & 0xFF, k >= QUIET
         for q in range(4):
             c = prg[0x100 + 128 * q + k]
             tsa[q][n] = tile(ow[16 * c:16 * c + 16])
@@ -534,7 +547,7 @@ def world_set(prg, tiles):
                                     ("marsh", {0x55, 0x62, 0x63, 0x72, 0x73}), ("rock", set(range(128)))) if k in ks)
         kinds[n] = W_KIND[kind] | (0x80 if kind in FOOT and not prg[2 * k] & 8 else 0)     # (an airship can land)
         if kind != "rock":              # (whether one may go there is up to U_SocTravel)
-            prop[2 * n:2 * n + 2] = bytes(P_FLOOR if kind == "dock" else P_BATTLE)
+            prop[2 * n:2 * n + 2] = bytes(P_FLOOR if kind == "dock" or calm else P_BATTLE)
     for q in range(4):
         tsa[q][O_CHEST] = OPENED + q
     att[O_CHEST] = (prg[0x300 + 0x21] & 3) * 0x55
@@ -1238,8 +1251,10 @@ def floors(g, prg):
             f["kinds"], f["more"] = K, [ship, air]
             f["objects"] = [(SAILOR, *thule, STAY, ALWAYS, ev_(0x299, ("set", 0))),
                             (0x37E, *oasis, STAY, ALWAYS, ev_(("if", 0x80, "no"), ("if", 1, "no"), ("set", 1), ("air",), ("jingle", 1), 0x270, (":", "no")))]
-            t = world_tiles(K)
+            t = quiet(m, K, world_tiles(K))
         else:
+            shut = {(e[2], e[3]) for e in ev if e[0] == 4 and e[1] == 0}        # (nobody can step on these: other())
+            m.a = [[0xF000 if (x, y) in shut else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
             ox, oy = (8, 5) if n < 142 and n != 121 else (0, 0)
             style = STYLES.get(ts_of(g, n), STYLES[0x0D])
             f["set"], f["style"] = style[0], style
@@ -1409,7 +1424,7 @@ def other(g, prg, f, m, n, ev, ev_, where):
         w, h = room(m.w, m.h)
         K = [r + ["sea"] * (w - m.w) for r in K] + [["sea"] * w] * (h - m.h)
         f["set"], f["kinds"], ox, oy = "world", K, 0, 0
-        t = world_tiles(K)
+        t = quiet(m, K, world_tiles(K))
         for x, y, *_ in f["exits"]:
             t[y][x] = STAIRS
         room_ = lambda x, y: 0
