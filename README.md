@@ -41,7 +41,7 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
 ## Builds
 | Build | Date | CRC32 | What |
 |---|---|---|---|
-| 32 | 2026-12-29 | `0835ED31` | the bottle for 40,000 gil, scenes after a reset, many teleporters in a row, solid graves |
+| 32 | 2026-12-30 | `BAD80B98` | the bottle for 40,000 gil, scenes after a reset, many teleporters in a row, solid graves, menus put in order |
 | 31 | 2026-12-29 | `60CAE0C3` | monsters of the extra dungeons by depth, powers of gear, scenes that move |
 | 30 | 2026-12-29 | `C21D85DA` | critical hits of 24 weapons, Excalipur, bestiary |
 

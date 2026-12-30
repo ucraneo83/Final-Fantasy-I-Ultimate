@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 32 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `0835ED31`
+Build 32 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `BAD80B98`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -9,7 +9,8 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 |---|---|
 | Every dialogue, page by page, on the screen | 281 texts, 393 pages |
 | Who says what at each step of the story (people with several texts) | 42 cases |
-| Every name in full on every screen (battle, bag, equip, magic, shops) | 1129 checks |
+| Every name in full on every screen (battle, bag, equip, magic, shops) | 1132 checks |
+| Every menu, shop and battle list with the longest names and largest numbers, looked at in pictures | about 1,200 pictures |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
 | Level-ups against the real GBA routine on the same dice: 12 classes x 98 levels, and careers from level 1 to 99 with and without the class change (EXP needed, HP, MP, stats, accuracy, evade, magic defense, magic level) | 2,352 level-ups and 48 careers, 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
@@ -85,6 +86,8 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 - **Reset in a scene** (somebody talks or walks by himself in an extra dungeon), then load: the game goes on where it was saved, and you can walk.
 - **Extra dungeons**: walk against graves, statues, tables: nobody can step on them. Is a way closed that you need? (The test programs found none.)
 - **Teleporters**: use as many in a row as you like, then have a battle.
+- **Menus**: Status, Config, the bestiary, "How many?" in the shops, the party of a new game, the messages after a victory. Does any text touch
+  a frame, stand out of line or miss a letter?
 
 ## New in build 31
 - **Monsters of the extra dungeons**: they fit the depth now (floors 1 to 10, 11 to 20...). Hellfire Chasm and Whisperwind Cove above all: easier at the

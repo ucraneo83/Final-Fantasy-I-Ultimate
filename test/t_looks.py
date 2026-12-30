@@ -58,7 +58,7 @@ class Look:
     def look(s, what):
         g = s.g
         b = broken(g)
-        if not s.name.startswith(("fight", "won")):     # (in battle the boxes share edges and open line by line, as in the original)
+        if not s.name.startswith(("fight", "won", "files_load")):     # (files_load is a map; in battle the boxes share edges and open line by line, as in the original)
             check(not b, "%s, %s: a box has a hole: %s" % (s.name, what, b[:6]))
         check(g.badvram[0] == 0, "%s, %s: no writes to the screen at a wrong time" % (s.name, what))
         if SHOTS:
