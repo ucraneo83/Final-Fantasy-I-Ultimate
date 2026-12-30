@@ -29,8 +29,7 @@ f_q        = $87                ; 2
 f_n        = $89
 f_i        = $8A
 f_t        = $8B                ; since the effect began (stays at 255)
-f_t2       = $8C                ; the ribbon: since it began
-f_rib      = $8D                ; the ribbon is on its way
+                                ; ($8C, $8D: free)
 f_rows     = $8E                ; lines of text still to be drawn
 f_rsrc     = $8F                ; 2
 f_rdst     = $91                ; 2: where the line goes
@@ -135,7 +134,6 @@ f_white:
 .endrepeat
 
 fw_wave:    .incbin "gba/film_wave.bin"     ; 16 strengths x 32
-fw_slide:   .incbin "gba/film_slide.bin"    ; 64
 fw_start:                                   ; when each line of the logo comes, from below
 .repeat 42, K
     .byte K*15/4
@@ -229,7 +227,6 @@ C_TABLE                         ; group, >f_black or >f_white
 C_LEVEL                         ; group, step (at once)
 C_SHOW                          ; bits for $2001
 C_FX                            ; what moves
-C_RIBBON
 C_COPY                          ; the two lines at the foot of the title
 C_TEXT                          ; which
 C_CLEAR                         ; the text goes
@@ -290,8 +287,6 @@ Title:
     .byte C_FX, FX_LOGO                     ; the knight, and the logo from below
     FADE 0, 0, 24
     WAITF 220
-    .byte C_RIBBON
-    WAITF 170
     .byte C_COPY
     WAITF 60
     .byte C_LOOP, 6                         ; PRESS START
@@ -1063,7 +1058,7 @@ Commands:
     RTS                         ; to the command; those return to Commands or to the player
 
 c_code:
-    .word DoWait-1, DoScene-1, DoFade-1, DoTable-1, DoLevel-1, DoShow-1, DoFx-1, DoRibbon-1, DoCopy-1, DoText-1
+    .word DoWait-1, DoScene-1, DoFade-1, DoTable-1, DoLevel-1, DoShow-1, DoFx-1, DoCopy-1, DoText-1
     .word DoClear-1, DoInk-1, DoBolt-1, DoGround-1, DoMusic-1, DoLoop-1, DoAgain-1, DoGoto-1, DoNoSpr-1, DoStar-1
 
 DoWait:
@@ -1120,12 +1115,6 @@ DoFx:
       LDA #>f_ways
       STA f_way+1
   : JMP Commands
-
-DoRibbon:
-    LDA #0
-    STA f_t2
-    INC f_rib
-    JMP Commands
 
 DoCopy:
     LDA #<f_copy
@@ -1331,7 +1320,6 @@ DoScene:
     STA f_mask
     STA f_ras
     STA f_fx
-    STA f_rib
     STA f_rows
     STA f_job
     STA f_flash
@@ -1485,11 +1473,11 @@ E_Still:
     RTS
 
 ;;  The logo comes line by line from below, and each line swings until it is at rest.  Lines of f_sx: 0 = line 66;
-;;  the logo has lines 70 to 111, the ribbon 120 to 143.
+;;  the logo has lines 70 to 111.
 E_Logo:
     LDA f_t
     CMP #255
-    BEQ @Ribbon                 ; (all at rest)
+    BEQ @Lines                  ; (all at rest)
     INC f_t
     LDY #0                      ; from below
     LDX #111-66
@@ -1548,51 +1536,6 @@ E_Logo:
     CPY #42
     BNE @Line
   @Lines:
-  @Ribbon:
-    LDA f_rib
-    BEQ @Done
-    LDA f_t2
-    CMP #255
-    BEQ @Done
-    INC f_t2
-    LDX #120-66
-    LDA f_t2
-    STA f_n                     ; how long this line is on its way
-  @Bar:
-    LDY f_n
-    CPY #64
-    BCC :+
-      LDY #63
-  : LDA fw_slide, Y
-    STA f_i
-    TXA
-    LSR A
-    BCC @FromRight
-      LDA f_i
-      STA f_sx, X
-      LDA #$28
-      BNE @BarSet               ; (always)
-  @FromRight:
-    LDA #0
-    SEC
-    SBC f_i
-    STA f_sx, X
-    LDA f_i
-    CMP #1
-    LDA #$28
-    ADC #0
-  @BarSet:
-    STA f_nt, X
-    INX
-    CPX #144-66
-    BEQ @Done
-    LDA f_n
-    SEC
-    SBC #4
-    STA f_n
-    BEQ @Done
-    BCS @Bar
-  @Done:
     RTS
 
 ;;  Clouds: three bands, the upper ones faster (as on the GBA: 1 1/2, 3/4 and 3/8 dots in a frame)

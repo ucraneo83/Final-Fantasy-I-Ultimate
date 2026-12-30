@@ -109,10 +109,12 @@ def film():
             sea.add(bytes(g.chr[tile * 16:tile * 16 + 32]) + bytes(g.chr[low * 16:low * 16 + 32]))
         if f == 62:
             check(len(set(g.fb)) == 1, "something is on the screen before the crystal")
-        if s == 0 and f == 780:                     # the title is complete: every line in its place
+        if s == 0 and f == 610:                     # the title is complete: every line in its place
             lines = [(66 + i, g.ram[g.sym["f_nt"] + i], g.ram[g.sym["f_sx"] + i]) for i in range(81)]
-            off = [q for q in lines if q[1:] != (0x28, 0) and not 112 <= q[0] < 120]
+            off = [q for q in lines if q[1:] != (0x28, 0) and not 112 <= q[0] < 144]
             check(not off, "lines of the title out of place: %s" % off)
+            below = {g.fb[y * 256 + x] for y in range(112, 176) for x in range(256) if not 104 <= x < 152}      # (there the crystal)
+            check(below == {0x30}, "something between the logo and PRESS START beside the crystal: colours %s" % sorted(below))
         if s != last:
             scenes.append((s, f))
             last = s

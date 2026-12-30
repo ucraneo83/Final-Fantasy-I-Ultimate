@@ -75,15 +75,15 @@ def title():
     """the title and the film to its end with nobody at the pad"""
     t = Both()
     bad = seen = 0
-    for k in range(7700 // 25):
+    for k in range(7525 // 25):
         t.do(25)
         n = 25 * (k + 1)
-        # (while the logo ripples in and the ribbon slides, each line has its own place: QuickNES changes some of them a line sooner or later)
-        if t.differ() > (3000 if 300 < n < 650 or n > 7550 else 300):
+        # (while the logo ripples in each line has its own place: QuickNES changes some of them a line sooner or later)
+        if t.differ() > (3000 if 300 < n < 500 or n > 7380 else 300):
             t.a.step(1)
             d = t.differ()
             t.b.step(1)
-            if min(d, t.differ()) > (3000 if 300 < n < 650 or n > 7550 else 300):
+            if min(d, t.differ()) > (3000 if 300 < n < 500 or n > 7380 else 300):
                 bad += 1
                 if VERBOSE or bad < 4:
                     print("  frame %d: %d points" % (25 * (k + 1), d))

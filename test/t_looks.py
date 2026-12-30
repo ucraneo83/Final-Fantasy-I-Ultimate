@@ -258,7 +258,7 @@ def raw(sav):
 
 def title():
     t = Look(Game(sav=False), "title")
-    t(300, "!ribbon", 300, "!logo", "start", 100, "!menu")
+    t(300, "!early", 300, "!logo", "start", 100, "!menu")
     q = t.split("title_load")
     q("down", 20, "!second", "a", 100, "!chosen")
     for d in (0, 1):

@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 32 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `37AF47D0`
+Build 33 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `64C718D7`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -63,8 +63,8 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | When a battle starts and against which group, against the real GBA code on the same dice: all terrains of the world map, every dungeon floor | 9,000 steps, 0 different |
 | How often battles start with the game's own random numbers, and how often each group comes; walking on grass and in a dungeon | 6 kinds of ground, 156,000 steps |
 | Every group of monsters (kinds and numbers), against the GBA ROM | 256, 0 different |
-| Title and film with nobody at the pad, to the end and back to the title: every scene and text in order, no frame lost, nothing in the first and last lines | 7,400 frames |
-| Title and film: the lines of the ripple, the ribbon and the clouds start at the right place | 1,680 writes |
+| Title and film with nobody at the pad, to the end and back to the title: every scene and text in order, no frame lost, nothing in the first and last lines | 7,200 frames |
+| Title and film: the lines of the ripple and the clouds start at the right place | 1,680 writes |
 | Start and A at 64 moments of the title and the film: always to the menu, and it looks as ever | 64 |
 | Title: every black dot of the logo's letters against the GBA's | 96 line halves |
 | The four crystals: what the NES cannot show of them, dot by dot (build 19: up to 756 dots missing, 161 frames) | 360 frames: whole until they meet, then under 200 dots |
@@ -80,6 +80,9 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 33
+The ribbon with ULTIMATE is gone from the title; the logo stands alone above PRESS START. Nothing else changed.
 
 ## New in build 32
 - **Caravan** in the desert: the Bottled Faerie costs 40,000 gil.
@@ -172,7 +175,7 @@ From the play notes on build 19.
 
 ## Changed in build 19
 **Title and opening film** of the GBA, instead of the blue page of text. After power-on: the crystal, the logo that ripples
-in, the Warrior of Light, and a ribbon with ULTIMATE. Press nothing for half a minute and the film starts (about a minute and a half): storm, Mirage
+in, the Warrior of Light, and a ribbon with ULTIMATE (gone since build 33). Press nothing for half a minute and the film starts (about a minute and a half): storm, Mirage
 Tower, Onrac, Cave of Earth, the prophecy, the four crystals, the logo. Start or A goes to the menu at any moment.
 
 Please look at:

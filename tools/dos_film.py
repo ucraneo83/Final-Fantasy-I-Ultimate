@@ -34,107 +34,6 @@ SEEN = (.55, .75, .45)                              # how much red, green and bl
 G_TITLE_TILES, G_CRYSTAL, G_KNIGHT, G_LOGO, G_TITLE_PAL = 0x29B0A4, 0x29D35C, 0x29D490, 0x29D604, 0x29DA98
 WHITE = 0x30
 
-# our own letters for the line below the logo
-LETTERS = {
-    "U": """
-######..####
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.####....##.
-.#####..##..
-..#######...
-...#####....""",
-    "L": """
-######....
-.####.....
-.####.....
-.####.....
-.####.....
-.####.....
-.####.....
-.####.....
-.####.....
-.####....#
-.####...##
-.####..###
-##########""",
-    "T": """
-############
-##..####..##
-#...####...#
-....####....
-....####....
-....####....
-....####....
-....####....
-....####....
-....####....
-....####....
-....####....
-...######...""",
-    "I": """
-######
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-.####.
-######""",
-    "M": """
-####.....#####
-.####....####.
-.####...#####.
-.#####..#####.
-.#.###.##.###.
-.#.######.###.
-.#..####..###.
-.#..####..###.
-.#...##...###.
-.#...##...###.
-.#........###.
-.#........###.
-###......#####""",
-    "A": """
-.....##......
-.....###.....
-....####.....
-....#####....
-...##.###....
-...#..####...
-..##..####...
-..#....####..
-..#########..
-.##.....###..
-.#......####.
-.#.......###.
-###.....#####""",
-    "E": """
-##########
-.####..###
-.####...##
-.####....#
-.####..#..
-.####.##..
-.########.
-.####.##..
-.####..#..
-.####....#
-.####...##
-.####..###
-##########"""}
-
 
 def lz(rom, o):
     """GBA LZ77"""
@@ -251,7 +150,6 @@ def nes_tiles(b):
 # ------------------------------------------------------------------------------------------- the title
 TOP = 32                                            # the GBA's line 0 on the NES
 KNIGHT_X, LOGO_X, CRYSTAL_X, CRYSTAL_Y = 30, 34, 104, 48
-BANNER = (40, 120, 176, 24)
 P_LOGO, P_BOTH, P_KNIGHT = (0x0F, 0x11, 0x30), (0x0F, 0x21, 0x31), (0x11, 0x21, 0x31)
 
 
@@ -283,25 +181,6 @@ def title(rom, font, put, inc):
                 s.at[Y // 16][X // 16] = 0 if over else 1
                 dark = sum(col[v]) < 384
                 s.px[Y][X] = 1 if dark else (3 if over else 0)
-    # below it a dark ribbon as on the GBA, with the name of this version in our own letters
-    bx, by, bw, bh = BANNER
-    bayer = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
-    for y in range(bh):
-        for x in range(bw):
-            edge = y in (0, bh - 1) or x in (0, bw - 1)
-            light = 16 * max(0, 1 - abs(x - bw / 2) / (bw * .42)) + 2 * math.sin(y / bh * math.pi)
-            s.px[by + y][bx + x] = 3 if edge else 2 if light > bayer[y & 3][x & 3] + 1 else 1
-    word = [LETTERS[c].split() for c in "ULTIMATE"]
-    gap = 7
-    x = bx + (bw - sum(len(w[0]) for w in word) - gap * (len(word) - 1)) // 2
-    for w in word:
-        for y, r in enumerate(w):
-            for i, c in enumerate(r):
-                if c == "#":
-                    s.px[by + 5 + y][x + i] = 3
-                    if r[i + 1:i + 2] != "#" and s.px[by + 6 + y][x + i + 1] != 3:
-                        s.px[by + 6 + y][x + i + 1] = 1     # (a shadow)
-        x += len(w[0]) + gap
     s.text(font, "PRESS START", 22, 3, 11, ink=3)
     s.text(font, "C 1987 SQUARE  ", 25, 0, 8, ink=1)
     s.text(font, "C 1990 NINTENDO", 26, 0, 8, ink=1)
@@ -344,8 +223,6 @@ def title(rom, font, put, inc):
     inc.append("TITLE_SPRITES = %d" % (len(oam) // 4))
     # the ripple: how far a line is off, by strength (0-15) and place in the wave (0-31)
     put("film_wave.bin", bytes(int(round(1.1 * n * math.sin(i * math.pi / 16))) & 255 for n in range(16) for i in range(32)))
-    # the ribbon slides in: 256 dots to 0 in 64 steps, slower at the end
-    put("film_slide.bin", bytes(int(round(255 * (1 - i / 63) ** 2)) for i in range(64)))
     return len(tiles.list)
 
 

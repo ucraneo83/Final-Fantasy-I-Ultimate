@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 32, 2026-12-30
-Final Fantasy - Ultimate.nes   CRC32 37AF47D0   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 33, 2026-12-30
+Final Fantasy - Ultimate.nes   CRC32 64C718D7   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -17,6 +17,11 @@ PLAY
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 33
+  Title        the ribbon with the word ULTIMATE is gone; the logo stands alone and
+               the whole crystal can be seen. The lines at the foot come three seconds
+               sooner. The rest of the game is build 32's
 
 NEW IN BUILD 32 (corrections after a last check by somebody else)
   Caravan      the Bottled Faerie costs 40,000 gil as on the GBA (50,000 before)
@@ -263,6 +268,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  33 2026-12-30  64C718D7  the title without the ribbon
   32 2026-12-30  37AF47D0  bottle 40,000, scenes after a reset, many teleporters, graves, menus
   31 2026-12-29  60CAE0C3  monsters of the extra dungeons by depth, powers of gear, scenes that move
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
