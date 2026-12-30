@@ -43,7 +43,8 @@ def compare(f, P):
     # what one speaks to over a counter, and what changes on the floor: not to be walked on as long as..., or not at all
     aside = {tuple(q[:2]) for q in f["looks"]} | {tuple(q[1:3]) for q in f["squares"]}
     N = flood(starts, lambda p, d: (lambda x, y: (x, y) if free[T[y][x]] else None)((p[0] + d[0]) % W, (p[1] + d[1]) % H), ends | aside)
-    ok = lambda x, y: 0 <= x < m.w and 0 <= y < m.h and soc.walkable(m, x, y)
+    solid = {(e[2], e[3]) for e in soc.events(G, f["n"]) if e[0] == 4 and e[1] == 0}       # (graves, furniture: tried in the GBA game)
+    ok = lambda x, y: 0 <= x < m.w and 0 <= y < m.h and soc.walkable(m, x, y) and (x, y) not in solid
     some = sorted(N)[::max(1, len(N) // 80)]
     # where our floor lies on the GBA's: what one can get to is free there
     bad, _, ox, oy = min((sum(not ok((x - a) % W, (y - b) % H) for x, y in some), abs(a) + abs(b), a, b) for a in range(-40, 12) for b in range(-40, 12))

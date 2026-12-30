@@ -85,7 +85,7 @@ def make(**o):
             t = a + u[pg * 256 + x] + c
             a, c = t & 255, t >> 8
     u[0xFD] = a ^ 255
-    sav = bytearray(0x2000)
+    sav = bytearray(b"\xFF" * 0x2000)                   # (outside of the files nothing is 0: a new battery memory may hold anything)
     sav[0x400:0x800] = u
     return bytes(sav)
 

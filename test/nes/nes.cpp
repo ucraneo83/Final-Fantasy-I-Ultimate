@@ -220,6 +220,7 @@ Nes *nes_new(const u8 *rom, u32 n, const u8 *sav) {
   Nes *m = (Nes *)calloc(1, sizeof(Nes));
   m->prgsize = rom[4] * 0x4000; m->mapper = (rom[6] >> 4) | (rom[7] & 0xF0);
   m->prg = (u8 *)malloc(m->prgsize); memcpy(m->prg, rom + 16, m->prgsize);
+  memset(m->ram, 0xFF, 0x800); memset(m->wram, 0xFF, 0x2000);      // at power-on nothing is 0 (QuickNES, the harshest case)
   if (sav) memcpy(m->wram, sav, 0x2000);
   m->mm1[0] = 15; m->mm3[7] = 1; m->render = true; m->s = 0xFD; m->p = 4; m->stopbank = -1;
   m->pc = m->prgr(0xFFFC) | m->prgr(0xFFFD) << 8; m->dot = 341.0 / 3; m->linecyc = 113;

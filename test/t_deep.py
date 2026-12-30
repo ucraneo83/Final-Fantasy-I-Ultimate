@@ -644,6 +644,23 @@ def visit_(d, seed, first, last):
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
 
 
+def cutoff():
+    """a reset in the middle of a scene, with the whole battery memory as it is then: the scene does not go on after loading"""
+    g = reload(jump(183))
+    g.wait(60)
+    S = g.sym
+    g.w(S["soc_evobj"], next(g.r(S["soc_home"] + k) for k in range(15) if g.r(S["soc_home"] + k) != 0xFF))
+    for k, v in enumerate((34, 200, 35, 0, 5, 0)):          # a long pause, five steps
+        g.w(0x6CC0 + k, v)
+    g.w16(S["soc_ev"], 0x6CC0), g.wait(20)
+    check(busy(g) and g.r(S["soc_wait"]) > 100, "a scene is going on: %d" % g.r(S["soc_wait"]))
+    h = Game(sav=bytes(g.wram[:0x2000]))
+    a = here(h)
+    check(not busy(h) and h.r(S["soc_wait"]) == 0 and h.r(S["cur_map"]) == g.r(S["cur_map"]), "loaded on the same floor, and nothing goes on")
+    h.press("right", hold=20), h.wait(20)
+    check(here(h) != a, "the party walks: %s, %s" % (a, here(h)))
+
+
 def soldiers():
     """the forest of Earthgift Shrine: 32 soldiers, each of them one of the floor's battles"""
     import soc_monsters

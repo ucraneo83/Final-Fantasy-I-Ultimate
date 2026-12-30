@@ -1401,6 +1401,9 @@ def other(g, prg, f, m, n, ev, ev_, where):
     f["battles"] = table(g, n) is not None
     ts = ts_of(g, n)
     steps = {e[:2] for e in f["exits"]}
+    # entries of kind 4 without an event: graves, furniture, statues.  Nobody can step on them (tried in the GBA game; up to build 31 one could)
+    solid = {(e[2], e[3]) for e in ev if e[0] == 4 and e[1] == 0} - steps if n != SCENE else set()
+    m.a = [[0xF000 if (x, y) in solid else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
     if n == LONE:                                       # a world, too, but without ships
         K = [[BY_ATTRIBUTE.get(a, "grass") for a in r] for r in m.a]
         w, h = room(m.w, m.h)

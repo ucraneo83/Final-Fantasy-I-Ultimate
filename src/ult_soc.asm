@@ -2126,6 +2126,8 @@ Begin:                          ; the script at (soc_p), Y
     INY
     LDA (soc_p), Y
     STA soc_ev+1
+    LDA #0
+    STA soc_wait                ; (a reset in the middle of a pause or a walk leaves it: battery RAM)
     RTS
 
 ;;  U_SocLook: A was pressed in front of the square (tmp+4, tmp+5).  C set = something happens

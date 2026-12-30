@@ -24,8 +24,8 @@ def added(g, k):
     return dict(acc=g.r(S["bon_acc"] + k), atk=g.r(S["bon_atk"] + k), eva=g.r(S["bon_eva"] + k) - (256 if g.r(S["bon_neg"] + k) else 0))
 
 def battery(g):
-    """only the three save files: what a load has to work with"""
-    b = bytearray(0x2000)
+    """only the three save files: what a load has to work with; the rest is $FF, as in a new battery memory of QuickNES"""
+    b = bytearray(b"\xFF" * 0x2000)
     b[0x400:0xBD3] = g.wram[0x400:0xBD3]
     return bytes(b)
 

@@ -185,7 +185,7 @@ def saves():
     for x in ("start", 90, "up", "a", 110, "a", 80, "a", 60, "b", 120):
         q.step(x) if isinstance(x, int) else (q.press(x), q.step(12))
     kept = bytes(q.wram)
-    b = bytearray(0x2000)
+    b = bytearray(b"\xFF" * 0x2000)
     b[0x400:0xBD3] = kept[0x400:0xBD3]
     g = Game(sav=bytes(b))
     check(g.r(0x601C) == 77 and g.r(g.sym["cur_file"]) == 1, "saved in QuickNES (%d bytes), loaded in our own" % len(kept))

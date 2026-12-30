@@ -55,7 +55,7 @@ def restart(g):
 
 
 def mkbattery(g):
-    b = bytearray(0x2000)
+    b = bytearray(b"\xFF" * 0x2000)
     b[0x400:0xBD3] = g.wram[0x400:0xBD3]
     return bytes(b)
 

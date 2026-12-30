@@ -16,7 +16,7 @@ def tap(g, *keys):
 
 
 def battery(g):
-    b = bytearray(0x2000)
+    b = bytearray(b"\xFF" * 0x2000)
     b[0x400:0xBD3] = g.wram[0x400:0xBD3]
     return b
 
@@ -109,7 +109,7 @@ def files():
     bad = bytearray(sav)
     bad[0x400 + SIZE + 300] ^= 4
     g = load(bad, 1)
-    check(g.r(SY["cur_file"]) == 0, "a damaged file can't be loaded")
+    check(g.r(SY["cur_file"]) not in (1, 2, 3), "a damaged file can't be loaded")
     g = load(bad, 2)
     check(g.r(SY["cur_file"]) == 3, "but the one after it can")
     # overwriting asks first

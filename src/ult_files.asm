@@ -199,6 +199,11 @@ Soul:
     STA (file), Y
     RTS
   @In:
+    LDY #soc_wait-soc_airy      ; soc_airy+1... to soc_wait: what is only there to work with.  A reset may have come in the middle of a
+    LDA #0                      ;  scene: it must not go on, and in a new battery memory there may be anything
+  : STA soc_airy, Y
+    DEY
+    BNE :-
     JSR @Sum
     CMP (file), Y
     BNE @None
@@ -404,7 +409,7 @@ U_Migrate:
     STA unsram+$300, X
     INX
     BNE :-
-    LDX #soc_airy-bestiary      ; (and soc_seed...)
+    LDX #soc_wait-bestiary      ; (and soc_seed..., and what is left of a scene: a reset may have come in the middle of one)
     LDA #0
   : STA bestiary, X
     DEX
@@ -439,7 +444,7 @@ U_NewRecords:
 U_NewFile:
     LDY #0
     STY cur_file
-    LDX #soc_airy-bestiary      ; (soc_seed... are behind it)
+    LDX #soc_wait-bestiary      ; (soc_seed..., soc_ev... are behind it)
   : TYA
     STA bestiary, X
     DEX
