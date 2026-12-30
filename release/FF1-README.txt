@@ -241,7 +241,8 @@ SINCE BUILD 1
 WHO MADE THIS
   All of this project's own code was built with Claude, from Anthropic, under the
   maintainer's supervision.
-  It builds on Disch's disassembly, which is not covered by this. Final Fantasy belongs to
+  What the project adds is licensed under PolyForm Noncommercial 1.0.0 (LICENSE in the
+  repository). It builds on Disch's disassembly, which is not covered by this. Final Fantasy belongs to
   Square Enix; this is an unofficial fan project.
 
 BUILDS
