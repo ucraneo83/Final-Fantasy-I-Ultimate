@@ -7,6 +7,8 @@
 .include "macros.inc"
 .include "Constants.inc"
 .include "gba/soc_nums.inc"
+.import SMBack
+.export U_Trim
 .import FarCopy
 .include "gba/soc_dun.inc"
 
@@ -25,6 +27,35 @@ soc_stats:      .incbin "gba/soc_stats.bin"
 u_socmore:      .incbin "gba/soc_more.bin"      ; intelligence, agility, then drops (item, chance)
 
 ;;  U_SocBattle: a formation for this place
+;;  Each map that is entered from another one stays on the stack with 7 bytes, for the way back.  Who goes round and round through
+;;  teleporters (Citadel of Trials) would get to the numbers of the battle at $0157 after about 19 maps (in the original the stack was full
+;;  after 31).  From about 12 on the map that was just left is taken out: the way back then leads to the one before, as after loading a save
+U_Trim:
+    TSX
+    CPX #$98
+    BCS @Shallow
+      STX tmp
+  : INX                         ; where DoStandardMap returns to
+    LDA $0100, X
+    CMP #<(SMBack-1)
+    BNE :-
+    LDA $0101, X
+    CMP #>(SMBack-1)
+    BNE :-
+  : DEX                         ; what is below it goes up by 7
+    CPX tmp
+    BEQ :+
+      LDA $0100, X
+      STA $0107, X
+      JMP :-
+  : TXA
+    CLC
+    ADC #7
+    TAX
+    TXS
+  @Shallow:
+    RTS
+
 U_SocBattle:
     LDA cur_map
     AND #$7F

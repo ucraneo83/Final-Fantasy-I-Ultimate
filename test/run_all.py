@@ -30,7 +30,7 @@ jobs += [("t_steps", ["odds"]), ("t_steps", ["walk"])] + [("t_magic", [p]) for p
 for t in ("t_items", "t_qol", "t_rules", "t_extras", "t_audit"):
     jobs += [(t, [p]) for p in parts(t) if p != "fixes"]
 jobs += [(t, []) for t in ("t_battles", "t_names", "t_dash", "t_dialogue", "t_save", "t_rooms", "t_talk", "t_sources", "t_all", "t_rom", "t_pics", "t_scenes", "t_music", "t_maps",
-                           "t_puzzle", "t_clear", "t_settings", "t_worldmap", "t_gear", "t_texts")]
+                           "t_puzzle", "t_clear", "t_settings", "t_worldmap", "t_gear", "t_texts", "t_stack")]
 jobs += [("t_tunes", [p]) for p in ("mini", "boss_a", "boss_b", "last", "church", "ruined", "bridge", "restore", "depths")]
 jobs += [("t_film", [p]) for p in ("timing", "film", "logo", "crystals", "music", "start")]
 jobs += [("gba_compare", [p]) for p in ("rest", "levels", "monsters")]

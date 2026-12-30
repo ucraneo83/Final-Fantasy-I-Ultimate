@@ -789,6 +789,8 @@ def main():
             bosses(int(part[1:]))
         elif part == "soldiers":
             soldiers()
+        elif part == "cutoff":
+            cutoff()
         elif part[0] in "lw":                   # l0-1 = the first visit, floors 1-10; -2: 11-20...
             a, b = part[1:].split("-")
             visit_("..lw".index(part[0]), int(a), 10 * int(b) - 9, 10 * int(b))

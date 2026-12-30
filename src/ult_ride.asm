@@ -10,6 +10,7 @@
 ;;  A in front of the barrel asks (U_SocLook, U_Barrel); after a yes the teleport of its square begins (U_DlgAsk), and before the
 ;;  other map is loaded U_Ride is called, with the screen off.  mapdata is free then: the pictures are unpacked there.
 
+.import U_Trim
 .import FarJsr, UnpackMap, WaitForVBlank_L, CallMusicPlay, UpdateJoy, ClearOAM
 .export U_Ride, U_Barrel
 
@@ -120,6 +121,7 @@ U_Ride:
     STA u_ride
     LDA cur_map
     STA u_lastmap
+    FARJSR U_Trim
     RTS
 
   @Go:

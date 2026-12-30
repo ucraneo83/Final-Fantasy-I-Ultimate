@@ -145,7 +145,8 @@ struct Nes {
     if (line == 262) { line = 0; if (r2001 & 0x18) v = t; }
   }
   // ---- cpu
-  void push(u8 d) { wrb(0x100 + s--, d); } u8 pull() { return rdb(0x100 + ++s); }
+  u8 low = 0xFF;                                         // how deep the stack ever went
+  void push(u8 d) { wrb(0x100 + s--, d); if (s < low) low = s; } u8 pull() { return rdb(0x100 + ++s); }
   void nz(u8 r) { p = (p & 0x7D) | (r & 0x80) | (r ? 0 : 2); }
   void adc(u8 d) { int r = a + d + (p & 1); p = (p & 0x3C) | (r > 255) | ((~(a ^ d) & (a ^ r) & 0x80) >> 1); a = r; nz(a); }
   void cmp(u8 r, u8 d) { p = (p & 0xFE) | (r >= d); nz(r - d); }
@@ -217,7 +218,7 @@ struct Nes {
 
 extern "C" {
 Nes *nes_new(const u8 *rom, u32 n, const u8 *sav) {
-  Nes *m = (Nes *)calloc(1, sizeof(Nes));
+  Nes *m = (Nes *)calloc(1, sizeof(Nes)); m->low = 0xFF;
   m->prgsize = rom[4] * 0x4000; m->mapper = (rom[6] >> 4) | (rom[7] & 0xF0);
   m->prg = (u8 *)malloc(m->prgsize); memcpy(m->prg, rom + 16, m->prgsize);
   memset(m->ram, 0xFF, 0x800); memset(m->wram, 0xFF, 0x2000);      // at power-on nothing is 0 (QuickNES, the harshest case)
@@ -253,7 +254,7 @@ void *nes_ptr(Nes *m, int k) { switch (k) { case 0: return m->ram; case 1: retur
   case 5: return m->oam; case 6: return m->prg; case 7: return m->fb; case 8: return m->rd; case 9: return m->wr; case 10: return m->wrpc; case 11: return m->wrbank;
   case 12: return m->hits; case 13: return m->ring; } return 0; }
 u32 nes_get(Nes *m, int k) { switch (k) { case 0: return m->a; case 1: return m->x; case 2: return m->y; case 3: return m->s; case 4: return m->p; case 5: return m->pc;
-  case 6: return m->frame; case 7: return m->badvram; case 8: return m->badpc; case 9: return m->badbank; case 10: return m->nhits; case 11: return m->ringp; case 12: return m->line; case 13: return (u32)m->cyc; } return 0; }
+  case 6: return m->frame; case 7: return m->badvram; case 8: return m->badpc; case 9: return m->badbank; case 10: return m->nhits; case 11: return m->ringp; case 12: return m->line; case 13: return (u32)m->cyc; case 14: return m->low; } return 0; }
 void nes_set(Nes *m, int k, u32 d) { switch (k) { case 0: m->a = d; break; case 1: m->x = d; break; case 2: m->y = d; break; case 3: m->s = d; break; case 4: m->p = d; break;
   case 5: m->pc = d; m->jam = false; break; case 7: m->badvram = d; break; case 10: m->nhits = d; break; } }
 void nes_bankset(Nes *m, int b) { if (m->mapper == 4) { m->mm3[6] = b * 2; m->mm3[7] = b * 2 + 1; m->mm3sel = 7; } else m->mm1[3] = b; }
