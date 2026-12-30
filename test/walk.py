@@ -326,6 +326,11 @@ def walk(g, goal, beside=False, quiet=True):
     m, (W, H) = g.r(g.sym["cur_map"]), size(g)
     ups = 0
     for _ in range(400):
+        if busy(g) and g.bank == 0x0E:              # (a shop is still open, or again: out of it, or the walk would be the cursor's)
+            for _ in range(12):
+                g.press("b"), g.wait(40)
+                if not busy(g):
+                    break
         if FIGHT[0]:
             if g.bank in (0x0B, 0x0C):              # (somebody was met on the way)
                 finish(g)

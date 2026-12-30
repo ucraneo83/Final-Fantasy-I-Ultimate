@@ -90,8 +90,10 @@ said = []                                   # the numbers of the texts that were
 
 def meet(g, i, yes=True, stop=False):
     """goes to person i of the floor and speaks to them.  Returns who was fought; False = no way"""
-    S = g.sym
+    S, began = g.sym, g.frame
     for _ in range(60):
+        if g.frame - began > 60000:                     # (a quarter of an hour of the game, and still not there: say who stands where)
+            break
         who = [g.r(S["soc_home"] + k) for k in range(15)]
         if i in who:
             p, a = person(g, who.index(i)), here(g)
@@ -349,7 +351,11 @@ def beavers(g):
     F, S = floor(g), g.sym
     d = g.r(S["soc_floor"])
     man = len(F["people"]) - 1
-    n = [die(g, 20) % 10 + 1 if die(g, 20) < 20 else 1, die(g, 21) % 10 + 1]
+    h, seen = g.clone(), set()
+    for seed in range(0, 65536, 97):                    # (whatever the visit)
+        h.w16(S["soc_seed"], seed)
+        seen |= {(x, h.sub("Beavers", x=x)[0]) for x in (0, 1)}
+    check(seen == {(x, k) for x in (0, 1) for k in range(1, 11)}, "always 1 to 10 for each room: %s" % sorted(seen - {(x, k) for x in (0, 1) for k in range(1, 11)}))
     check(fought(meet(g, man), []) and marks(g) == {14}, "the task")
     left, right = lines_(g)[1], lines_(g)[0]
     check(1 <= left <= 10 and 1 <= right <= 10, "%d to the right, %d to the left" % (right, left))

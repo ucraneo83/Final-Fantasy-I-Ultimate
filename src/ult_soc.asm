@@ -2907,11 +2907,11 @@ Beavers:
     CLC
     ADC #20                     ; (dice of their own)
     JSR Dice
-    CMP #10
+  : CMP #10                     ; (the second die has 21 sides: 20 is 0, too)
     BCC :+
       SBC #10
-  : CLC
-    ADC #1
+      BCS :-
+  : ADC #1
     RTS
 
 C_Lines:                        ; 0 = two numbers for the beavers, 1 = the dragons, for the next text; 2 = those that are
