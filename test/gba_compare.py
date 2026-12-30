@@ -485,6 +485,7 @@ def floors():
 def odds():
     """how often battles come on every floor of the extra dungeons, those without any included: the same dice and steps on both sides, the odds too
     (0x5B534 whole; our U_SocRate as when the floor is entered, then U_StepSM)"""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
     import soc
     M = {}
     for ground in (6, 2, 3, 12, 13, 14, 9, 15):               # (1, 16 and more: no battles on such squares: t_squares)
