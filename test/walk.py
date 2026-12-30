@@ -209,7 +209,7 @@ def finish(g, yes=True):
     quiet, fought, after, inside, shop = 0, [], 0, 0, False
     over = lambda: g.r(S["mapflags"]) & 1 and g.bank not in (0x0B, 0x0C) and not g.r(S["dlg_state"]) and not busy(g)
     for _ in range(4000):
-        if busy(g) and g.bank == 0x0E:
+        if g.r(S["entering_shop"]):
             shop = True
         elif shop and not busy(g):                      # (a shop uses this byte for the thing at its cursor: no text is open,
             g.w(S["dlg_state"], 0)                      #  and A would be the next talk to the shopkeeper)
@@ -221,6 +221,9 @@ def finish(g, yes=True):
                 break
             continue
         quiet = 0
+        if shop and g.bank in (0x0B, 0x0C):             # (for a moment when it closes: no battle)
+            g.wait(1)
+            continue
         if g.bank in (0x0B, 0x0C) and FIGHT[0]:
             fought += [m for m in FIGHT[0](g) if m not in fought]
             inside, after = 1, 150
