@@ -253,13 +253,15 @@ def c8(p):
     p.talk(0x18, "Garland in the past")
     p.talk(0x19, "Garland in the past")
     check(flag(p, 0x1A), "Garland becomes Chaos")
+    rest(p)
     p.talk(0x1A, "Chaos", settle=False)
-    n = 0
+    n, lost = 0, False
     for n in range(60000):                              # Chaos, and the whole ending, with A
         g.hold("a" if n % 10 < 3 else ""), g.step()
-        if any(h[0] == end for h in g.hits()):
+        lost = all(g.r16(CH(c) + 0xA) == 0 for c in range(4))
+        if lost or any(h[0] == end for h in g.hits()):
             break
-    check(n < 59999, "Chaos is beaten and the ending runs to THE END (%d frames)" % n)
+    check(n < 59999 and not lost, "Chaos is beaten and the ending runs to THE END (%d frames%s)" % (n, ", the party fell" if lost else ""))
     g.hold(""), g.step(3000)
     now = [bytes(g.wram[0x400 + 667 * k:0x400 + 667 * (k + 1)]) for k in range(3)]
     check(now == files and all(f[:2] == bytes((0x9E, 0x84)) for f in files), "THE END: three games are saved, and they are as they were")

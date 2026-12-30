@@ -1,5 +1,5 @@
 FINAL FANTASY I ULTIMATE (NES)            build 32, 2026-12-30
-Final Fantasy - Ultimate.nes   CRC32 BAD80B98   MMC3, 512 KB, battery save
+Final Fantasy - Ultimate.nes   CRC32 37AF47D0   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -32,6 +32,8 @@ NEW IN BUILD 32 (corrections after a last check by somebody else)
                the "How many?" page, no words split without need. Config, bestiary, item help and
                the party of a new game: lines that touched or stood in the wrong place. After a
                victory "Gil" as everywhere, no longer "GOLD"
+  15 Puzzle    the clock shows 00:00.00 while the game asks whether you want to play; it could
+               show a time or letters left over in memory
 
 NEW IN BUILD 31 (everything compared once more with Dawn of Souls' own code, maps and texts)
   Monsters     of the extra dungeons: now the ones that the GBA has at each depth. Up to build 30
@@ -261,7 +263,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  32 2026-12-30  BAD80B98  bottle 40,000, scenes after a reset, many teleporters, graves, menus
+  32 2026-12-30  37AF47D0  bottle 40,000, scenes after a reset, many teleporters, graves, menus
   31 2026-12-29  60CAE0C3  monsters of the extra dungeons by depth, powers of gear, scenes that move
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open

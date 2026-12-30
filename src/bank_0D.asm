@@ -67,6 +67,10 @@ MiniGame_LoadCHR:
     STA cur_pal, X
     DEX
     BPL :-
+    INX                         ; the clock at 0: it is shown while the question stands, and this memory may hold anything
+    STX pz_time
+    STX pz_time+1
+    STX pz_time+2
     LDA #>lut_MinigameCHR
     STA tmp+1
     STA tmp+3

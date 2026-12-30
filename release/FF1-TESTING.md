@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 32 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `BAD80B98`
+Build 32 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `37AF47D0`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -8,7 +8,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | What | How much |
 |---|---|
 | Every dialogue, page by page, on the screen | 281 texts, 393 pages |
-| Who says what at each step of the story (people with several texts) | 42 cases |
+| Who says what at each step of the story (people with several texts) | 59 cases |
 | Every name in full on every screen (battle, bag, equip, magic, shops) | 1132 checks |
 | Every menu, shop and battle list with the longest names and largest numbers, looked at in pictures | about 1,200 pictures |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
@@ -32,7 +32,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | The four extra dungeons on foot from top to bottom, every riddle and chest, saving and loading on the way | 4 visits of Earthgift Shrine, 6 of Hellfire Chasm, 2 each of Lifespring Grotto and Whisperwind Cove |
 | Omega and Shinryu: 35,000 HP; a hit takes what it shows, a spell without damage nothing | 2 bosses |
 | All 17 bosses beaten; every spell and attack of the 67 new monsters in a real battle | 77 cases |
-| Is everything of the extra dungeons there? Every map, the people and places of chests, every text (is it spoken?), formations, attack lists, songs: the build's data against the GBA ROM | 2701 checks |
+| Is everything of the extra dungeons there? Every map, the people and places of chests, every text (is it spoken?), formations, attack lists, songs: the build's data against the GBA ROM | 1413 checks |
 | The finished ROM against the GBA ROM: 18 numbers of each of the 195 monsters, what each casts, does and leaves, all weapons and armor, who may learn which spell, the things in the chests of the normal game | 877 checks |
 | Pictures of the 67 new monsters in the bestiary: the same figure as the monster whose picture the GBA uses again (50), the outline of the GBA's own picture (17), the colour as a whole | 203 checks |
 | The numbers with which a character goes into battle (hits, accuracy, attack, criticals, evade, defense, resistances), against the real GBA code | 1,000 characters, 0 different |
@@ -86,6 +86,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 - **Reset in a scene** (somebody talks or walks by himself in an extra dungeon), then load: the game goes on where it was saved, and you can walk.
 - **Extra dungeons**: walk against graves, statues, tables: nobody can step on them. Is a way closed that you need? (The test programs found none.)
 - **Teleporters**: use as many in a row as you like, then have a battle.
+- **15 Puzzle** (on the ship: hold A, press B 23 times): the clock stands at 00:00.00 while it asks whether you want to play.
 - **Menus**: Status, Config, the bestiary, "How many?" in the shops, the party of a new game, the messages after a victory. Does any text touch
   a frame, stand out of line or miss a letter?
 

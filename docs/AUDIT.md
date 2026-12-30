@@ -24,7 +24,7 @@ A record of the audits, so that they can be repeated. "Test" = a program in `tes
 | Texts | test `t_all` (every message is spoken), `t_dialogue` (every page on the screen); test `t_texts`: every dialogue of the finished ROM word by word; test `t_talk`: who says what and when | 767 dialogues, 13,481 words equal; six people said something else until build 31 |
 | Movements in the scenes of the extra dungeons | filmed in the GBA game, frame by frame; test `t_deep` (m150, m172, m183, m188) | the same steps, turns, pictures, fades and pauses since build 31 |
 
-Run in Mesen as well (build 31): the menus, items, battles, texts and the ending of the normal game (`test/text.lua`), 88 floors of the extra dungeons on foot
+Run in Mesen as well (build 32): the menus, items, battles, texts and the ending of the normal game (`test/text.lua`), 88 floors of the extra dungeons on foot
 and their new scenes (`test/caves.lua`); in QuickNES the same picture as in our own core (`t_quick`).
 
 Not compared: nothing was tried on a real console.
