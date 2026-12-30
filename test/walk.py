@@ -206,9 +206,14 @@ def busy(g):
 def finish(g, yes=True):
     """whatever happens now, to its end: texts, questions, battles"""
     S = g.sym
-    quiet, fought, after, inside = 0, [], 0, 0
+    quiet, fought, after, inside, shop = 0, [], 0, 0, False
     over = lambda: g.r(S["mapflags"]) & 1 and g.bank not in (0x0B, 0x0C) and not g.r(S["dlg_state"]) and not busy(g)
     for _ in range(4000):
+        if busy(g) and g.bank == 0x0E:
+            shop = True
+        elif shop and not busy(g):                      # (a shop uses this byte for the thing at its cursor: no text is open,
+            g.w(S["dlg_state"], 0)                      #  and A would be the next talk to the shopkeeper)
+            shop = False
         if over():
             quiet += 1
             g.wait(1)
