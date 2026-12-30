@@ -1377,11 +1377,11 @@ lut_EOBText:
   @ExpUp:    .BYTE $0F, $49, $00                ; "EXP up"
   @ExpVal:   .BYTE $0C
              .WORD eob_exp_reward
-             .BYTE $99, $00                     ; "##P"  where ## is the experience reward
-  @Gold:     .BYTE $90, $98, $95, $8D, $00      ; "GOLD"
+             .BYTE $00, $00                     ; "##"  where ## is the experience reward
+  @Gold:     .BYTE $90, $AC, $AF, $00, $00      ; "Gil"
   @GoldVal:  .BYTE $0C
              .WORD eob_gp_reward
-             .BYTE $90, $00, $00                ; "##G"   where ## is the GP reward
+             .BYTE $00, $00, $00                ; "##"   where ## is the GP reward
   @LevUp:    .BYTE $0F, $30, $00                ; "Lev. up!"
 
 

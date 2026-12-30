@@ -414,7 +414,7 @@ MENU = {
     0x2B: "Cast it on whom?", 0x2C: "Cast it on the whole party?\nA: Yes   B: No", 0x2D: "Cast it on whom?", 0x2E: "Cast it on whom?",
     0x2F: "[S26]", 0x30: "Cast it on whom?", 0x31: "[S29]", 0x32: "Not enough MP.", 0x33: "It has no effect here.",
     0x34: "\n\nSave here?\nA: Yes   B: No",
-    0x35: "Use it on the whole\nparty?\nA: Yes   B: No",
+    0x35: "Use it on the whole party?\nA: Yes   B: No",
     0x36: "Leave this place?\nA: Yes   B: No",
     0x37: "Not saved: all three files\nhave other games. Use Save\nin the menu.",
     0x38: "SELECT: Key Items", 0x39: "SELECT: Items",
@@ -432,7 +432,7 @@ BATTLE = {
     46: "DMG", 47: "Stopped", 48: "Level up!", 49: "Max HP", 50: " pts.", 51: "Strength", 52: "Agility", 53: "Intelligence",
     54: "Stamina", 55: "Luck", 56: " up", 57: "", 58: "", 59: " down", 60: "defeated", 61: "Monsters ", 62: "'s party ", 63: "Defeated!",
     64: "Missed!", 65: "     ", 66: "<E6><E7><E8><E9>", 67: "<E2><E3><E4><E5>", 68: "Dark", 69: "Stun", 70: "<8A><EA><EB><EC>", 71: "Mute",
-    72: "HP  ", 73: " EXP", 74: "No effect.", 75: "Silence", 76: "Confused", 77: "Poison gas!", 78: "Nothing happens",
+    72: "HP  ", 73: "EXP", 74: "No effect.", 75: "Silence", 76: "Confused", 77: "Poison gas!", 78: "Nothing happens",
     79: "MP restored!", 80: "HP and MP restored!", 81: "Max HP up!", 82: "Max MP up!", 83: "Accuracy up!",
 }
 

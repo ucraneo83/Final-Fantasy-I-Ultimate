@@ -647,23 +647,22 @@ Look:
       LDX #0
       FARJSR U_Dec3
       LDX bs_i
-      LDA bs_n
-      CMP #100
-      BCC :+
-        LDA #$FF                ; " 100%"
-        STA str_buf, X
-        LDA u_dig
-        STA str_buf+1, X
-        INX
-        INX
-    : LDA u_dig+1
+      LDA #$FF                  ; one blank, then the digits there are
       STA str_buf, X
-      LDA u_dig+2
-      STA str_buf+1, X
+      INX
+      LDY #0
+    : LDA u_dig, Y
+      CMP #$FF
+      BEQ :+
+        STA str_buf, X
+        INX
+    : INY
+      CPY #3
+      BNE :--
       LDA #$E0                  ; "%"
-      STA str_buf+2, X
+      STA str_buf, X
       LDA #0
-      STA str_buf+3, X
+      STA str_buf+1, X
       LDX #11
       LDY #26
       JSR DrawStr
@@ -743,8 +742,9 @@ DrawElements:
       LDA bs_col
       CLC
       ADC lut_ElemLen, Y
-      CMP #19
+      CMP #20
       BCC :+
+        DEX                     ; (no blank at the end: 19 letters just fit)
         LDA #5                  ; the next line
         STA str_buf, X
         INX
@@ -771,6 +771,7 @@ DrawElements:
     LDA bs_i
     CMP #8
     BNE @Element
+    DEX
     LDA #0
     STA str_buf, X
     LDX #11

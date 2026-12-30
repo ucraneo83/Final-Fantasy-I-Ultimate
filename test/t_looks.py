@@ -4,6 +4,8 @@ The party has the longest names and the largest numbers that a game can have."""
 from common import *
 
 SHOTS = os.environ.get("SHOTS")
+from dlgtool import tilemap
+D = tilemap()
 CH = lambda c: 0x6100 + 64 * c
 BAG = 0x6020
 W = 0xA0                                                # "W": the widest letter
@@ -56,7 +58,8 @@ class Look:
     def look(s, what):
         g = s.g
         b = broken(g)
-        check(not b, "%s, %s: a box has a hole: %s" % (s.name, what, b[:6]))
+        if not s.name.startswith(("fight", "won")):     # (in battle the boxes share edges and open line by line, as in the original)
+            check(not b, "%s, %s: a box has a hole: %s" % (s.name, what, b[:6]))
         check(g.badvram[0] == 0, "%s, %s: no writes to the screen at a wrong time" % (s.name, what))
         if SHOTS:
             g.shot("%s/%s_%02d_%s.png" % (SHOTS, s.name, s.n, what.replace(" ", "-").replace("/", "")))
@@ -88,6 +91,7 @@ def party(classes="0,3,4,5", most=True, items=True, gold=999999, **k):
 
 
 OPEN = ("start", 90)
+TO = lambda c: ["right"] * (c & 1) + ["down"] * (c >> 1)          # from the first character to c (they stand two by two)
 
 
 def main():
@@ -145,7 +149,7 @@ def magic():
         p = Look(party(cl, items=False), "magic" + cl[0])
         for c in range(4):
             q = p.split("magic%s_%d" % (cl[0], c))
-            q(*OPEN, "down", "a", 20, *["down"] * c, "a", 90, "!list")
+            q(*OPEN, "down", "a", 20, *TO(c), "a", 90, "!list")
             for k in range(24):
                 r = q.split()
                 r.name = q.name + "_s%02d" % k
@@ -161,7 +165,7 @@ def magic():
             g.w(g.sym["ch_spells"] + 64 * c + 4 * (k // 3) + k % 3, (0, 4)[c // 2] + 2 + k % 3)
     p = Look(g, "magic_other")
     p(*OPEN, "down", "a", 20, "a", 90, "!white", "b", 60, "b", 60)
-    p("b", 120, *OPEN, "down", "a", 20, "down", "down", "a", 90, "!black")
+    p("b", 120, *OPEN, "down", "a", 20, *TO(2), "a", 90, "!black")
 
 
 def equip():
@@ -169,7 +173,7 @@ def equip():
         p = Look(party(cl), "equip" + cl[0])
         for c in range(4):
             q = p.split("equip%s_%d" % (cl[0], c))
-            q(*OPEN, "down", "down", "a", 20, *["down"] * c, "a", 100, "!empty")
+            q(*OPEN, "down", "down", "a", 20, *TO(c), "a", 100, "!empty")
             q("select", 60, "!best")
             for k in range(5):
                 r = q.split()
@@ -188,7 +192,7 @@ def status():
             p = Look(party(cl, most, level=50 if most else 1, spells="all" if most else "none"), "status%s_%s" % (cl[0], "most" if most else "new"))
             for c in range(4):
                 q = p.split(p.name + "_%d" % c)
-                q(*OPEN, "down", "down", "down", "a", 20, *["down"] * c, "a", 80, "!page")
+                q(*OPEN, "down", "down", "down", "a", 20, *TO(c), "a", 80, "!page")
                 if c == 0:
                     q("a", 60, "!A", "b", 80, "!back")
 
@@ -218,6 +222,9 @@ def bestiary():
     p("a", 100, "!page 1")
     for m in range(1, 195):
         p("right", 45, "!page %d" % (m + 1))
+        t = bytes(p.g.nt[32 * 26 + 11:32 * 26 + 30])      # what it leaves: a name, one blank, the percent
+        k = t.find(0xE0)
+        check(k < 0 or t[t[:k].rindex(0xFF) - 1] != 0xFF and all(0x80 <= x < 0x8A for x in t[t[:k].rindex(0xFF) + 1:k]), "page %d: %s" % (m + 1, t.hex()))
 
 
 def files():
@@ -324,22 +331,34 @@ def fight():
             if m != last and k < 16:
                 last, k = m, k + 1
                 p("!round")
-    # won: EXP, Gil, things, level up
-    p = Look(party(most=False, level=4, items=False, spells="none"), "won")
-    p(lambda g: g.battle(0x10), 420)
-    S = p.g.sym
-    last, k = None, 0
-    for i in range(900):
-        g = p.g
+    # won: EXP, gil, level up
+    g = party(most=False, level=2, items=False, spells="none")
+    p = Look(g, "won")
+    p(lambda g: g.battle(0), 420)
+    S, start, last, shown = g.sym, None, None, b""
+    for i in range(4000):
         if i % 40 == 0:
             for e in range(9):
-                if 1 < g.r16(S["btl_enemystats"] + 0x14 * e + S["en_hp"]) < 60000:
-                    g.w16(S["btl_enemystats"] + 0x14 * e + S["en_hp"], 1)
-        g.press("a", 2, 4)
+                a = S["btl_enemystats"] + 0x14 * e + S["en_hp"]
+                if 1 < g.r16(a) < 60000:
+                    g.w16(a, 1)
+            for c in range(4):
+                g.w16(CH(c) + 0x0A, 90)
+        if start is None:
+            g.press("a", 2, 4)
+            start = i if bytes(D.tiles("Monsters")) in bytes(g.nt[0x280:0x3C0]) else None
+            continue
+        g.step(4)
+        if i % 30 == 0:
+            g.press("a")
         m = bytes(g.nt[0x280:0x3C0])
-        if m != last and k < 40 and i > 60:
-            last, k = m, k + 1
+        if m != last:
+            last, shown = m, shown + m
             p("!text")
+        if i > start + 600:
+            break
+    for t in ("Monsters defeated", "EXP", "Gil", "Level up!", "Max HP", " pts.", "Agility up"):
+        check(bytes(D.tiles(t)) in shown, "after a victory: " + t)
 
 
 ALL = dict(main=main, items=items, magic=magic, equip=equip, status=status, order=order, config=config, bestiary=bestiary, files=files, title=title, shops=shops, fight=fight)
