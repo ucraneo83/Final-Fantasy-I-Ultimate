@@ -354,11 +354,19 @@ def past(p):
 PARTS_ = [a1, a2, puzzle, a3, visits(0, 4), a4, a5, visits(1, 2), a6, visits(2, 2), a7, visits(3, 1), past]
 
 
+CHESTS = open(os.path.join(ROOT, "src/gba/chests.bin"), "rb").read()             # what is in them; $FF: a thing, else gil
+
+
+def bag_full(p, c):
+    """chest c holds a thing of which the party has 99: then it stays closed, as it should"""
+    return CHESTS[256 + c] == 0xFF and p.g.r(p.S["items"] + CHESTS[c]) >= 99
+
+
 def open_(p):
     """what was missed and has not been seen on a later visit either"""
     N = Hero.notes
     return [x for x in dict.fromkeys(MISSED) if not (x[0] == "person" and (x[1], x[2]) in N["people"] or x[0] == "shop" and x[2] in N["shops"]
-            or x[0] == "chest" and isinstance(x[2], int) and p.g.r(p.S["game_flags"] + x[2]) & 4)]
+            or x[0] == "chest" and isinstance(x[2], int) and x[1] < 61 and (p.g.r(p.S["game_flags"] + x[2]) & 4 or bag_full(p, x[2])))]
 
 
 def notes_save():
@@ -431,6 +439,11 @@ if __name__ == "__main__":
             check(False, "part %d failed three times" % n)
             break
         MISSED[:] = open_(p)
+        if n == 11 and MISSED:                          # (every map has been seen: where somebody stood in the way, once more)
+            again = sorted({x[1] for x in MISSED if x[0] in ("chest", "person", "shop") and isinstance(x[1], int) and x[1] < 61})
+            log("once more to", again)
+            MISSED[:] = [x for x in MISSED if x[1] not in again] + p.tour(again)
+            MISSED[:] = open_(p)
         notes_save()
         n += 1
     print("tries of each part:", " ".join("%d:%d" % x for x in tries.items()))
