@@ -29,7 +29,8 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 ## People and events
 - The GBA's event scripts were read command by command and written again as small scripts of our own (`happenings()` in `tools/soc.py`; commands
   0-35 in `src/ult_soc.asm`): texts, questions, battles, marks, doors, gifts, trades, shops, healing, sounds, pauses, steps and
-  turns, the "!", the ruby, the fades. A command or a sound that is on neither list stops the build.
+  turns, the "!", the ruby, the fades. A command or a sound that is on neither list stops the build,
+  and so does an entry of a map that is of an unknown kind. An entry without a script is a square that nobody can step on (a grave, a table).
 - The GBA has up to 32 people on a floor. Here the 15 nearest are there, the others wait where they are until the party comes near.
 - People have the NES's pictures where it has the same character, else one made from the GBA's (`tools/soc_people.py`).
 - In the forest of Earthgift Shrine 32 soldiers stand about; who speaks to one has a battle. Some of them stand in the only way.

@@ -675,8 +675,8 @@ def art(g, prg, group):
     A = soc_art.Art(g, lz, ts_of(g, group[0][1].n))
     count, look, grids = Counter(), Counter(), []
     for f, m, steps in group:
-        way = "battle" if f["battles"] else "way"
-        grids.append([[(m.t[y][x], "step" if (x, y) in steps else way if walkable(m, x, y) else "wall") for x in range(m.w)] for y in range(m.h)])
+        way = lambda a: "battle" if f["battles"] and 2 <= a & 0xFF <= 15 else "way"         # (0x5B79A)
+        grids.append([[(m.t[y][x], "step" if (x, y) in steps else way(m.a[y][x]) if walkable(m, x, y) else "wall") for x in range(m.w)] for y in range(m.h)])
         count.update(k for r in grids[-1] for k in r)
         look.update(t for r in m.t for t in r)
     # around a small map: what there is most of at its edge, as a wall (one sees more of a map here than on the GBA)
@@ -690,6 +690,8 @@ def art(g, prg, group):
     free = [k for k in range(128) if not STAIRS <= k <= STEP]
     kinds = [k for k, _ in count.most_common()]
     same = {k: k for k in kinds}
+    if len(kinds) > len(free):
+        print("set %X: %d squares too many" % (ts_of(g, group[0][1].n), len(kinds) - len(free)))
     while len(kinds) > len(free):
         k = next(q for q in reversed(kinds) if q[1] != "step")
         kinds.remove(k)
@@ -1196,6 +1198,7 @@ def floors(g, prg):
         if f["counts"] and not struct.unpack_from("<I", g, G_COUNTS + 4 * f["counts"])[0]:
             f["counts"] = 0
         ev = events(g, n)
+        assert all(e[0] in (1, 2, 3, 4, 5) for e in ev), "map %d: an entry of an unknown kind" % n        # (a step, a person, a chest, a thing, a shop)
         if n >= 135:
             f["starts"] = [tuple(v >> 4 for v in struct.unpack_from("<2H", g, pe + 12 * k + 4)) for k in range(ne)]
             f["chests"] = [tuple(g[pc + 4 * k:pc + 4 * k + 2]) for k in range(min(nc, 8))]     # (a bit for each)
@@ -1489,7 +1492,7 @@ def nearby(m, f, x, y, steps, kind):
         for b in range(-r, r + 1):
             for a in range(-r, r + 1):
                 if 0 <= x + a < m.w and 0 <= y + b < m.h and (x + a, y + b) not in steps and walkable(m, x + a, y + b) == (kind != "wall"):
-                    k = f["same"].get((m.t[y + b][x + a], kind))
+                    k = f["same"].get((m.t[y + b][x + a], kind)) or kind == "battle" and f["same"].get((m.t[y + b][x + a], "way"))
                     if k:
                         return k
     raise ValueError((f["n"], x, y))
@@ -1548,7 +1551,7 @@ def ways(f, prop):
 
 
 # where there is room for floors, sets and pictures: bank, bytes (the assembler says if it was too much)
-ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6040, 0x05: 6055, 0x13: 6290, 0x16: 5800, 0x14: 0, 0x2A: 1190, 0x1C: 7300, 0x0A: 0x1B00, 0x10: 1750,
+ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6040, 0x05: 6055, 0x13: 6290, 0x16: 5800, 0x14: 0, 0x2A: 1190, 0x1C: 7240, 0x0A: 0x1B00, 0x10: 1750,
            0x1D: 3780, 0x1E: 3520, 0x19: 12700, 0x18: 7900, 0x12: 1440, 0x0C: 1130, 0x0F: 1130, 0x0B: 1220, 0x17: 840, 0x04: 480, 0x0E: 660}
 
 

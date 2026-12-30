@@ -27,5 +27,5 @@ Everything that is known, in one place. The rules, numbers, names and texts of t
 - Where the ship of an outdoor floor is at first was not found in the GBA's data: here at the first place of the open sea that the party comes to.
 - Two numbers of the GBA wrap around and do the opposite of what they are for; here they do not (`docs/RULES.md`).
 - At the edge of a terrain of the world map the GBA counts a square as the neighbouring terrain when it looks for battles; here a square counts as what it shows.
-- On the four floors that are worlds a few squares with an ornament (tufts of grass, the middle of the desert, bends of a river; 1 to 8 in 100) have no battles
-  on the GBA. Here they are like the ground around them.
+- On two cave floors (144 and 147) the GBA has no battles on some patches of bare ground, about 150 squares; the NES's cave has one floor for all, with
+  battles. Inside closed rooms there are none here, as in the original.

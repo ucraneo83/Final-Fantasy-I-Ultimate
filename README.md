@@ -34,8 +34,18 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
   (every text), `t_save` (saving anywhere), `t_qol` (Config, shops, best gear), `t_items` (items, drops, Equip in battle), `t_extras` (three files, key items, bestiary, names), `t_talk` (who says what), `t_rooms` (people outside of a room walk on), `t_chests` (opened chests look open), `t_audit` (what the audit of build 14 found), `t_story` (the whole game played from New Game to THE END; `test/story.py` finds the way), `t_sources` (where every item comes from), `t_all` (is everything of the extra dungeons in?), `t_soul` and `t_deep` (the dungeons played), `t_scenes` (teachers, Chancellor, the men at the bridge), `t_music` (which song plays where), `t_tunes` (the nine songs of Dawn of Souls, note by note), `t_film` (title and film: timing, scenes, texts), `t_maps` (every map, unpacked by the game, against the original ROM), `t_puzzle` (the 15 Puzzle, solved with the pad), `t_clear` (Game Clear data after the ending), `t_settings` (window colour, cursor memory, class texts), `t_worldmap` (the names on the world map), `t_rom` (the finished ROM against the GBA ROM: monsters, gear, spells, chests), `t_pics` (pictures of the new monsters), `t_whole` (one game with everything optional in it, fought through the menus by a strong party: `test/hero.py`, `test/fighter.py`), `t_names` (every name on every screen), and
   `gba_compare` (the NES routines against the real GBA ones on the same dice, and which monsters come on each floor), `t_gear` (gear with a rule of its
   own), `t_squares` (the maps of the extra dungeons square by square), `t_texts` (every dialogue word by word), `t_scenesound` (the sounds of the scenes),
+  `t_places` (chests, people, shops and prices of the normal game place by place, all messages of the extra dungeons), `t_stack` (forty teleporters in a row),
   `t_whole` (the whole game, played by script). They
   run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen; `test/run_all.py` runs all of them side by side.
+
+## Builds
+| Build | Date | CRC32 | What |
+|---|---|---|---|
+| 32 | 2026-12-29 | `0835ED31` | the bottle for 40,000 gil, scenes after a reset, many teleporters in a row, solid graves |
+| 31 | 2026-12-29 | `60CAE0C3` | monsters of the extra dungeons by depth, powers of gear, scenes that move |
+| 30 | 2026-12-29 | `C21D85DA` | critical hits of 24 weapons, Excalipur, bestiary |
+
+All of them since the first one: `release/FF1-README.txt`; what to look at while playing: `release/FF1-TESTING.md`.
 
 ## Who made this
 All of this project's own code (`src/ult_*.asm`, the changes in the other sources, `tools/`, `test/`) was built with Claude,

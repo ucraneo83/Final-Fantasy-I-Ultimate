@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 31 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `60CAE0C3`
+Build 32 (2026-12-29), `Final Fantasy - Ultimate.nes` CRC32 `0835ED31`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -14,6 +14,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Level-ups against the real GBA routine on the same dice: 12 classes x 98 levels, and careers from level 1 to 99 with and without the class change (EXP needed, HP, MP, stats, accuracy, evade, magic defense, magic level) | 2,352 level-ups and 48 careers, 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
 | Rules, chests, shops, saves, bug fixes | done |
+| Chests, people, shops, inns, healers and the caravan of the normal game, place by place against the GBA ROM and its screens; every message of the scripts of the extra dungeons | 249 chests, 264 people, 39 shops, 14 prices, 213 messages |
 | Save, power off, go on: overworld, canoe, ship, airship, town, dungeons up to 5 maps deep; the way back out | done |
 | Buying and selling any amount, with little and with much gil, full and empty bags | 8 shops |
 | SELECT in Equip: nothing in the bag is better, nothing is lost | 32 characters |
@@ -78,6 +79,12 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 32
+- **Caravan** in the desert: the Bottled Faerie costs 40,000 gil.
+- **Reset in a scene** (somebody talks or walks by himself in an extra dungeon), then load: the game goes on where it was saved, and you can walk.
+- **Extra dungeons**: walk against graves, statues, tables: nobody can step on them. Is a way closed that you need? (The test programs found none.)
+- **Teleporters**: use as many in a row as you like, then have a battle.
 
 ## New in build 31
 - **Monsters of the extra dungeons**: they fit the depth now (floors 1 to 10, 11 to 20...). Hellfire Chasm and Whisperwind Cove above all: easier at the

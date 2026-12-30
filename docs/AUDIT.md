@@ -3,12 +3,15 @@
 A record of the audits, so that they can be repeated. "Test" = a program in `test/` that fails if it is not so any more;
 "by eye" = somebody looked at both side by side, once. The sheets with the GBA's pictures are not in this repository (they are the game's).
 
-| What | How | Result (build 31) |
+| What | How | Result (build 32) |
 |---|---|---|
 | Numbers of all 195 monsters, what they cast, do and leave; 64 weapons, 70 pieces of armor; who may learn which spell; the chests of the normal game | test `t_rom`: the finished ROM against the GBA ROM | 877 checks, all equal |
 | Accuracy, power, element, targets, effect of 64 spells and 37 attacks | test `gba_compare` | equal |
 | Hits, damage, criticals, spells, ailments, order of a round, surprise, running, steps to a battle, level-ups, the numbers of a character in battle | test `gba_compare`: the GBA's own routines on the same dice | equal but for the two cases in `docs/RULES.md` |
 | Which monsters come on each floor of the extra dungeons | test `gba_compare monsters`: the GBA's routine for every floor, depth and kind of ground | equal since build 31; wrong rows on most floors before |
+| How often battles come on those floors, and on which squares | test `gba_compare monsters` (the GBA's whole routine on every floor, those without battles included); test `t_squares`: the attribute of every square | equal since build 32; up to 31 also on harbours, among houses and on river banks of the outdoor floors |
+| Chests, people, shops, inns, healers, caravan of the normal game | test `t_places`, without the port's own tables: contents and order of the chests on each floor, what the people of each place say, the goods of each town's shops; the prices of the 7 inns, 6 healers and the caravan read from the GBA's screen | equal since build 32; the bottle cost 50,000 instead of 40,000 before |
+| Every message in the scripts of the extra dungeons' people and things | test `t_places` | 213, all there |
 | Order of the floors, entrances, number, places and contents of the chests | read in the GBA's code (0x64DDC, 0x5C834) beside ours | the same |
 | The 67 new monsters' pictures | test `t_pics` (figure, outline, colour as a whole); by eye, all 67 | 50 use the same figure as on the GBA, 17 have the outline of the GBA's picture; two are smaller (`docs/DIFFERENCES.md`) |
 | Figures of the extra dungeons (62), their steps and turns | by eye, each in four directions; which frame is which: read from the GBA's animations | the NES's figure where it has the same character, else drawn from the GBA's, in three colours |

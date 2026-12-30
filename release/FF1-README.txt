@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 31, 2026-12-29
-Final Fantasy - Ultimate.nes   CRC32 60CAE0C3   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 32, 2026-12-29
+Final Fantasy - Ultimate.nes   CRC32 0835ED31   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -17,6 +17,17 @@ PLAY
   Final Fantasy - Ultimate.sav and choose Load Game. It is converted (level, stats, spells and worn
   gear stay, the MP are estimated). Keep a copy of it: the original game cannot read
   the save afterwards.
+
+NEW IN BUILD 32 (corrections after a last check by somebody else)
+  Caravan      the Bottled Faerie costs 40,000 gil as on the GBA (50,000 before)
+  Switching    off or resetting in the middle of a scene and then loading: the scene went on by
+               itself and held the party fast. Now the game starts as it was saved
+  Teleporters  about 20 maps in a row without ever going back (possible in the Citadel of Trials
+               and the extra dungeons) could stop the game in the next battle. Not any more. After
+               more than about 12 the way back skips the oldest ones
+  Dungeons     graves, statues and furniture of the extra dungeons are solid, as on the GBA; one
+               could walk over them. In their outdoor floors no battles in harbours, among houses
+               and on river banks, where the GBA has none either
 
 NEW IN BUILD 31 (everything compared once more with Dawn of Souls' own code, maps and texts)
   Monsters     of the extra dungeons: now the ones that the GBA has at each depth. Up to build 30
@@ -246,6 +257,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  32 2026-12-29  0835ED31  bottle 40,000, scenes after a reset, many teleporters, graves
   31 2026-12-29  60CAE0C3  monsters of the extra dungeons by depth, powers of gear, scenes that move
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open

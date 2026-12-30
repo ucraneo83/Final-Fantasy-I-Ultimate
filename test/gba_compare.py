@@ -487,11 +487,11 @@ def odds():
     (0x5B534 whole; our U_SocRate as when the floor is entered, then U_StepSM)"""
     import soc
     M = {}
-    for ground in (6, 1, 2, 3, 12, 13, 14, 9, 16, 15):
+    for ground in (6, 2, 3, 12, 13, 14, 9, 15):               # (1, 16 and more: no battles on such squares: t_squares)
         G3 = T.gba_new(ROM, len(ROM))
         T.gba_hook(G3, 0x080696AC, 2), T.gba_hook(G3, 0x0806858C, 0), T.gba_hook(G3, 0x080692CC, 256 + ground)
         M[ground] = G3, C.cast(T.gba_ew(G3), C.POINTER(C.c_uint8 * 0x40000)).contents
-    KIND = {6: "wood", 1: "grass", 2: "grass", 3: "grass", 12: "marsh", 13: "marsh", 14: "sand", 9: "river", 16: "river", 15: "sea"}
+    KIND = {6: "wood", 2: "grass", 3: "grass", 12: "marsh", 13: "marsh", 14: "sand", 9: "river", 15: "sea"}
     kinds = [k & 15 for k in open(os.path.join(ROOT, "src/gba/soc_kinds.bin"), "rb").read()]
     maps = [(d, m) for d, D in enumerate(soc.DUNGEONS) for m in D["maps"]]
     for i, (d, m) in enumerate(maps):
@@ -501,7 +501,7 @@ def odds():
                 G3, EW3 = M[ground]
                 C.memset(EW3, 0, 0x40000)
                 n, depth = random.choice((0, 3, 7, 11, 13, 14, 15)), random.randrange(1, soc.DEPTH(soc.DUNGEONS[d]) + 1)
-                veh = {9: 2, 16: 2, 15: 4}.get(ground, 0) if world else 0
+                veh = {9: 2, 15: 4}.get(ground, 0) if world else 0
                 for a_, f_, v in ((0x02000584, "I", 0x02030000), (FIELD + 0xBE0 + 12, "I", m), (FIELD + 0xBE0 + 48, "I", 0 if world else 1), (0x02030599, "B", depth - 1), (FIELD + 0x3826, "B", n)):
                     b = struct.pack("<" + f_, v)
                     EW3[a_ & 0x3FFFF:(a_ & 0x3FFFF) + len(b)] = b
