@@ -1,5 +1,5 @@
 FINAL FANTASY I ULTIMATE (NES)            build 31, 2026-12-29
-Final Fantasy - Ultimate.nes   CRC32 253AAE29   MMC3, 512 KB, battery save
+Final Fantasy - Ultimate.nes   CRC32 60CAE0C3   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -41,6 +41,7 @@ NEW IN BUILD 31 (everything compared once more with Dawn of Souls' own code, map
   Scenes       in the extra dungeons people move now: the Titan gets his ruby, eats it and walks
                off, the elder steps aside, a "!" over the dwarfs, the screen goes white or dark
                when a fairy helps or harms. Gilgamesh comes only when a mermaid has told of him
+               and the man with the beavers never asks for more than ten on a side
   Sounds       in these scenes were cut off after a moment: they have their full length, and are
                closer to the GBA's. The men at the bridge hammer properly
   Texts        six people said something else than on the GBA: three in Cornelia, a sleeper, the
@@ -244,7 +245,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
-  31 2026-12-29  253AAE29  monsters of the extra dungeons by depth, powers of gear, scenes that move
+  31 2026-12-29  60CAE0C3  monsters of the extra dungeons by depth, powers of gear, scenes that move
   30 2026-12-29  C21D85DA  critical hits of 24 weapons, Excalipur, bestiary, sounds of the dwarfs
   29 2026-12-28  B7D6C669  15 Puzzle, Game Clear data, world map names, window colors, Whisperwind Cove open
   28 2026-12-28  6FEEF226  the nine songs of Dawn of Souls, arranged anew
