@@ -38,6 +38,10 @@ commit (tag `vanilla`) rebuilds the original ROM byte for byte.
   `t_whole` (the whole game, played by script). They
   run on a small NES core (`test/nes`); `test/run.sh` runs Lua scripts in Mesen; `test/run_all.py` runs all of them side by side.
 
+## AI disclosure
+
+What this project adds was written with Claude, an AI model from Anthropic, under the maintainer's supervision.
+
 ## Builds
 | Build | Date | CRC32 | What |
 |---|---|---|---|
