@@ -416,7 +416,7 @@ def shops():
     g = Game(level=20, gold=60000)
     S = g.sym
     g.shop(70), g.wait(150), tap(g, "a", 90, "a", 90, "up", "a", 90)
-    check(g.r(BAG + 0x0F) == 1 and g.r24(0x601C) == 10000, "caravan: one bottle for 50,000 gil")
+    check(g.r(BAG + 0x0F) == 1 and g.r24(0x601C) == 20000, "caravan: one bottle for 40,000 gil")
     g = Game(level=20)
     for i in range(0x16, 0x41):
         g.w(BAG + i, 1)

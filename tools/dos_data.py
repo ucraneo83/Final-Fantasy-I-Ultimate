@@ -337,7 +337,7 @@ def main():
         setp(price, WEP + i, G_WEAPON + 28 * (i + 1) + 20)
     for i in range(70):
         setp(price, ARM + i, G_ARMOR + 28 * (i + 1) + 20)
-    price[2 * 15:2 * 16] = prg[0x37C00 + 2 * 15:0x37C00 + 2 * 16]        # the bottle of the caravan
+    price[2 * 15:2 * 16] = struct.pack("<H", 40000)        # the bottle of the caravan (50000 on the NES; its shop there, seen on the screen)
     assert price[2 * ITEM] == 40
     put("prices.bin", price[:2 * END])
     sp = bytearray(128)
