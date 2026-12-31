@@ -1733,7 +1733,7 @@ def build(g, prg, put, where):
     for c in sorted({f["counts"] for f in fl if f["counts"]}):
         inc += ["SocCount%d:" % c, row(*g[u32(G_COUNTS + 4 * c) & 0xFFFFFF:][:40])]
     inc += ['.segment "BANK_1D"         ; what happens there'] + ev_.lines + ['.segment "BANK_1E"         ; the people'] + people + ['.segment "BANK_0F"']
-    put("soc_floors.pkl", pickle.dumps([{k: f[k] for k in ("n", "set", "starts", "exits", "chests", "objects", "squares", "looks", "more", "people", "tiles", "n")} | {"room": f["style"][6] if "style" in f else 0xFF, "floor": f["style"][4] if "style" in f else 0} for f in fl]))      # (for the tests)
+    put("soc_floors.pkl", pickle.dumps([{k: f[k] for k in ("n", "set", "starts", "exits", "chests", "objects", "squares", "looks", "more", "people", "tiles", "n")} | {"room": f["style"][6] if "style" in f else 0xFF, "floor": f["style"][4] if "style" in f else 0, "art": f.get("art")} for f in fl]))      # (for the tests)
     arts = {f["set"]: f["art"] for f in fl if "art" in f}
     for k, b in sorted(arts.items()):
         n = 11 + 5 * b[0]

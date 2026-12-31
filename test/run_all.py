@@ -43,7 +43,7 @@ if not os.environ.get("NODUNGEONS"):
              + ["world" + a + str(k) for k in range(3) for a in ("chests", "thule", "ship", "air")]]
     jobs += [("t_squares", ["1/2"]), ("t_squares", ["2/2"]), ("t_scenesound", [])]
     jobs += [("t_deep", [p]) for p in ["m%d" % k for k in (150, 153, 161, 164, 172, 175, 176, 183, 188, 193, 200, 209)] + ["b%d" % k for k in (151, 152, 170, 171, 173)]
-             + ["soldiers", "cutoff", "sleep", "houses", "fair", "figures", "outside", "giants"] + ["l%d-%d" % (v, k) for v in (0, 1) for k in (1, 2)]
+             + ["soldiers", "cutoff", "sleep", "houses", "fair", "figures", "outside", "pictures", "giants"] + ["l%d-%d" % (v, k) for v in (0, 1) for k in (1, 2)]
              + ["w%d-%d" % (v, k) for v in (0, 1) for k in (1, 2, 3, 4)]]
 if os.path.exists(os.environ.get("QUICKNES", os.path.expanduser("~/emu/QuickNES_Core/quicknes_libretro.so"))):       # (test/nes/qnes.py)
     jobs += [("t_quick", [p]) for p in ("title", "new", "maps", "menus", "shops", "battles", "dungeons", "puzzle", "saves")]

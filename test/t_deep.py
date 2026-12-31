@@ -784,6 +784,42 @@ def outside():
         check(all(g.r(g.sym["tileset_prop"] + 2 * k) & 1 for k in out), "and no way there")
 
 
+def pictures():
+    """the tiles of every floor are the ones made for it: when one comes, and after the menu.  (In builds
+    31 to 34 those of the outdoor floors were read from 76 bytes too early: scrambled, with nothing wrong in the maps)"""
+    nes = open(os.path.expanduser("~/ff1-roms/ff1.nes"), "rb").read()[16:]
+    own, base, kinds = RD("soc_chr.bin"), {}, Counter()
+    import rip                                      # (its caves have a rock of ours, its Flying Fortress the pillar of the Chaos Shrine)
+    rocks = rip.rocks(bytearray(nes[0xC000:0x10000]), nes[0xC000:0x10000])
+    for f in FLOORS:
+        w = L_ if 134 < f["n"] < 170 else W_
+        if w not in base:
+            base[w] = visit(w, seed=77)
+        g = go_to(base[w].clone(), f["n"])
+        S = g.sym
+        used = sorted({t for r in f["tiles"] for t in r})
+        shown = sorted({g.r(S[c] + k) for k in used for c in ("tsa_ul", "tsa_ur", "tsa_dl", "tsa_dr")})
+        if f["art"]:
+            b = f["art"]
+            want, kind = bytes(16) + b[11 + 5 * b[0]:], "own drawings"
+            check(len(want) == 16 * b[1], "map %d: %d pictures" % (f["n"], b[1]))
+        elif f["set"] in soc.OWN:
+            k = soc.OWN.index(f["set"])
+            want, kind = own[2048 * k:2048 * k + 2048], f["set"]
+        else:
+            n = next(v[1] for v in soc.STYLES.values() if v[0] == f["set"])
+            want, kind = rocks[2048 * n:2048 * n + 2048], "NES"
+        kinds[kind] += 1
+
+        def wrong():
+            return [t for t in shown if t < 128 and bytes(g.chr[16 * t:16 * t + 16]) != want[16 * t:16 * t + 16]]
+        check(len(shown) > 2 and not wrong(), "map %d (%s): each of its %d tiles is the right one: wrong %s" % (f["n"], kind, len(shown), wrong()[:12]))
+        if kinds[kind] == 1 or kind in soc.OWN:
+            g.press("start"), g.wait(80), g.press("b"), g.wait(120)
+            check(not wrong(), "map %d: and after the menu: wrong %s" % (f["n"], wrong()[:12]))
+    check(set(kinds) == {"own drawings", "NES", *soc.OWN} and sum(kinds.values()) == len(FLOORS), "every kind of floor: %s" % dict(kinds))
+
+
 def main():
     for part in PARTS or ["m%d" % n for n in SOLVE]:
         if part[0] == "m":
@@ -803,6 +839,8 @@ def main():
             giants()
         elif part == "outside":
             outside()
+        elif part == "pictures":
+            pictures()
         elif part == "houses":
             houses()
         elif part == "fair":

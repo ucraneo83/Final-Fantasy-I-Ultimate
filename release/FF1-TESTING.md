@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 35 (2026-12-31), `Final Fantasy - Ultimate.nes` CRC32 `4B57DEDA`
+Build 35 (2026-12-31), `Final Fantasy - Ultimate.nes` CRC32 `F4A53D8F`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -52,7 +52,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Shops: the party and the table (gear and spells) change in the same frame, all march in step, also after buying | 97 checks |
 | Random buttons in battles and menus | 24 parties: no crash, no lost gear |
 | The story alone, played by a script (a strong party, made well again between the chapters): New Game on the title screen, every step of the story walked, sailed, paddled and flown, every battle on the way fought, an inn, the caravan, the class change, saving to all three files and loading between the chapters, Chaos, THE END | about 10,750 steps and 240 battles, 61 checks |
-| **Everything in one game, played by a script**: the story, every map, every chest, everybody and every shop of the normal game, the 15 Puzzle, every floor of the four extra dungeons with every boss and riddle, Chaos, THE END. Every battle through the menus, healing only with spells, items and beds. **With help**: after the first save the party gets level 99, a Masamune each, 24 spells for each mage, 900,000 gil and a stock of medicine, before the last two dungeons good armor. So it shows that everything can be reached and works, not how hard the game is for a party that grows from level 1 | 141 of the 153 maps, over 420 chests, 331 people, 51 shops, over 170 kinds of monsters; about 410 checks, nothing missed (build 34, in two runs: the second went on from the save after the class change). The other 12 maps have tests of their own: 11 are the houses of Whisperwind Cove, one is a world of the Hellfire Chasm (the game picks one of three for each visit) |
+| **Everything in one game, played by a script**: the story, every map, every chest, everybody and every shop of the normal game, the 15 Puzzle, every floor of the four extra dungeons with every boss and riddle, Chaos, THE END. Every battle through the menus, healing only with spells, items and beds. **With help**: after the first save the party gets level 99, a Masamune each, 24 spells for each mage, 900,000 gil and a stock of medicine, before the last two dungeons good armor. So it shows that everything can be reached and works, not how hard the game is for a party that grows from level 1 | 140 of the 154 maps, 439 chests, 331 people, 51 shops, 174 kinds of monsters; 412 checks, nothing missed (build 35, in one run). The other 14 maps have tests of their own: 11 are the houses of Whisperwind Cove, one is the bridge scene, two are worlds of the Hellfire Chasm (the game picks one of three for each visit) |
 | Sleep and paralysis at the end of a round, against the real GBA routine on the same dice | 500 rounds of 13 fighters, 0 different |
 | The same in battles: a real Sleep spell, who acts in the next rounds, the chances, a character asleep | 13 checks |
 | What the audit of build 14 found: dice, tonics and apples, gear in battle, battle list pages, drops with 99, bestiary pages, unwritten battery memory, THE END and the save files, doors | 67 checks |
@@ -83,6 +83,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
 
 ## New in build 35
+- **Outdoor floors of the extra dungeons** (forest and desert of Earthgift Shrine, the worlds with ship and airship in Hellfire Chasm): sea, woods and mountains look like those of the world map; in builds 31 to 34 they were striped.
 - **Battles**: Goblin Guard, Winter Wolf, Sahagin Prince...: does every name box begin where the others do? Is any name or number cut?
 - **The bridge scene** (leave Cornelia Castle by its door after the king had the bridge built): planks, towers and water. Is any piece in a wrong place?
 - **Whisperwind Cove, Lifespring Grotto**: towns, gardens, houses, the castle by the lake. Does anything look like a piece of something else?

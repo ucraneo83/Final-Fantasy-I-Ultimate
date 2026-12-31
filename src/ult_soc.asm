@@ -3458,6 +3458,11 @@ U_SocShow:
     RTS
 
 .segment "BANK_1C"
+;;  the pictures of the outdoor floors: first in the bank, as LoadTilesetAndMenuCHR takes them by whole pages (ADC #>soc_chr).  (In builds
+;;  31 to 34 the routine below stood before them, and every one of these floors was scrambled.)
+soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB each: forest, desert, world
+.assert <soc_chr = 0, lderror, "soc_chr has to begin on a page"
+
 ;;  U_SocTiles: in the first frame, during VBlank: the pictures of U_SocShow, in the tiles of the last of the 15 people (this floor has 12)
 U_SocTiles:
     LDX soc_e
@@ -3551,7 +3556,6 @@ U_SocWalk:
   @Hi: .byte >lut_2x2MapObj_Right, >lut_2x2MapObj_Up, >lut_2x2MapObj_Left
 
 .segment "BANK_1C"
-soc_chr:  .incbin "gba/soc_chr.bin"         ; 2 KB each: forest, desert, world
 soc_sets: .incbin "gba/soc_sets.bin"
 
 ;;  U_SocTileset: a floor with a set of its own (soc_set): properties, tiles and colours at $0400, C set.
