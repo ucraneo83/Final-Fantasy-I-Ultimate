@@ -772,6 +772,9 @@ def outside():
         if w not in base:
             base[w] = visit(w, seed=77)
         g = go_to(base[w].clone(), f["n"])
+        if f["n"] == soc.SCENE:                 # the bridge: its last column goes on (the water beside it); nobody walks there (t_scenes bridge)
+            check(all(r[x] == r[m.w - 1] for r in T_[:m.h] for x in range(m.w, len(r))), "map %d: its last column goes on" % f["n"])
+            continue
         look = lambda k: [g.r(g.sym[n] + k) for n in ("tsa_ul", "tsa_ur", "tsa_dl", "tsa_dr", "tsa_attr")]
         edge = [(x, y) for y in range(m.h) for x in range(m.w) if x in (0, m.w - 1) or y in (0, m.h - 1)]
         most = Counter(m.t[y][x] for x, y in edge).most_common(1)[0][0]

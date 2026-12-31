@@ -125,6 +125,16 @@ def teachers():
     check(g.badvram[0] == 0, "no writes to the screen at a wrong time")
 
 
+def locked(g, when):
+    """in a scene the pad does not move the party"""
+    h = g.clone()
+    at = lambda: (h.r(h.sym["sm_scroll_x"]), h.r(h.sym["sm_scroll_y"]))
+    was = at()
+    for d in ("right", "left", "up", "down"):
+        h.press(d, 20)
+        check(at() == was and h.r(h.sym["mapflags"]) & 1, "%s: %s does not walk: %s %s" % (when, d, was, at()))
+
+
 def bridge():
     scene = soc.SCENE
     g = castle(CASTLE)
@@ -140,6 +150,7 @@ def bridge():
     a = dict(objects(g))
     check(len(a) == 10, "ten men: %d" % len(a))
     check(playing(g) == {0x68}, "with \"Build that Bridge!\"")
+    locked(g, "before the bridge is built")
     taps, tap = [], 0
     seen, moved, at_, shots, whole = [], 0, 0, {}, []
     was = {k: person(g, k) for k in range(15) if g.r(S["mapobj"] + 16 * k)}
@@ -159,6 +170,10 @@ def bridge():
             s = shown(g)
             if s and s not in seen:
                 seen.append(s)
+                if len(seen) == 2:
+                    h = g.clone()
+                    h.press("a"), h.wait(30)
+                    locked(h, "beside the finished bridge")
                 at_ = f
                 if len(seen) == 2 and "-v" in sys.argv:
                     g.shot("/tmp/scene_b.png")
