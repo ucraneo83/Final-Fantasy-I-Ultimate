@@ -28,8 +28,9 @@ t_bar       = $DA               ; steps to the next beat (24 ticks)
 t_bars      = $DB               ; beats
 t_base      = $DC               ; 2
 t_third     = $DE               ; ticks (0-2) that are not a whole step yet
-t_p         = tmp+12            ; 2
-t_n         = tmp+14            ; 2
+t_p         = tmp               ; 2: (as the original's player: only what it uses, too, and never tmp+$A-$D,
+                                ;  where the text box and the fading colours count while music plays)
+t_n         = tmp+8             ; 2
 
 .segment "BANK_15"
 

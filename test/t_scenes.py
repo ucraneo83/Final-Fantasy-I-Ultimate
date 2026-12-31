@@ -141,7 +141,7 @@ def bridge():
     check(len(a) == 10, "ten men: %d" % len(a))
     check(playing(g) == {0x68}, "with \"Build that Bridge!\"")
     taps, tap = [], 0
-    seen, moved, at_, shots = [], 0, 0, {}
+    seen, moved, at_, shots, whole = [], 0, 0, {}, []
     was = {k: person(g, k) for k in range(15) if g.r(S["mapobj"] + 16 * k)}
     for f in range(4000):
         g.wait(1)
@@ -163,10 +163,17 @@ def bridge():
                 if len(seen) == 2 and "-v" in sys.argv:
                     g.shot("/tmp/scene_b.png")
             if s and f - at_ > 60:
+                nt = 32 * 32 * (1 - (g.r(S["sm_scroll_x"]) >> 4 & 1))       # the box is on the other half: map, then its upper edge
+                x = 2 * (g.r(S["sm_scroll_x"]) & 15) + 2
+                top = [[g.nt[(nt ^ (1024 if q > 31 else 0)) + 32 * y + q % 32] for q in range(x, x + 28)] for y in range(4)]
+                whole.append(top[2] == [0xF7] + [0xF8] * 26 + [0xF9] and not {0xFA, 0xFB, 0xFF} & set(top[0] + top[1]))
                 g.press("a"), g.wait(30)
                 at_ = f
     told = [TEXTS[n][k][0] for n, k in seen]
     check(len(seen) == 3 and told[0].startswith("Orders") and told[1].startswith("What does") and told[2].startswith("The four"), "three things are said: %s" % told)
+    check(len(whole) > 2 and all(whole), "each text box has its upper edge, and the map above it: %s" % whole)
+    t = floor(g)["tiles"] if floor(g) else next(f for f in FLOORS if f["n"] == scene)["tiles"]
+    check(all(r[30] == r[29] for r in t), "beside the finished bridge the water goes on")
     check(moved > 20, "the men walk about: %d squares" % moved)
     gaps = [b - a for a, b in zip(taps, taps[1:])]
     slow, fast = (sum(gaps[k:k + 3] == want for k in range(len(gaps))) for want in ([7, 11, 10], [9, 7, 16]))

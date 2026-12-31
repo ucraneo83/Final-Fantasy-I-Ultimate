@@ -872,7 +872,7 @@ u_cbsrc         = $0393     ; 2: the text,
 u_cbid          = $0395     ;  and the box
 u_pgmask        = $0396     ; entries per page of a battle list - 1
 u_kind          = $0397     ; 0 = items, $80 = spells
-u_cblong        = $0398     ; the name in the last line started at column 0
+u_cbcol         = $0398     ;  and the column of what stands right of the name
 u_stats         = $039A     ; 8: the equip screen's comparison
 u_next          = $03A2     ; 3
 u_slot          = $03A5

@@ -14,7 +14,7 @@
 .export U_NewAilment, U_RoundAil, EffInt, EffAgi
 .export U_Ring, U_PhysSetup, U_PhysHits, U_SpellHit, U_SpellDamage, U_SpellHeal, U_EnemyInit
 .export U_SpellOK, U_CanCast, U_PayMP, U_ItemSpell, U_DrawBattleList, U_BattleMagicList
-.export U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
+.export U_CombatBoxSide, U_Dec3, U_Twentieth, U_MenuHeal, u_mpcost, u_armtype
 
 .import U_SocMore
 .import BattleRNG_L, ItemName, SpellName, FarJsr
@@ -1896,6 +1896,93 @@ U_ItemSpell:
     TAY
     LDA u_arm+3*NARM, Y
     CMP #0
+    RTS
+
+;;  U_CombatBoxSide: where the box right of a name goes (DrawCombatBox): u_cbid, u_cblen = its text + 2, u_cbedge -> u_cbcol, u_cblen.
+;;  A letter too long for the line (a name of 15 letters; two long attacks of dragons): "Missed!" and "9 Hits!" do without
+;;  their "!", and for others the name box moves a column to the left: then btldraw_blockptrstart is there
+U_CombatBoxSide:
+    LDA u_cbid
+    LSR A
+    TAX                         ; line 0 or 1
+    LDA u_cblen
+    CMP #8
+    BCS :+
+      LDA #8
+      STA u_cblen
+  : LDA #25                     ; the last column where there is room
+    SEC
+    SBC u_cblen
+    CMP u_cbedge, X
+    BCC :+
+      LDA u_cbedge, X
+  : STA u_cbcol
+    SEC                         ; over the end of the name box, but not over the name
+    ADC #0
+    CMP u_cbedge, X
+    BCS @Exit
+    LDA u_cblen                 ; the last letter: 2 bytes for each
+    ASL A
+    TAY
+    LDA btl_stringoutputbuf-5, Y
+    CMP #$C4
+    BNE @Move
+      LDA u_cbsrc               ; the text as it is, without it
+      STA far_ptr
+      LDA u_cbsrc+1
+      STA far_ptr+1
+      DEC u_cblen
+      LDX #0
+      LDY #0
+    : LDA btl_stringoutputbuf+1, X
+      STA (far_ptr), Y
+      INX
+      INX
+      INY
+      TYA
+      CLC
+      ADC #2                    ; (its box is 2 wider than the text)
+      CMP u_cblen
+      BNE :-
+      LDA #0
+      STA (far_ptr), Y
+      INC u_cbcol
+      LDA u_cbid                ; enough?
+      LSR A
+      TAX
+      LDA u_cbcol
+      SEC
+      ADC #0
+      CMP u_cbedge, X
+      BCS @Exit
+  @Move:                        ; back to the name box of this line: 5 bytes for each box, 5 for its text
+    LDY #1                      ; the line of the names: DrawCombatBox's lut_CombatBoxY
+    LDA u_cbid
+    CMP #2
+    BCC :+
+      LDY #4
+  : STY u_cbedge
+  @Back:
+    LDA btldraw_blockptrstart
+    SEC
+    SBC #10
+    STA btldraw_blockptrstart
+    BCS :+
+      DEC btldraw_blockptrstart+1
+  : LDY #2
+    LDA (btldraw_blockptrstart), Y
+    CMP u_cbedge
+    BNE @Back
+    DEY                         ; its column, and that of its text
+    LDA (btldraw_blockptrstart), Y
+    SEC
+    SBC #1
+    STA (btldraw_blockptrstart), Y
+    LDY #6
+    LDA (btldraw_blockptrstart), Y
+    SBC #1                      ; (C is set)
+    STA (btldraw_blockptrstart), Y
+  @Exit:
     RTS
 
 ;;  the box of both menus, empty, in the message buffer

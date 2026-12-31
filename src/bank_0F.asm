@@ -23,7 +23,7 @@
 
 
 .import lut_SpellPrices, U_Chest, U_OpenChests
-.import U_Tune, U_Tune2, U_DlgAsk, U_Scene, U_Ride
+.import U_CombatBoxSide, U_Tune, U_Tune2, U_DlgAsk, U_Scene, U_Ride
 .import U_SocEnter, U_SocMap, U_SocArt, U_SocTrack, U_SocFinish, soc_people_chr, U_SocWorld, U_BigAll, U_BigStep, U_ToWindow, U_SocOpened, U_SocLook, U_SocRun, U_SocTileset, U_SocStyle, U_SocSpecial, U_SocObjects, U_SocStep, U_SocChest, U_SocTalk, soc_chr, U_SocForm, U_SocBattle, U_SocRate, U_SocBossCHR, U_SocTravel, U_SocBoard
 .import MinimapDecompress
 .import DlgBank_Line, DlgBank_Open
@@ -12215,13 +12215,9 @@ DrawCombatBox:
       BNE @Draw
   : LSR A
     TAX                         ; line 0 or 1
+    LDY u_cblen
     BCS @Right
-      LDY u_cblen               ; a name, at the left
-      LDA #0
-      CPY #13
-      BCS @LongName
-      STA u_cblong
-      CPY #10
+      CPY #10                   ; a name, at the left
       BCS :+
         LDY #10
     : INY
@@ -12230,28 +12226,15 @@ DrawCombatBox:
       DEY
       LDX #1
       BNE @Draw
-  @LongName:                    ; 11 letters or more: a column further to the left
-      STY u_cblong
-      TYA
-      STA u_cbedge, X
-      LDX #0
-      BEQ @Draw
   @Right:                       ; what goes with it, right of the name
+      FARJSR U_CombatBoxSide    ; (ult_rules.asm)
+    : LDA btldraw_blockptrstart ; did a name box move?  Then draw that and those after it anew
+      CMP btldraw_blockptrend
+      BEQ :+
+        JSR DrawBattleBoxAndText
+        JMP :-
+    : LDX u_cbcol
       LDY u_cblen
-      CPY #8
-      BCS :+
-        LDY #8
-    : STY u_cblen
-      LDA u_cbedge, X
-      TAX
-      CLC
-      ADC u_cblen
-      CMP #26
-      BCC @Draw
-        LDA #25                 ; no room: over the end of the name box
-        SEC
-        SBC u_cblen
-        TAX
 
   @Draw:                        ; X = column, Y = width
     STX btl_msgdraw_x

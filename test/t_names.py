@@ -215,4 +215,5 @@ def jsr(g, name, a=0, x=0, y=0):
         raise RuntimeError(name + " does not come back")
 
 
-main()
+if __name__ == "__main__":
+    main()

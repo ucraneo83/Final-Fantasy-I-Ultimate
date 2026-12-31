@@ -685,7 +685,6 @@ def walkable(m, x, y):
 
 
 C_WALL, C_FLOOR, C_BATTLE, C_STEP, C_CHEST = range(5)            # what a square of these sets is
-A_TILES = 84                # at most so many pictures
 
 
 def chest_squares(prg, floor, pal):
@@ -733,18 +732,22 @@ def art(g, prg, group):
         edge = Counter(t for y, r in enumerate(m.t) for x, t in enumerate(r) if x in (0, m.w - 1) or y in (0, m.h - 1))
         around[m.n] = edge.most_common(1)[0][0], "wall"
         count[around[m.n]] += 1000
-    pals, side, cells = soc_art.reduce({t: A.square(t) for t in look}, look, limit=A_TILES)
+    if group[0][1].n == SCENE:
+        import bridge_art
+        pals, side, cells = bridge_art.scene(A.square, look)
+    else:
+        ts = ts_of(g, group[0][1].n)
+        chests = any(f["chests"] for f, *_ in group)          # (a shut and an open one: 8 more)
+        pals, side, cells = soc_art.reduce({t: A.square(t) for t in look}, look, min(127 - 8 * chests, soc_art.LIMIT.get(ts, 127)), hand=soc_art.HAND.get(ts), dark=ts in soc_art.HOUSES)
     # at most 112 different squares: the rarest become the one that looks most like them (and is the same to walk on)
     free = [k for k in range(128) if not STAIRS <= k <= STEP]
     kinds = [k for k, _ in count.most_common()]
     same = {k: k for k in kinds}
     if len(kinds) > len(free):
         print("set %X: %d squares too many" % (ts_of(g, group[0][1].n), len(kinds) - len(free)))
-    while len(kinds) > len(free):
-        k = next(q for q in reversed(kinds) if q[1] != "step")
-        kinds.remove(k)
-        to = min((q for q in kinds if q[1] == k[1]), key=lambda q: sum(a != b for a, b in zip(np_(cells[q[0]]), np_(cells[k[0]]))) + 40 * (side[q[0]] != side[k[0]]))
-        same = {a: to if b == k else b for a, b in same.items()}
+    if len(kinds) > len(free):
+        same = soc_art.squares(kinds, count, pals, side, cells, len(free))
+        kinds = [k for k in kinds if same[k] == k]
     kinds.sort(key=lambda k: -count[k])
     num = {k: free[i] for i, k in enumerate(kinds)}
     chr_, index, squares = [bytes(16)], {bytes(64): 0}, b""
@@ -776,6 +779,8 @@ def art(g, prg, group):
         void = num[same[around[m.n]]]
         w, h = room(m.w, m.h)
         f["tiles"] = [[num[same[q]] for q in r] + [void] * (w - m.w) for r in grid] + [[void] * w for _ in range(h - m.h)]
+        if m.n == SCENE:                # (one sees a column more than on the GBA: the last one again, not the grass of its edge)
+            f["tiles"] = [r[:m.w] + [r[m.w - 1]] * (w - m.w) for r in f["tiles"]]
         f["num"], f["same"], f["room"], f["floor"], f["art"] = num, same, 0xFF, 0, blob
 
 
@@ -1599,7 +1604,7 @@ def ways(f, prop):
 
 
 # where there is room for floors, sets and pictures: bank, bytes (the assembler says if it was too much)
-ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6040, 0x05: 6055, 0x13: 6290, 0x16: 5800, 0x14: 0, 0x2A: 1190, 0x1C: 7240, 0x0A: 0x1B00, 0x10: 1750,
+ROOM_IN = {0x1A: 16340, 0x1B: 16370, 0x06: 15180, 0x15: 6040, 0x05: 6055, 0x13: 6290, 0x16: 5800, 0x14: 0, 0x2A: 1190, 0x1C: 7240, 0x0A: 0x1B00, 0x10: 1580,
            0x1D: 3780, 0x1E: 3520, 0x19: 12700, 0x18: 7900, 0x12: 1440, 0x0C: 1130, 0x0F: 1130, 0x0B: 1220, 0x17: 840, 0x04: 480, 0x0E: 660}
 
 

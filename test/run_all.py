@@ -29,7 +29,7 @@ jobs += [("t_chests", [str(m) for m in range(k, 61, 4)]) for k in range(4)]
 jobs += [("t_steps", ["odds"]), ("t_steps", ["walk"])] + [("t_magic", [p]) for p in ("party", "confused", "new")] + [("t_magic", ["monsters", q]) for q in quarter]
 for t in ("t_items", "t_qol", "t_rules", "t_extras", "t_audit"):
     jobs += [(t, [p]) for p in parts(t) if p != "fixes"]
-jobs += [(t, []) for t in ("t_battles", "t_names", "t_dash", "t_dialogue", "t_save", "t_rooms", "t_talk", "t_sources", "t_all", "t_rom", "t_pics", "t_scenes", "t_music", "t_maps",
+jobs += [(t, []) for t in ("t_battles", "t_names", "t_boxes", "t_dash", "t_dialogue", "t_save", "t_rooms", "t_talk", "t_sources", "t_all", "t_rom", "t_pics", "t_scenes", "t_music", "t_maps",
                            "t_puzzle", "t_clear", "t_settings", "t_worldmap", "t_gear", "t_texts", "t_stack", "t_places")]
 jobs += [("t_looks", [p]) for p in ("main", "items", "magic", "equip", "status", "order", "config", "bestiary", "files", "title", "shops", "fight")]
 jobs += [("t_tunes", [p]) for p in ("mini", "boss_a", "boss_b", "last", "church", "ruined", "bridge", "restore", "depths")]
