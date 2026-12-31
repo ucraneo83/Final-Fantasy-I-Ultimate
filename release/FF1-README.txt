@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 34, 2026-12-31
-Final Fantasy - Ultimate.nes   CRC32 F482A3DA   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 35, 2026-12-31
+Final Fantasy - Ultimate.nes   CRC32 4B57DEDA   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -21,6 +21,17 @@ PLAY
 AI DISCLOSURE
   What this project adds was written with Claude, an AI model from Anthropic, under the
   maintainer's supervision.
+
+NEW IN BUILD 35
+  Battles      names of 11 letters and more begin in the same column as all others; their
+               box stood one column too far to the left. (A few lines have no room for
+               that: Blue Dragon with Thunderbolt, for example)
+  Bridge       the scene in which the bridge north of Cornelia is built is drawn anew:
+               wooden planks, stone towers, blue water. The chains and flags of the
+               GBA's picture are left out
+  Extra        towns, gardens, houses and the other floors with pictures of their own are
+  dungeons     drawn anew: rivers are blue, roofs are roofs, no pieces in wrong places
+  Text boxes   the upper edge was missing while one of the songs of Dawn of Souls played
 
 NEW IN BUILD 34
   Extra        rocks, stalagmites, ice crystals and pillars look like that; they were
@@ -279,6 +290,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  35 2026-12-31  4B57DEDA  names in line in battle, the bridge scene and many floors drawn anew
   34 2026-12-31  F482A3DA  extra dungeons: rocks, pillars and water instead of pieces of wall
   33 2026-12-30  64C718D7  the title without the ribbon
   32 2026-12-30  37AF47D0  bottle 40,000, scenes after a reset, many teleporters, graves, menus

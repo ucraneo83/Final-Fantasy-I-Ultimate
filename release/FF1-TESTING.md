@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 34 (2026-12-31), `Final Fantasy - Ultimate.nes` CRC32 `F482A3DA`
+Build 35 (2026-12-31), `Final Fantasy - Ultimate.nes` CRC32 `4B57DEDA`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -11,6 +11,7 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Who says what at each step of the story (people with several texts) | 59 cases |
 | Every name in full on every screen (battle, bag, equip, magic, shops) | 1132 checks |
 | Every menu, shop and battle list with the longest names and largest numbers, looked at in pictures | about 1,200 pictures |
+| The boxes of a battle: every monster's name beside everything that can stand there (attacks, spells, hits, damage) | 195 names |
 | Formulas, and all weapons and armor, against the real GBA code | 0 different |
 | Level-ups against the real GBA routine on the same dice: 12 classes x 98 levels, and careers from level 1 to 99 with and without the class change (EXP needed, HP, MP, stats, accuracy, evade, magic defense, magic level) | 2,352 level-ups and 48 careers, 0 different |
 | Every enemy formation fought to the end | 245 of 245 |
@@ -80,6 +81,12 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 35
+- **Battles**: Goblin Guard, Winter Wolf, Sahagin Prince...: does every name box begin where the others do? Is any name or number cut?
+- **The bridge scene** (leave Cornelia Castle by its door after the king had the bridge built): planks, towers and water. Is any piece in a wrong place?
+- **Whisperwind Cove, Lifespring Grotto**: towns, gardens, houses, the castle by the lake. Does anything look like a piece of something else?
+- **Text boxes** in the extra dungeons and the Chaos Shrine: the box has its edge on all four sides.
 
 ## New in build 34
 The caves of the extra dungeons are drawn anew: rocks, stalagmites, crystals and pillars stand on the ground (they were pieces of wall), walls follow
