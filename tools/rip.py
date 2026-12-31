@@ -84,7 +84,59 @@ def open_chests(bank):
                 row = art[y + 8 * (k > 1)][8 * (k & 1):][:8]
                 b[to + y] = sum((c & 1) << 7 - x for x, c in enumerate(row))
                 b[to + 8 + y] = sum((c >> 1) << 7 - x for x, c in enumerate(row))
-    return bytes(b)
+    return bytes(rocks(b, bank))
+
+
+# A rock for the caves (set 2) and the pillar of the Chaos Shrine for the Flying Fortress (set 6), which have nothing that stands in
+# the way but walls; and the Sunken Shrine's water with the colours of a room, for the pools in rooms (set 5).  In squares and tiles that the original leaves unused; for the extra dungeons (tools/soc.py).  . is the ground
+ROCK = """
+................
+................
+......###.......
+....##oo%#......
+...#%ooo%%#.....
+..#%oo%%%%-#....
+..#oo%%%%%-###..
+.#%o%%#%%-##%%#.
+.#%%%%%#--#oo%-#
+#%o%%%%%-#%o%%-#
+#%%%%#%%-#%%%--#
+#-%%%%%--#%%-%-#
+#--%%%---##----#
+.##------#.####.
+...######.......
+................
+""".split()
+OWN_SQUARES = {2: (0x39, (0x6B, 0x6C, 0x6D, 0x6E), 0x41), 5: (0x0D, (0x68, 0x69, 0x78, 0x79), 0x53),
+               6: (0x31, (0x0F, 0x1F, 0x7E, 0x7F), 0x4B)}       # set: square, its tiles, the floor
+PILLAR = 7, (0x6A, 0x6B, 0x6C, 0x6D)                    # where the pillar is: set, tiles
+
+
+def rocks(b, bank):
+    """their pictures, into bank 03"""
+    for y in range(16):
+        for x in range(16):
+            q, bit = 2 * (y > 7) + (x > 7), 7 - x % 8
+            ground = 2 * 0x800 + 16 * (0x0B, 0x0C, 0x1B, 0x1C)[q] + y % 8        # (the floor's four tiles)
+            c = ".#-%o".index(ROCK[y][x]) - 1
+            c = c if c >= 0 else bank[ground] >> bit & 1 | (bank[ground + 8] >> bit & 1) << 1
+            to = 2 * 0x800 + 16 * OWN_SQUARES[2][1][q] + y % 8
+            assert not b[to] >> bit & 1 and not b[to + 8] >> bit & 1
+            b[to] |= (c & 1) << bit
+            b[to + 8] |= (c >> 1) << bit
+    for k, to in zip(PILLAR[1], OWN_SQUARES[6][1]):
+        b[6 * 0x800 + 16 * to:6 * 0x800 + 16 * to + 16] = bank[PILLAR[0] * 0x800 + 16 * k:PILLAR[0] * 0x800 + 16 * k + 16]
+    return b
+
+
+def own_squares(b):
+    """bank 00: what the two squares are: not to be walked on, four tiles, the colours of the floor"""
+    for n, (k, tiles, floor) in OWN_SQUARES.items():
+        b[0x800 + 256 * n + 2 * k:0x802 + 256 * n + 2 * k] = bytes((1, 0))
+        for q in range(4):
+            b[0x1000 + 512 * n + 128 * q + k] = tiles[q]
+        b[0x400 + 128 * n + k] = b[0x400 + 128 * n + floor]
+    return b
 
 
 # people of Dawn of Souls that the NES does not have, with unused numbers: (map, number, x, y, flags, picture).  Four teachers, whom
@@ -100,7 +152,7 @@ def more_people(bank):
         o = next(o for o in range(0x3400 + 48 * m, 0x3400 + 48 * m + 45, 3) if not b[o])
         b[o:o + 3] = bytes([k, x | f, y])
         b[0x2E00 + k] = pic
-    return bytes(b)
+    return bytes(own_squares(b))
 
 
 def main():

@@ -45,6 +45,7 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 ## Builds
 | Build | Date | CRC32 | What |
 |---|---|---|---|
+| 34 | 2026-12-31 | `F482A3DA` | extra dungeons: rocks, pillars and water where pieces of wall were drawn |
 | 33 | 2026-12-30 | `64C718D7` | the title without the ribbon and its word |
 | 32 | 2026-12-30 | `37AF47D0` | the bottle for 40,000 gil, scenes after a reset, many teleporters in a row, solid graves, menus put in order |
 | 31 | 2026-12-29 | `60CAE0C3` | monsters of the extra dungeons by depth, powers of gear, scenes that move |

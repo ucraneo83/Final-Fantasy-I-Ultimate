@@ -79,6 +79,22 @@ def fights(f, P, tile, m, squares):
           Counter("%02X/%04X" % (tile(p), m.at(*p)) for p in bad).most_common(5)))
 
 
+WALLS = {soc.WALL, soc.LEFT, soc.RIGHT, soc.TOPLEFT, soc.TOPRIGHT}
+def things(f, tile, m, squares):
+    """rocks, crystals and pillars beside the squares one can get to are drawn as such, and the water's edge as water: not as pieces of wall, as in
+    the builds 21 to 33 (the user's picture of Earthgift Shrine's entrance)"""
+    ts = soc.ts_of(G, f["n"])
+    if ts not in soc.ROCKS:
+        return
+    rock, stand = soc.ROCKS[ts]
+    near = {q for x, y in squares for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(squares)
+    near = {q for q in near if m.at(*q) == 0xF000}
+    r = [q for q in near if m.t[q[1]][q[0]] in stand]
+    w = [q for q in near if m.t[q[1]][q[0]] in soc.SHORES.get(ts, ())]
+    bad = [q for q in r if tile(q) != rock] + [q for q in w if tile(q) in WALLS]
+    check(not bad, "map %d: %d rocks and pillars and %d squares of water's edge beside the ways, %d drawn as something else %s" % (f["n"], len(r), len(w), len(bad), sorted(bad)[:4]))
+
+
 k, n = map(int, part.split("/"))
 sets = {}
 for f in FLOORS:
@@ -98,6 +114,7 @@ for s in sorted(sets)[k - 1::n]:
         check(len(here) == 0 and len(there) == CUT.get(f["n"], 0),
               "map %d (shift %s): %d squares, the GBA %d (rooms: %d more); only here %d %s, only there %d %s %s" % (f["n"], shift, a, b, back, len(here), word(here), len(there), word(there), sorted(there)[:4]))
         fights(f, P, tile, m, both)
+        things(f, tile, m, both)
 if k == 1:                                         # the worlds: no floor of rooms, but the same rule
     for f in FLOORS:
         if f["n"] in soc.WORLDS or f["n"] == 198:

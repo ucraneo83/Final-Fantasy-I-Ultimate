@@ -13,7 +13,7 @@ from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pack import pack
-from rip import open_chests
+from rip import OWN_SQUARES, open_chests, own_squares
 
 G_MAPS = 0x21F274          # 32 bytes per map: layout, tileset, kind, names, warps
 G_TILESETS = 0x21DC54      # 36 bytes: tiles of a square, pictures, palettes, attributes...
@@ -59,7 +59,28 @@ STYLES = {
     0x21: ("fortress", 6, 47, 0x3C, 0x4B, 0x38, 0x49, 0x45, 0x41, 0x4C),    # Flying Fortress
     0x0B: ("chaos", 7, 52, 0x3F, 0x5C, 0x3D, 0x55, 0x4B, 0x42, 0x5D),       # Chaos Shrine
 }
+# what stands on the ground of a cave and is not its wall: rocks, stalagmites, crystals, pillars.  By the GBA's tileset: the square
+# of the NES that is drawn (its own; the rock and the Flying Fortress's pillar: tools/rip.py), and the GBA's squares
+_ = lambda t: frozenset(int(x, 16) for x in t.split())
+ROCKS = {
+    0x01: (0x39, _("2A 2B 2C F8 F9 FA FB FE FF")),
+    0x0D: (0x39, _("82 83 84 85 86 92 93 9A A6 A7 A8")),
+    0x0C: (0x39, _("35 55 60 62 63 6A 73 74 75 76 7E 7F 84 85 86 87 8E 8F 93 94 95 96 97")),
+    0x1C: (0x3D, _("16 19 1A 1B 3C 3D 3E 4C 4D 93 94 AA AC AD")),
+    0x16: (0x3D, _("1B 1C 42 43 44 69 6A 6B 6D 6E 6F 79 8A 8C 8D 8E 8F 9B 9E AA AB AC AD BE")),
+    0x20: (0x39, _("16 17 18 19 1A 1B 2F 3C 3D 3E 44 45 46 93 94 95 96 98 99 AB AC AD")),
+    0x09: (0x38, _("1E 1F 2E 2F 3A 3B")),
+    0x21: (0x31, _("1F 2F 2A 2B 3A 3B 5E 5F CA CC")),
+    0x0B: (0x38, _("29 2A 3A 3B 3F 69 6A E6")),
+}
+# the Sunken Shrine: squares half water and half floor.  Water, as in the NES's own (it has no wall along the water)
+SHORES = {0x09: _("08 0A 0B 0C 0D 0E 0F 1A 1B 2A 2B 2C 32 33 34 35 36 37 42 43 45 46 47 4A 4B 50 51 52 53 54 55 5A 5B 65 66 67 6E 7B 7C 7E 7F E0 E2 E3 E4 E5 E6 F6")}
+# what stands in rooms that are not a rectangle (in the others it is every square that is not free)
+R_ROCKS = {0x0D: _("0B 0C 0D 0E 0F"), 0x09: _("CB CC CE CF DB DD DE DF EB ED"), 0x1D: _("A5 A7 E1"), 0x0B: _("82 83 8D 8E CF E4")}
+POOL, POOLS = 0x0D, {0x09: _("04 05 44 8E 9D 9E 9F AD AE AF BD BE BF FC FD")}       # water in a room (tools/rip.py)
+del _
 R_TOP, R_LEFT, R_RIGHT, R_BOTTOM, R_ROCK = (0, 1, 2), 3, 5, (6, 7, 8), 0x10
+R_QUIET = 4                 # a room's floor without battles
 
 
 def lz(g, o):
@@ -88,7 +109,7 @@ class Map:
         d = lz(g, lay & 0xFFFFFF)
         s.w, s.h = struct.unpack_from("<2H", d, 4)
         t = struct.unpack_from("<%dH" % (s.w * s.h), d, 8)
-        s.n = m
+        s.n, s.solid = m, set()
         s.t = [t[s.w * y:s.w * (y + 1)] for y in range(s.h)]
         a = struct.unpack_from("<I", g, G_TILESETS + 36 * ts + 16)[0] & 0xFFFFFF
         att = struct.unpack_from("<512H", g, a)         # (the worlds have 512 squares)
@@ -101,10 +122,12 @@ class Map:
         return s.a[y][x] if 0 <= x < s.w and 0 <= y < s.h else 0
 
 
-def cave(m, ox, oy, size, style):
+def cave(m, ox, oy, size, style, ts):
     """the corridors, walls, doors and rooms of m with the NES's tiles; (ox, oy) = where its corner goes"""
     VOID, FLOOR, WATER, R_FLOOR = style[3:7]
     BURNS = {2: LAVA, 3: 0x39}.get(style[1], FLOOR)          # (lava, and the ice that hurts)
+    # (the railing of an altar in a room: what stands in it, as the altar itself)
+    m.a = [[0xF100 if a & 0xFF00 == 0x4100 else a for a in r] for r in m.a]
     F, ROOM, HOT, SEA = set(), set(), set(), set()
     for y in range(m.h):
         for x in range(m.w):
@@ -113,7 +136,7 @@ def cave(m, ox, oy, size, style):
                 F.add((x, y))
                 if a == 0x13:
                     HOT.add((x, y))
-            elif a == 0x3000:
+            elif a == 0x3000 or a == 0xF000 and m.t[y][x] in SHORES.get(ts, ()):
                 SEA.add((x, y))
             elif a & 0xF00 == 0x100 and a >> 12 in (0, 0xF, 0xB):
                 ROOM.add((x, y))
@@ -144,6 +167,17 @@ def cave(m, ox, oy, size, style):
     odd_ = set().union(*odd) if odd else set()
     inroom = lambda x, y: (x, y) in odd_ or any(a <= x <= c and b - 1 <= y <= d for a, b, c, d in rooms)
     F = {p for p in F if not inroom(*p)}
+    # what stands on the ground: the walls go around it (builds 21 to 33 drew it as pieces of wall)
+    # (m.solid: the ground looks free there on the GBA, but nobody can step on it)
+    ROCK, rocks = ROCKS.get(ts, (WALL, ()))
+    stands, todo = set(), list(F | SEA)
+    while todo:
+        x, y = todo.pop()
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in stands and m.at(*q) == 0xF000 and (m.t[q[1]][q[0]] in rocks or q in m.solid) and not inroom(*q):
+                stands.add(q)
+                todo.append(q)
+    G = F | stands
     solid = {(x, d + 1) for a, b, c, d in rooms for x in range(a, c + 1)}      # the wall below a room
     solid |= {(x, y + 1) for x, y in odd_ if (x, y + 1) not in odd_}
     for y in range(m.h):
@@ -151,12 +185,15 @@ def cave(m, ox, oy, size, style):
             if (x, y) in F:
                 put(x, y, BURNS if (x, y) in HOT else FLOOR)
                 continue
+            if (x, y) in stands:
+                put(x, y, ROCK)
+                continue
             if (x, y) in SEA:
                 put(x, y, WATER)
                 continue
             if inroom(x, y):
                 continue
-            f = lambda dx, dy: (x + dx, y + dy) in F
+            f = lambda dx, dy: (x + dx, y + dy) in G
             if f(0, 1) or f(0, -1) or (x, y) in solid:
                 put(x, y, WALL)
             elif f(1, 0) and not f(-1, 0):
@@ -172,7 +209,9 @@ def cave(m, ox, oy, size, style):
     for a, b, c, d in rooms:
         for y in range(b, d + 1):
             for x in range(a, c + 1):
-                if y == b:
+                if m.t[y][x] in POOLS.get(ts, ()):
+                    t = POOL
+                elif y == b:
                     t = R_TOP[0 if x == a else 2 if x == c else 1]
                 elif y == d:
                     t = R_BOTTOM[0 if x == a else 2 if x == c else 1]
@@ -187,9 +226,14 @@ def cave(m, ox, oy, size, style):
                 put(x, d + 2, INSIDE)
     for x, y in odd_:                                               # the same for rooms of any shape: by what is next to a square
         a = m.at(x, y)
-        inside = lambda dx, dy: (x + dx, y + dy) in odd_ and m.at(x + dx, y + dy) >> 12 != 0xF
-        if a >> 12 != 0xF:
-            t = R_FLOOR if a & 3 or not inside(0, -1) else R_BOTTOM[1]
+        thing = lambda x, y: m.t[y][x] in R_ROCKS.get(ts, ())
+        inside = lambda dx, dy: (x + dx, y + dy) in odd_ and (m.at(x + dx, y + dy) >> 12 != 0xF or thing(x + dx, y + dy) or m.t[y + dy][x + dx] in POOLS.get(ts, ()))
+        if a >> 12 == 0xF and m.t[y][x] in POOLS.get(ts, ()):
+            t = POOL
+        elif a >> 12 == 0xF and thing(x, y):
+            t = R_ROCK
+        elif a >> 12 != 0xF:
+            t = R_FLOOR if a & 3 or not inside(0, -1) else R_QUIET if inside(0, 1) else R_BOTTOM[1]
             if a & 0xFFF == 0x100 and m.at(x, y + 1) & 0xF00 != 0x100:
                 t = DOOR
                 put(x, y + 1, INSIDE)
@@ -215,9 +259,9 @@ def cave(m, ox, oy, size, style):
     # the row above a room and the corners of odd ones stay black: a wall where a corridor runs beside them (builds 21 to 30 had
     # none: one could step out into the black there)
     at = lambda x, y: out[(y + oy) % size[1]][(x + ox) % size[0]]
-    for x, y in {(x + a, y + b) for x, y in F for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} - F:
+    for x, y in {(x + a, y + b) for x, y in G for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} - G:
         if at(x, y) == VOID:
-            put(x, y, WALL if (x, y + 1) in F or (x, y - 1) in F else LEFT if (x + 1, y) in F else RIGHT)
+            put(x, y, WALL if (x, y + 1) in G or (x, y - 1) in G else LEFT if (x + 1, y) in G else RIGHT)
     return out, rooms, F
 
 
@@ -273,6 +317,10 @@ def nes_set(prg, style):
     prop = bytearray(prg[0x800 + 256 * n:0x900 + 256 * n])
     tsa = [bytearray(prg[0x1000 + 512 * n + 128 * q:0x1080 + 512 * n + 128 * q]) for q in range(4)]
     att = bytearray(prg[0x400 + 128 * n:0x480 + 128 * n])
+    if n in OWN_SQUARES:
+        bank = own_squares(bytearray(prg[:0x4000]))
+        prop, att = bank[0x800 + 256 * n:0x900 + 256 * n], bank[0x400 + 128 * n:0x480 + 128 * n]
+        tsa = [bank[0x1000 + 512 * n + 128 * q:0x1080 + 512 * n + 128 * q] for q in range(4)]
     for k, look, a, pr in ((STAIRS, down, None, P_NEXT), (GATE, DOOR, None, P_NEXT), (CRATER, 0x0E if n == 2 else down, None, P_NEXT), (OUT, up, None, P_NEXT),
                            (CHEST, chest, att[floor], P_CHEST), (R_CHEST, chest, None, P_CHEST),
                            (O_CHEST, chest, att[floor], P_CHEST), (OR_CHEST, chest, None, P_CHEST), (SEALED, WALL, None, P_BLOCK), (R_STAIRS, up, None, P_NEXT), (STEP, floor, None, P_NEXT),
@@ -1257,7 +1305,7 @@ def floors(g, prg):
             t = quiet(m, K, world_tiles(K))
         else:
             shut = {(e[2], e[3]) for e in ev if e[0] == 4 and e[1] == 0}        # (nobody can step on these: other())
-            m.a = [[0xF000 if (x, y) in shut else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
+            m.a, m.solid = [[0xF000 if (x, y) in shut else a for x, a in enumerate(r)] for y, r in enumerate(m.a)], shut
             ox, oy = (8, 5) if n < 142 and n != 121 else (0, 0)
             style = STYLES.get(ts_of(g, n), STYLES[0x0D])
             f["set"], f["style"] = style[0], style
@@ -1274,14 +1322,14 @@ def floors(g, prg):
                 xs = [x for x in range(m.w) if any(r[x] for r in m.a)]
                 ys = [y for y in range(m.h) if any(m.a[y])]
                 ox, oy, size = 4 - xs[0], 4 - ys[0], room(xs[-1] - xs[0] + 1, ys[-1] - ys[0] + 1)
-            t, rooms, floor = cave(m, ox, oy, size, style)
+            t, rooms, floor = cave(m, ox, oy, size, style, ts_of(g, n))
             VOID = style[3]
             f["rooms"] = rooms
             if n == 120:
                 f["exits"] = [(11, 5, NEXT, 0, 0), (11, 28, LEAVE, 0, 0)]
                 f["starts"] = [(11, 26)]
                 f["objects"] = [(DWARF, 8, 10, STAY, ALWAYS, ev_(("if", SHINES, "shut"), 0x281, ("end",), (":", "shut"), 0x280)), (SEAL, 11, 6, STAY, DARK, ev_(0x3FB))]
-                for y in range(29, m.h):
+                for y in range(29, m.h + 1):
                     for x in range(m.w):
                         t[y + oy][x + ox] = WALL if y == 29 and 10 <= x <= 12 else VOID
             elif n == 121:
@@ -1289,7 +1337,7 @@ def floors(g, prg):
                 f["exits"] = [(11, 5, NEXT, 0, 0), (11, 30, LEAVE, 0, 0)]
                 f["starts"] = [(11, 28)]
                 f["objects"] = [(ELF, 9, 10, STAY, ALWAYS, ev_(("if", SHINES, "shut"), 0x283, ("end",), (":", "shut"), 0x282)), (SEAL, 11, 6, STAY, DARK, ev_(0x3FC))]
-                for y in range(31, m.h):
+                for y in range(31, m.h + 1):
                     for x in range(m.w):
                         t[y][x] = WALL if y == 31 and 10 <= x <= 12 else VOID
             elif n == 135:
@@ -1421,7 +1469,7 @@ def other(g, prg, f, m, n, ev, ev_, where):
     steps = {e[:2] for e in f["exits"]}
     # entries of kind 4 without an event: graves, furniture, statues.  Nobody can step on them (tried in the GBA game; up to build 31 one could)
     solid = {(e[2], e[3]) for e in ev if e[0] == 4 and e[1] == 0} - steps if n != SCENE else set()
-    m.a = [[0xF000 if (x, y) in solid else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
+    m.a, m.solid = [[0xF000 if (x, y) in solid else a for x, a in enumerate(r)] for y, r in enumerate(m.a)], solid
     if n == LONE:                                       # a world, too, but without ships
         K = [[BY_ATTRIBUTE.get(a, "grass") for a in r] for r in m.a]
         w, h = room(m.w, m.h)
@@ -1443,7 +1491,7 @@ def other(g, prg, f, m, n, ev, ev_, where):
         m.a = [[0 if (x, y) in sky else a for x, a in enumerate(r)] for y, r in enumerate(m.a)]
         size = room(m.w + 4, m.h + 4)
         ox, oy = 2, 2
-        t, f["rooms"], _ = cave(m, ox, oy, size, style)
+        t, f["rooms"], _ = cave(m, ox, oy, size, style, ts_of(g, n))
         w, h = size
         look = {"shut": SEALED, "hidden": style[4], "wall": SEALED, "way": style[4]}
         for x, y, a, *_ in f["exits"]:

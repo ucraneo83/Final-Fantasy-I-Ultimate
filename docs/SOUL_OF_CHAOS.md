@@ -21,6 +21,9 @@ has several; the next one begins anew. A visit is kept in each save file, with a
 
 ## How a floor looks
 - Where the GBA uses the walls of a dungeon of the normal game, the floor has the NES's own tiles, colours and music of that dungeon (`STYLES`).
+- What stands on the ground there (rocks, stalagmites, crystals, pillars: `ROCKS`) is drawn as such since build 34, and the walls go around it; the
+  water's edge of the Sunken Shrine is water (`SHORES`). The NES has a crystal, a stalagmite and a pillar; the rock is ours, and the Flying Fortress
+  got the pillar of the Chaos Shrine (`tools/rip.py`, in tiles and squares that the original leaves unused). In rooms: `R_ROCKS`, `POOLS`.
 - Towns, castles, gardens, caves of ice and water: tiles made from the GBA's by `tools/soc_art.py` (needs numpy): 112 squares, 84 pictures, three
   palettes for a set; the fourth belongs to the text box. Floors with the same squares share a set.
 - The outdoor floors are drawn with the NES's world map: canoe, ship and docks work as there. Thule tells of the airship under the sands; after that

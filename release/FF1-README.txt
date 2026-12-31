@@ -1,5 +1,5 @@
-FINAL FANTASY I ULTIMATE (NES)            build 33, 2026-12-30
-Final Fantasy - Ultimate.nes   CRC32 64C718D7   MMC3, 512 KB, battery save
+FINAL FANTASY I ULTIMATE (NES)            build 34, 2026-12-31
+Final Fantasy - Ultimate.nes   CRC32 F482A3DA   MMC3, 512 KB, battery save
 
 The NES game with the rules, the names and the script of Dawn of Souls (GBA).
 
@@ -21,6 +21,13 @@ PLAY
 AI DISCLOSURE
   What this project adds was written with Claude, an AI model from Anthropic, under the
   maintainer's supervision.
+
+NEW IN BUILD 34
+  Extra        rocks, stalagmites, ice crystals and pillars look like that; they were
+  dungeons     drawn as pieces of wall, so that many caves looked wrong. The walls follow
+               the edge of the cave as on the GBA. The water of the sunken floors has no
+               wall around it, pools and statues in rooms are whole. Where one can walk is
+               the same as before
 
 NEW IN BUILD 33
   Title        the ribbon with the word ULTIMATE is gone; the logo stands alone and
@@ -272,6 +279,7 @@ WHO MADE THIS
   Square Enix; this is an unofficial fan project.
 
 BUILDS
+  34 2026-12-31  F482A3DA  extra dungeons: rocks, pillars and water instead of pieces of wall
   33 2026-12-30  64C718D7  the title without the ribbon
   32 2026-12-30  37AF47D0  bottle 40,000, scenes after a reset, many teleporters, graves, menus
   31 2026-12-29  60CAE0C3  monsters of the extra dungeons by depth, powers of gear, scenes that move

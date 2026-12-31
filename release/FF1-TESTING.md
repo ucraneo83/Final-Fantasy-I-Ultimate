@@ -1,6 +1,6 @@
 # FF1 Ultimate: what to test
 
-Build 33 (2026-12-30), `Final Fantasy - Ultimate.nes` CRC32 `64C718D7`
+Build 34 (2026-12-31), `Final Fantasy - Ultimate.nes` CRC32 `F482A3DA`
 (called `ff1-ult.nes` before; rename your `.sav` in the same way). When something looks wrong, a
 screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 
@@ -80,6 +80,11 @@ screenshot and the save file (`.sav`, in RetroArch `.srm`) are enough.
 | Game Clear data: Chaos beaten, the whole ending, saving, the title, the new game (all but the bestiary is as in any new game) | 35 checks |
 | Window colors in every menu, a shop and on maps; the cursors with Default and Memory; the class texts against the GBA ROM | 29 checks |
 | World map: the 29 names against the GBA ROM, the mark at each place, only places that were seen, kept in the save | 38 checks |
+
+## New in build 34
+The caves of the extra dungeons are drawn anew: rocks, stalagmites, crystals and pillars stand on the ground (they were pieces of wall), walls follow
+the edge of the cave. Look at the entrance of Earthgift Shrine first, then at any floor: does a wall stand where none makes sense? Can you tell where
+you can walk? In rooms: pools, statues, altars.
 
 ## New in build 33
 The ribbon with ULTIMATE is gone from the title; the logo stands alone above PRESS START. Nothing else changed.
