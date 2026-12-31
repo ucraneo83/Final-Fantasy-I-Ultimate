@@ -372,6 +372,7 @@ def open_(p):
 def notes_save():
     json.dump({k: sorted(map(repr, v)) for k, v in Hero.notes.items()}, open(OUTW + "/notes.json", "w"))
     json.dump([list(map(str, x)) for x in MISSED], open(OUTW + "/missed.json", "w"))
+    json.dump([looked[0], list(map(str, wrong))], open(OUTW + "/wrong.json", "w"))
 
 
 def notes_load():
@@ -379,6 +380,9 @@ def notes_load():
         for k, v in json.load(open(OUTW + "/notes.json")).items():
             Hero.notes[k] = {eval(x) for x in v}
         MISSED.extend(tuple(int(v) if v.isdigit() else v for v in x) for x in json.load(open(OUTW + "/missed.json")))
+        k, w = json.load(open(OUTW + "/wrong.json"))
+        looked[0] += k
+        wrong.extend(w)
     except FileNotFoundError:
         pass
 

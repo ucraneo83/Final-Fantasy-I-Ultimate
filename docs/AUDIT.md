@@ -3,7 +3,7 @@
 A record of the audits, so that they can be repeated. "Test" = a program in `test/` that fails if it is not so any more;
 "by eye" = somebody looked at both side by side, once. The sheets with the GBA's pictures are not in this repository (they are the game's).
 
-| What | How | Result (build 33) |
+| What | How | Result (build 34) |
 |---|---|---|
 | Numbers of all 195 monsters, what they cast, do and leave; 64 weapons, 70 pieces of armor; who may learn which spell; the chests of the normal game | test `t_rom`: the finished ROM against the GBA ROM | 876 checks, all equal |
 | Accuracy, power, element, targets, effect of 64 spells and 37 attacks | test `gba_compare` | equal |
@@ -25,7 +25,7 @@ A record of the audits, so that they can be repeated. "Test" = a program in `tes
 | Texts | test `t_all` (every message is spoken), `t_dialogue` (every page on the screen); test `t_texts`: every dialogue of the finished ROM word by word; test `t_talk`: who says what and when | 767 dialogues, 13,481 words equal; six people said something else until build 31 |
 | Movements in the scenes of the extra dungeons | filmed in the GBA game, frame by frame; test `t_deep` (m150, m172, m183, m188) | the same steps, turns, pictures, fades and pauses since build 31 |
 
-Run in Mesen as well (build 33): the menus, items, battles, texts and the ending of the normal game (`test/text.lua`), 88 floors of the extra dungeons on foot
+Run in Mesen as well (build 34): the menus, items, battles, texts and the ending of the normal game (`test/text.lua`), 88 floors of the extra dungeons on foot
 and their new scenes (`test/caves.lua`); in QuickNES the same picture as in our own core (`t_quick`).
 
 Not compared: nothing was tried on a real console.
